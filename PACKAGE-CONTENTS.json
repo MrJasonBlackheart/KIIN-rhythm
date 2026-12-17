@@ -1,0 +1,97 @@
+{
+  "sourceCommit": "e1c74fabc60f95b64fd2a1dcc2dc0a275d06e069",
+  "files": {
+    "HANDOFF.md": {
+      "bytes": 7118,
+      "sha256": "4adbef104fa94ddb4bc6f7de37c06d59cd788e788d288b265dbae5a590546495"
+    },
+    "README.md": {
+      "bytes": 25427,
+      "sha256": "cb8058291cf9f6e458418c0568f09948021455d88301da2a2bab6e0d0294d3e2"
+    },
+    "app.js": {
+      "bytes": 79356,
+      "sha256": "ee8e69291c18b6a199f5c087e069cde5f5d8999aaf5b688cb1a3913dd93b6447"
+    },
+    "audio.js": {
+      "bytes": 20595,
+      "sha256": "d8ffd9bd118fb3daa4409dc127b7afbf3df9bd569f563224d3fdae7cb792ce8b"
+    },
+    "core.js": {
+      "bytes": 22332,
+      "sha256": "3cd15d8c287fe775f096d2463bd0de51c45c3a1408b4dca8d3488d042d409b55"
+    },
+    "files.js": {
+      "bytes": 5281,
+      "sha256": "a8b5958793a45af0dd22253a9107ce0e1abbf4707838ab59a55e950aae816e7c"
+    },
+    "index.html": {
+      "bytes": 13926,
+      "sha256": "634a52de1e9f76293e33c9855a0eaaf5a4b0a9768ba1942fc6e941028f2a3118"
+    },
+    "kits.js": {
+      "bytes": 8318,
+      "sha256": "8faf03f3384fbae38293acb450d10bcbe39aa117b08a38217fa1740002bfa37f"
+    },
+    "midi-learn.js": {
+      "bytes": 6740,
+      "sha256": "67924ba230cf41ca0e837301ef7bdd149672672187e2283bdbd7e804e0f0bad6"
+    },
+    "midi.js": {
+      "bytes": 9780,
+      "sha256": "f4bedfa89e3bf34fb0cb540f6ff9de4f944d90a31ecf673cf56567564fa27406"
+    },
+    "package.json": {
+      "bytes": 379,
+      "sha256": "5af8fe88c796d1fe79b8c971a058dc5e61c53b87cae5a39964623393dd38c2bf"
+    },
+    "patterns.js": {
+      "bytes": 8122,
+      "sha256": "d8297baaddc5028b800fd334915ea87c15398d9c5fed33d70e26d2d92d419ffc"
+    },
+    "randomize.svg": {
+      "bytes": 1018,
+      "sha256": "32315f4e7c1f40205b5d119ea21c0c3cfbc4ba24cee2b5f1f5a5dd14457035c1"
+    },
+    "research/drum-kit-sources.md": {
+      "bytes": 6747,
+      "sha256": "030d84317e2852341046dc6e68a5070e62e7036223dae10a6dd2bce5a69e47a1"
+    },
+    "research/drum-style-research-summary.md": {
+      "bytes": 10349,
+      "sha256": "e0e01645bd8eb95e24a8f1a06fd6c7dc6133bce169616f9a560df0bcc022057c"
+    },
+    "style.css": {
+      "bytes": 20253,
+      "sha256": "7fcad5944e60af4f5304d76a5f0049497407ad13f780ba70a0a6489cd585c606"
+    },
+    "tests/core.test.js": {
+      "bytes": 51438,
+      "sha256": "c95cef796b259f89fa47c3370baa61cab4c25561fb9c494a3adc0453c834bb5d"
+    },
+    "tests/index.html": {
+      "bytes": 40446,
+      "sha256": "84f4dde90a2a2ee01b804cadb5dcde39dfe586d7729d5544dfef8aeaafd60d15"
+    },
+    "tests/interface.test.js": {
+      "bytes": 16461,
+      "sha256": "cd47d198681d44306c5848f4e267144bb0cdcf1b1aa27ed0c13d65c34c315356"
+    },
+    "tests/midi-learn.test.js": {
+      "bytes": 12998,
+      "sha256": "a5fb4ab7d962aabb3d8589b549c70ee56d150f2d19e8ed07a2d56bc625c7e449"
+    },
+    "tests/timeline.test.js": {
+      "bytes": 25887,
+      "sha256": "29796783066506452b97ca9462a03a3958171d903f278924b89b159ff20f3b29"
+    },
+    "tests/ui.test.js": {
+      "bytes": 65038,
+      "sha256": "4015985ee3957b28eba266fa32ac10f5f9532184e6f92a62bfc8bde5253c71a5"
+    },
+    "user-project/current-drum-project.json": {
+      "bytes": 39325,
+      "sha256": "23be85e08019ca0f0be4bf4b3a0573c391b602710ebd6e7f22e4bffb1fffb20e"
+    }
+  }
+}

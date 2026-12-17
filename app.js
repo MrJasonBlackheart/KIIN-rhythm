@@ -1,0 +1,1294 @@
+import { createState, VOICES, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js';
+import { MidiOutput } from './midi.js';
+import { MidiLearn } from './midi-learn.js';
+import { download, encodeMidi, encodeWav } from './files.js';
+
+let state = createState();
+const $ = selector => document.querySelector(selector);
+const play = $('#play');
+const rows = [];
+let selecting = false;
+let currentTick = null;
+let starting = false;
+let editorIndex = 0;
+let controllerId = '';
+let fileBusy = false;
+let selectionDrag = null;
+let dragFrame = null;
+let suppressPointerClick = false;
+let suppressClickTimer = null;
+const notePopover = $('#note-popover');
+let noteMenu = null;
+let noteHold = null;
+let heldClick = null;
+let heldClickTimer = null;
+let touchSelectionUntil = 0;
+let noteGesture = null;
+let trackMenu = null;
+let effectGesture = null;
+let pageActive = true;
+
+function notify(text, error = false) {
+  $('#message').textContent = text;
+  $('#message').classList.toggle('error', error);
+}
+function action(selector, event, handler) {
+  const element = typeof selector === 'string' ? $(selector) : selector;
+  element.addEventListener(event, async event => {
+    try { await handler(event); }
+    catch (error) { notify(error.message, true); }
+  });
+}
+function number(selector, min, max, integer = false) {
+  const value = $(selector).valueAsNumber;
+  if (!Number.isFinite(value) || value < min || value > max || (integer && !Number.isInteger(value))) throw new Error(`Choose ${integer ? 'a whole number' : 'a number'} from ${min} to ${max} for ${$(selector).closest('label')?.textContent.trim() || selector}.`);
+  return value;
+}
+const editedTrack = () => state.tracks[editorIndex];
+const editedController = () => editedTrack().controllers.find(event => event.id === controllerId);
+
+function showPosition(tick) {
+  currentTick = tick;
+  let changed = false;
+  state.tracks.forEach((track, index) => {
+    const cycle = tick === null ? 0 : Math.floor(tick / (track.bars * STEPS));
+    if (rows[index].cycle !== cycle) { rows[index].cycle = cycle; renderNotes(index); changed = true; }
+    const position = tick === null ? null : positionAt(track, tick);
+    rows[index].position.textContent = position ? `PLAYING ${String(position.bar + 1).padStart(2, '0')} / ${String(track.bars).padStart(2, '0')} BARS` : `${track.bars} ${track.bars === 1 ? 'BAR' : 'BARS'} / STOPPED`;
+    rows[index].position.classList.toggle('playing', position !== null);
+    rows[index].steps.forEach((button, step) => button.classList.toggle('current', Boolean(position && position.bar === track.editBar && Math.floor(position.step * state.grid / STEPS) === step)));
+    rows[index].playhead.hidden = !position || position.bar !== track.editBar;
+    if (position) rows[index].playhead.style.left = `${position.step / STEPS * 100}%`;
+  });
+  if (changed) refreshNoteMenu();
+}
+function updateTransport() {
+  play.innerHTML = engine.running || starting ? '<span aria-hidden="true">&#9632;</span> Stop' : '<span aria-hidden="true">&#9654;</span> Play';
+  play.setAttribute('aria-label', engine.running || starting ? 'Stop and rewind' : 'Play');
+}
+const midi = new MidiOutput(() => { refreshRoutes(); if (pageActive) midiLearn.attach(midi.access); }, error => notify(error.message, true));
+const engine = new DrumEngine(state, showPosition, error => { starting = false; updateTransport(); notify(error.message, true); }, midi);
+const mappingControls = new Map();
+const midiLearn = new MidiLearn({
+  onValue: (target, raw, meta) => {
+    const control = mappingControls.get(target);
+    if (!control || fileBusy || control.element.disabled) return;
+    try {
+      if (control.apply) control.apply(raw);
+      else if (meta.rising && !meta.learned) control.element.click();
+    } catch (error) { notify(`MIDI control failed: ${error.message}`, true); }
+  },
+  onChange: change => {
+    state.midiBindings = midiLearn.bindings.map(binding => ({ ...binding }));
+    refreshMidiMapping();
+    if (change.reason === 'binding') notify(`Mapped ${mappingControls.get(change.target).label}.${change.replacedTarget ? ` This controller was reassigned from ${mappingControls.get(change.replacedTarget).label}.` : ''}`);
+    if (change.reason === 'unmap') notify(`${mappingControls.get(change.target).label} unmapped.`);
+  },
+  onError: error => notify(error.message, true),
+  shouldIgnore: (input, data, timestamp) => fileBusy || midi.isOwnEcho(input, data, timestamp),
+});
+let midiConnecting = null;
+async function connectMidi() {
+  if (!midi.access) {
+    if (!midiConnecting) midiConnecting = midi.connect().finally(() => { midiConnecting = null; });
+    await midiConnecting;
+  }
+  if (!pageActive) { midi.destroy(); throw new Error('The page was closed before MIDI connected.'); }
+  midiLearn.attach(midi.access);
+}
+function addMidiMapping(target, element, label, apply) {
+  const host = document.createElement('span'); host.className = 'midi-map-host'; host.dataset.midiTarget = target;
+  element.before(host); host.append(element);
+  const overlay = document.createElement('button'); overlay.type = 'button'; overlay.className = 'midi-map-arm'; overlay.hidden = true;
+  const source = document.createElement('span'), value = document.createElement('span');
+  source.className = 'midi-map-source'; overlay.append(source, value);
+  const unmap = document.createElement('button'); unmap.type = 'button'; unmap.className = 'midi-unmap'; unmap.textContent = 'X'; unmap.hidden = true;
+  unmap.setAttribute('aria-label', `Unmap ${label}`);
+  for (const button of [overlay, unmap]) button.addEventListener('pointerdown', event => event.stopPropagation());
+  action(overlay, 'click', event => {
+    event.preventDefault(); event.stopPropagation(); midiLearn.arm(target);
+    if (!midiLearn.inputs.size) notify('No connected MIDI input. Connect MIDI in a supporting browser and attach a controller.', true);
+  });
+  action(unmap, 'click', event => { event.preventDefault(); event.stopPropagation(); midiLearn.unmap(target); overlay.focus({ preventScroll: true }); });
+  host.append(overlay, unmap);
+  mappingControls.set(target, { element, label, apply, overlay, unmap, source, value, tabIndex: element.getAttribute('tabindex') });
+}
+function refreshMidiMapping() {
+  document.body.classList.toggle('midi-learning', midiLearn.learning);
+  $('#midi-learn').setAttribute('aria-pressed', String(midiLearn.learning));
+  $('#midi-learn-help').hidden = !midiLearn.learning;
+  const status = midiLearn.inputs.size ? `${midiLearn.inputs.size} MIDI input${midiLearn.inputs.size === 1 ? '' : 's'} connected.` : 'No MIDI input connected.';
+  if ($('#midi-input-status').textContent !== status) $('#midi-input-status').textContent = status;
+  for (const [target, control] of mappingControls) {
+    const binding = midiLearn.bindings.find(binding => binding.target === target);
+    const armed = midiLearn.armed === target, raw = midiLearn.values.get(target);
+    const input = binding && midiLearn.inputs.get(binding.inputId);
+    const description = binding ? `${input?.name || binding.inputId}, channel ${binding.channel}, ${binding.type === 'cc' ? 'CC' : 'note'} ${binding.number}; MIDI value ${raw ?? 'not received'}${input ? '' : '; input disconnected'}` : 'Unmapped';
+    control.overlay.hidden = !midiLearn.learning;
+    control.unmap.hidden = !midiLearn.learning || !binding;
+    if (midiLearn.learning) control.element.tabIndex = -1;
+    else if (control.tabIndex === null) control.element.removeAttribute('tabindex');
+    else control.element.setAttribute('tabindex', control.tabIndex);
+    control.overlay.setAttribute('aria-pressed', String(armed));
+    control.overlay.setAttribute('aria-label', `${control.label}: ${armed ? 'Move a MIDI control to learn. ' : ''}${description}. Click to ${binding ? 'relearn' : 'map'}.`);
+    control.overlay.title = control.overlay.getAttribute('aria-label');
+    control.source.textContent = armed ? 'Move MIDI' : binding ? `${input?.name || binding.inputId} /${binding.channel}` : control.label.replace(/^.* (reverb|delay|mute|solo)$/i, '$1');
+    control.value.textContent = binding ? `${binding.type === 'cc' ? 'CC' : 'N'}${binding.number}: ${raw ?? '-'}` : 'Map MIDI';
+  }
+}
+const noteLength = (track, note) => soundLengths(state, track, engine.samples.get(track.id), rows[VOICES.findIndex(voice => voice.id === track.id)]?.cycle || 0)(note);
+const noteTime = (track, note) => {
+  const cycle = rows[VOICES.findIndex(voice => voice.id === track.id)]?.cycle || 0;
+  return renderedNoteTime(state, track, note, cycle) - cycle * track.bars * 4;
+};
+for (const style of STYLES) $('#style').add(new Option(style, style));
+
+for (let index = 0; index < VOICES.length; index++) {
+  const voice = VOICES[index];
+  $('#export-target').add(new Option(`${voice.name} only / stem`, voice.id));
+  const row = document.createElement('section');
+  row.className = 'track';
+  row.dataset.track = String(index);
+  row.setAttribute('aria-label', `${voice.name} sequencer`);
+  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${voice.name}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${voice.name}" title="Mute ${voice.name}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${voice.name}" title="Solo ${voice.name}" aria-pressed="false">S</button><span class="voice-note"></span></div></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${voice.name} timing grid"></div><div class="note-layer"></div><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${voice.name} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${voice.name} loop length in bars" class="length"></select><select aria-label="${voice.name} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
+  action(row.querySelector('.voice-name'), 'click', () => openTrackMenu(index));
+  for (const [selector, field] of [['.track-mute', 'muted'], ['.track-solo', 'soloed']]) {
+    action(row.querySelector(selector), 'click', () => {
+      state.tracks[index][field] = !state.tracks[index][field];
+      try { engine.updateAudibility(); }
+      finally { refreshTargets(); }
+    });
+  }
+  const length = row.querySelector('.length');
+  const editBar = row.querySelector('.edit-bar');
+  for (let bars = 1; bars <= MAX_BARS; bars++) length.add(new Option(`${bars} ${bars === 1 ? 'bar' : 'bars'}`, String(bars)));
+  length.addEventListener('change', () => {
+    cancelNoteHold(); closeNoteMenu(false);
+    setLength(state, index, Number(length.value));
+    if (state.locked) engine.rewind();
+    refresh();
+    notify(state.locked ? 'All loop lengths changed and restarted together. Hidden notes are kept.' : `${voice.name} length changed. Hidden notes are kept; randomization targets are limited to active bars.`);
+  });
+  editBar.addEventListener('change', () => {
+    cancelNoteHold(); closeNoteMenu(false);
+    state.tracks[index].editBar = Number(editBar.value);
+    refreshTargets();
+    showPosition(currentTick);
+    if (editorIndex === index) { controllerId = ''; refreshEditor(); }
+  });
+  const barChips = Array.from({ length: MAX_BARS }, (_, bar) => {
+    const button = document.createElement('button');
+    button.className = 'bar-chip';
+    button.dataset.bar = String(bar);
+    button.textContent = String(bar + 1);
+    button.setAttribute('aria-label', `Select ${voice.name} bar ${bar + 1} for randomization`);
+    button.title = `${voice.name}: select bar ${bar + 1}`;
+    button.addEventListener('click', () => { selectBar(state, bar, index); refreshTargets(); });
+    row.querySelector('.row-bars').append(button);
+    return button;
+  });
+  row.firstElementChild.classList.add('track-identity');
+  const sends = document.createElement('div'); sends.className = 'track-sends';
+  for (const effect of ['reverb', 'delay']) {
+    const label = document.createElement('label'); label.className = 'send-control';
+    const caption = document.createElement('span'); caption.textContent = effect === 'reverb' ? 'Reverb' : 'Delay';
+    const dial = document.createElement('button'); dial.type = 'button'; dial.className = 'send-dial'; dial.dataset.effect = effect;
+    dial.setAttribute('role', 'slider'); dial.setAttribute('aria-label', `${voice.name} ${effect} send`);
+    dial.setAttribute('aria-valuemin', '0'); dial.setAttribute('aria-valuemax', '100'); dial.setAttribute('aria-orientation', 'vertical');
+    const value = document.createElement('span'); value.className = 'dial-value'; dial.append(value);
+    label.append(caption, dial); sends.append(label);
+    action(dial, 'pointerdown', event => beginEffectGesture(event, index, effect, dial));
+    action(dial, 'keydown', event => {
+      const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[event.key];
+      if (!direction && !['Home', 'End'].includes(event.key)) return;
+      event.preventDefault(); event.stopPropagation();
+      const current = state.tracks[index][effect];
+      setTrackSend(index, effect, event.key === 'Home' ? 0 : event.key === 'End' ? 100 : current + direction * (event.shiftKey ? 10 : 1));
+    });
+  }
+  const overrides = document.createElement('span'); overrides.className = 'send-overrides'; overrides.hidden = true;
+  row.firstElementChild.append(sends, overrides);
+  rows.push({ row, length, editBar, sends, overrides, steps: [], notes: new Map(), barChips, timeline: row.querySelector('.time-lane'), layer: row.querySelector('.note-layer'), playhead: row.querySelector('.playhead'), name: row.querySelector('.voice-name'), mute: row.querySelector('.track-mute'), solo: row.querySelector('.track-solo'), position: row.querySelector('.row-position'), sound: row.querySelector('.voice-note') });
+  $('#tracks').append(row);
+  rebuildGrid(index);
+}
+
+function refreshTrackSends(index) {
+  const track = state.tracks[index], row = rows[index];
+  for (const dial of row.sends.querySelectorAll('.send-dial')) {
+    const effect = dial.dataset.effect, count = track.notes.filter(note => note[effect] !== undefined).length;
+    dial.style.setProperty('--amount', track[effect]);
+    dial.querySelector('.dial-value').textContent = `${track[effect]}%`;
+    dial.setAttribute('aria-valuenow', String(track[effect]));
+    dial.setAttribute('aria-valuetext', `${track[effect]}%${count ? `; ${count} saved note overrides` : ''}`);
+    dial.title = `${VOICES[index].name} ${effect}: ${track[effect]}%. Drag up/down or use arrow keys.${count ? ' Saved note overrides stay independent; open a note and choose Use track to reset one.' : ''}`;
+  }
+  const count = track.notes.filter(note => note.reverb !== undefined || note.delay !== undefined).length;
+  row.overrides.hidden = !count;
+  row.overrides.textContent = `${count} note ${count === 1 ? 'override' : 'overrides'}`;
+  row.overrides.title = 'Saved note effects stay independent. Open a note and choose Use track to follow these dials.';
+}
+function setTrackSend(index, effect, amount) {
+  const track = state.tracks[index], value = Math.max(0, Math.min(100, Math.round(amount)));
+  if (track[effect] !== value) {
+    track[effect] = value;
+    engine.refreshPattern(new Set([track.id]));
+  }
+  refreshTrackSends(index); refreshNoteMenu();
+}
+function beginEffectGesture(event, index, effect, dial) {
+  if (!event.isPrimary || event.button !== 0 || effectGesture) return;
+  event.preventDefault(); event.stopPropagation();
+  finishNoteGesture(null, true); finishSelectionDrag(); cancelNoteHold();
+  effectGesture = { index, effect, dial, pointerId: event.pointerId, y: event.clientY, value: state.tracks[index][effect] };
+  dial.focus({ preventScroll: true });
+  try { dial.setPointerCapture(event.pointerId); }
+  catch (error) { finishEffectGesture(null, true); throw error; }
+}
+function finishEffectGesture(event, cancel = false) {
+  const drag = effectGesture;
+  if (!drag || (event?.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+  effectGesture = null;
+  if (cancel) setTrackSend(drag.index, drag.effect, drag.value);
+  if (drag.dial.hasPointerCapture(drag.pointerId)) drag.dial.releasePointerCapture(drag.pointerId);
+}
+action(window, 'pointermove', event => {
+  const drag = effectGesture;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  event.preventDefault();
+  setTrackSend(drag.index, drag.effect, drag.value + drag.y - event.clientY);
+});
+window.addEventListener('pointerup', event => finishEffectGesture(event));
+window.addEventListener('pointercancel', event => finishEffectGesture(event, true));
+window.addEventListener('lostpointercapture', event => finishEffectGesture(event, true));
+window.addEventListener('blur', () => finishEffectGesture(null, true));
+window.addEventListener('pagehide', () => finishEffectGesture(null, true));
+
+function cellPositions(index, step) {
+  const units = selectionUnits(state), size = units / state.grid;
+  return Array.from({ length: size }, (_, offset) => state.tracks[index].editBar * units + step * size + offset);
+}
+function cellNotes(index, step) {
+  const track = state.tracks[index];
+  return notesInBar(track, track.editBar).filter(note => Math.floor((note.time % 4) / gridInterval(state)) === step);
+}
+function removeNote(index, id) {
+  const track = state.tracks[index];
+  track.notes = track.notes.filter(note => note.id !== id);
+  track.selectedNotes = track.selectedNotes.filter(value => value !== id);
+}
+function rebuildGrid(index) {
+  const row = rows[index];
+  row.row.querySelector('.steps').replaceChildren();
+  row.steps = Array.from({ length: state.grid }, (_, step) => {
+    const button = document.createElement('button');
+    button.className = 'step'; button.dataset.step = String(step);
+    button.addEventListener('click', event => {
+      if (event.button !== 0) return;
+      if (event.metaKey) { event.preventDefault(); openNoteMenu(index, button); return; }
+      const track = state.tracks[index], positions = cellPositions(index, step);
+      if (selecting) {
+        setStepSelection(state, index, positions, !positions.every(position => track.selectedSteps.includes(position)));
+        refreshTargets(); return;
+      }
+      if (event.shiftKey) { openNoteMenu(index, button); return; }
+      closeNoteMenu(false);
+      const notes = cellNotes(index, step);
+      if (notes.length) for (const note of notes) removeNote(index, note.id);
+      else if (track.notes.length < 4096) {
+        const bounds = row.timeline.getBoundingClientRect();
+        const note = makeNote(track, track.editBar * 4 + step * gridInterval(state));
+        if (!state.snap && event.clientX) setNoteTime(state, track, note, track.editBar * 4 + (event.clientX - bounds.left) / bounds.width * 4);
+        track.notes.push(note);
+        if (track.selectedSteps.includes(noteStep(note, selectionUnits(state)))) track.selectedNotes.push(note.id);
+      } else { notify('This track has reached its 4096-note limit.', true); return; }
+      refreshEditedNotes(index);
+    });
+    row.row.querySelector('.steps').append(button);
+    return button;
+  });
+}
+
+function refreshTargets(updateSummary = true) {
+  const pressed = (count, total) => count === 0 ? 'false' : count === total ? 'true' : 'mixed';
+  $('#note-select').setAttribute('aria-pressed', String(selecting));
+  $('#note-select').title = selecting ? 'Select notes for Tie, or time regions for randomization; notes stay unchanged' : 'Select notes or time regions; existing selection is kept';
+  $('#tracks').classList.toggle('selecting', selecting);
+  state.tracks.forEach((track, index) => {
+    refreshSteps(index);
+    rows[index].barChips.forEach((chip, bar) => {
+      chip.hidden = bar >= track.bars;
+      chip.disabled = bar >= track.bars;
+      chip.setAttribute('aria-pressed', pressed(selectedInBar(track, bar, selectionUnits(state)), selectionUnits(state)));
+      chip.classList.toggle('viewed', bar === track.editBar);
+    });
+    rows[index].mute.setAttribute('aria-pressed', String(track.muted));
+    rows[index].solo.setAttribute('aria-pressed', String(track.soloed));
+    rows[index].row.classList.toggle('inaudible', !isTrackAudible(state, track));
+  });
+  const count = selectionCount(state);
+  const tracks = state.tracks.filter(track => track.selectedSteps.length).length;
+  const summary = $('#selection-summary');
+  const groups = tieGroups(state);
+  $('#tie').disabled = !groups.length;
+  $('#tie-help').textContent = groups.length ? `Join ${groups.length} same-track, same-pitch groups. First velocities and randomization targets are kept.` : 'Select at least two same-pitch notes on a track to tie them (maximum span 128 beats).';
+  $('#tie').title = $('#tie-help').textContent;
+  if (updateSummary || !count || summary.hidden) {
+    summary.hidden = !count;
+    $('#target-summary').textContent = count ? `${count} selected / ${tracks} ${tracks === 1 ? 'row' : 'rows'}${selectionUnits(state) > STEPS ? ` (1/${selectionUnits(state)} positions)` : ''}` : '';
+    $('#randomize').setAttribute('aria-label', count ? 'Randomize selection' : 'Randomize all active bars');
+    $('#randomize').title = count ? `Randomize only ${count} selected 1/${selectionUnits(state)} positions across ${tracks} rows` : 'Randomize all active bars on all eight rows';
+  }
+}
+function refreshSteps(index) {
+  const track = state.tracks[index];
+  rows[index].steps.forEach((button, step) => {
+    const hits = cellNotes(index, step);
+    const positions = cellPositions(index, step);
+    const selected = positions.some(position => track.selectedSteps.includes(position));
+    const velocity = hits.reduce((maximum, note) => Math.max(maximum, note.velocity), 0);
+    if (hits.length) button.style.setProperty('--note-strength', `${35 + 65 * (velocity - 1) / 126}%`);
+    else button.style.removeProperty('--note-strength');
+    button.classList.toggle('active', hits.length > 0);
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selecting ? selected : hits.length > 0));
+    button.setAttribute('aria-label', `${VOICES[index].name}, bar ${track.editBar + 1}, 1/${state.grid} grid position ${step + 1}, ${hits.length} notes${hits.length ? `, maximum velocity ${velocity}` : ''}, ${selected ? 'selected' : 'not selected'} for randomization`);
+    button.title = `Bar ${track.editBar + 1} / step ${step + 1}.${hits.length ? ` Maximum velocity ${velocity}. Command-click, right-click, long-press or Shift+F10 to edit.` : ''} ${selecting ? 'Toggle randomization selection; notes stay unchanged.' : 'Click to toggle.'}`;
+    if (hits.length) {
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-controls', 'note-popover');
+      button.setAttribute('aria-expanded', String(noteMenu?.trigger === button));
+    } else for (const name of ['aria-haspopup', 'aria-controls', 'aria-expanded']) button.removeAttribute(name);
+    button.classList.toggle('off-grid', hits.some(note => Math.abs(note.time / gridInterval(state) - Math.round(note.time / gridInterval(state))) > 0.0001));
+  });
+  renderNotes(index);
+  refreshTrackSends(index);
+  rows[index].sound.textContent = track.sample && track.useSample ? `Custom: ${track.sample.name}` : '';
+}
+
+function renderNotes(index) {
+  const track = state.tracks[index], row = rows[index], start = track.editBar * 4, end = start + 4;
+  const length = soundLengths(state, track, engine.samples.get(track.id), row.cycle || 0);
+  const notes = track.notes.filter(note => note.time < track.bars * 4).map(note => ({ note, time: noteTime(track, note), duration: length(note) }))
+    .filter(({ time, duration }) => time < end && (time >= start || time + duration > start)).sort((a, b) => a.time - b.time);
+  const visible = new Set(notes.map(({ note }) => note.id)), lanes = [];
+  for (const [id, item] of row.notes) if (!visible.has(id)) { item.root.remove(); row.notes.delete(id); }
+  for (const { note, time, duration } of notes) {
+    let lane = lanes.findIndex(end => end <= time);
+    if (lane < 0) lane = lanes.length;
+    lanes[lane] = time + duration;
+    let item = row.notes.get(note.id);
+    if (!item) {
+      const root = document.createElement('div'); root.className = 'note-block'; root.dataset.noteId = note.id;
+      const body = document.createElement('button'); body.className = 'note-body'; body.dataset.noteId = note.id;
+      body.setAttribute('aria-haspopup', 'dialog'); body.setAttribute('aria-controls', 'note-popover');
+      body.addEventListener('click', event => {
+        if (event.button !== 0) return;
+        if (event.metaKey) { event.preventDefault(); openNoteMenu(index, body); return; }
+        const currentTrack = state.tracks[index], currentNote = currentTrack.notes.find(value => value.id === note.id);
+        if (!currentNote) return;
+        if (selecting) { selectNote(state, index, note.id, !currentTrack.selectedNotes.includes(note.id)); refreshTargets(); return; }
+        if (event.shiftKey) { openNoteMenu(index, body); return; }
+        closeNoteMenu(false); removeNote(index, note.id);
+        row.steps[Math.min(state.grid - 1, Math.floor((currentNote.time % 4) / gridInterval(state)))].focus({ preventScroll: true });
+        refreshEditedNotes(index);
+      });
+      root.append(body);
+      const handles = ['start', 'end'].map(edge => {
+        const handle = document.createElement('span'); handle.className = `resize-handle resize-${edge}`;
+        handle.dataset.edge = edge; handle.tabIndex = 0; handle.setAttribute('role', 'slider');
+        root.append(handle); return handle;
+      });
+      item = { root, body, handles }; row.notes.set(note.id, item); row.layer.append(root);
+    }
+    const left = Math.max(start, time), right = Math.min(end, time + duration);
+    item.root.style.left = `${(left - start) / 4 * 100}%`;
+    item.root.style.width = `${(right - left) / 4 * 100}%`;
+    item.root.style.top = `${lane * 28 + 6}px`;
+    item.root.classList.toggle('selected', track.selectedNotes.includes(note.id));
+    item.root.classList.toggle('continues-left', time < start);
+    item.root.classList.toggle('continues-right', time + duration > end);
+    item.body.style.setProperty('--note-strength', `${35 + 65 * (note.velocity - 1) / 126}%`);
+    item.body.dataset.time = note.time;
+    item.body.dataset.renderedTime = time;
+    item.body.dataset.cycle = row.cycle || 0;
+    item.body.dataset.duration = note.duration;
+    item.body.dataset.soundDuration = duration;
+    item.body.dataset.velocity = note.velocity;
+    item.body.classList.toggle('soft', note.velocity < 64);
+    item.body.textContent = pitchName(note.pitch);
+    item.body.setAttribute('aria-pressed', String(track.selectedNotes.includes(note.id)));
+    item.body.setAttribute('aria-expanded', String(noteMenu?.id === note.id));
+    item.body.setAttribute('aria-label', `${VOICES[index].name}, ${pitchName(note.pitch)}, bar ${Math.floor(time / 4) + 1}, beat ${Number((time % 4 + 1).toFixed(6))}, sound ${Number(duration.toFixed(6))} beats, gate ${Number(note.duration.toFixed(6))} beats, velocity ${note.velocity}`);
+    item.body.title = `${item.body.getAttribute('aria-label')}. Drag to move; drag either edge to resize. Command-click, right-click or long-press to edit.`;
+    item.handles.forEach((handle, position) => {
+      const edgeTime = position ? time + duration : time;
+      handle.hidden = position ? edgeTime > end : edgeTime < start;
+      handle.setAttribute('aria-label', `${position ? 'End' : 'Start'} of ${VOICES[index].name} ${pitchName(note.pitch)}`);
+      handle.setAttribute('aria-valuemin', '0');
+      handle.setAttribute('aria-valuemax', String(Math.max(track.bars * 4, edgeTime)));
+      handle.setAttribute('aria-valuenow', String(edgeTime));
+      handle.setAttribute('aria-valuetext', `Bar ${Math.floor(edgeTime / 4) + 1}, beat ${Number((edgeTime % 4 + 1).toFixed(6))}`);
+    });
+  }
+  row.timeline.style.height = `${Math.max(44, lanes.length * 28 + 12)}px`;
+}
+
+const selectionSurface = $('#tracks');
+function selectionTarget(element, x) {
+  let button = element?.closest('.note-body, .step, .bar-chip');
+  if (!button || !selectionSurface.contains(button) || button.disabled) return null;
+  const index = Number(button.closest('.track').dataset.track);
+  const track = state.tracks[index];
+  if (button.classList.contains('note-body') && selectionDrag?.kind === 'step') {
+    const bounds = rows[index].timeline.getBoundingClientRect();
+    button = rows[index].steps[Math.max(0, Math.min(state.grid - 1, Math.floor((x - bounds.left) / bounds.width * state.grid)))];
+  }
+  const kind = button.classList.contains('note-body') ? 'note' : button.classList.contains('step') ? 'step' : 'bar';
+  const bar = button.classList.contains('bar-chip') ? Number(button.dataset.bar) : track.editBar;
+  const positions = kind === 'note' ? [button.dataset.noteId] : kind === 'step' ? cellPositions(index, Number(button.dataset.step))
+    : Array.from({ length: selectionUnits(state) }, (_, step) => bar * selectionUnits(state) + step);
+  return { button, index, kind, positions };
+}
+function paintSelection(target) {
+  if (!target || target.kind !== selectionDrag.kind) return false;
+  const positions = target.positions.filter(step => !selectionDrag.visited.has(`${target.index}:${step}`));
+  if (!positions.length) return false;
+  for (const step of positions) selectionDrag.visited.add(`${target.index}:${step}`);
+  if (target.kind === 'note') for (const id of positions) selectNote(state, target.index, id, selectionDrag.selected);
+  else setStepSelection(state, target.index, positions, selectionDrag.selected);
+  return true;
+}
+function paintSelectionPath(event) {
+  const drag = selectionDrag;
+  const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
+  const samples = Math.max(1, Math.min(500, Math.ceil(distance / 8)));
+  let changed = false;
+  for (let sample = 1; sample <= samples; sample++) {
+    const x = drag.x + (event.clientX - drag.x) * sample / samples;
+    const y = drag.y + (event.clientY - drag.y) * sample / samples;
+    changed = paintSelection(selectionTarget(document.elementFromPoint(x, y), x)) || changed;
+  }
+  drag.x = event.clientX; drag.y = event.clientY;
+  if (changed) refreshTargets(false);
+}
+function scrollSelection() {
+  if (!selectionDrag) return;
+  const drag = selectionDrag;
+  const scroller = $('.sequencer-scroll');
+  const bounds = scroller.getBoundingClientRect();
+  const speed = (position, start, end) => position < start + 28 ? -Math.min(14, (start + 28 - position) / 2)
+    : position > end - 28 ? Math.min(14, (position - end + 28) / 2) : 0;
+  const x = scroller.scrollLeft, y = window.scrollY;
+  if (drag.x >= bounds.left - 20 && drag.x <= bounds.right + 20) window.scrollBy(0, speed(drag.y, 0, innerHeight));
+  if (drag.y >= bounds.top && drag.y <= bounds.bottom) scroller.scrollLeft += speed(drag.x, bounds.left, bounds.right);
+  if (x !== scroller.scrollLeft || y !== window.scrollY) {
+    if (paintSelection(selectionTarget(document.elementFromPoint(drag.x, drag.y), drag.x))) refreshTargets(false);
+  }
+  dragFrame = requestAnimationFrame(scrollSelection);
+}
+function finishSelectionDrag(event) {
+  if (!selectionDrag || (event?.pointerId !== undefined && event.pointerId !== selectionDrag.pointerId)) return;
+  const pointerId = selectionDrag.pointerId;
+  if (['touch', 'pen'].includes(selectionDrag.pointerType)) touchSelectionUntil = Date.now() + 800;
+  selectionDrag = null;
+  cancelAnimationFrame(dragFrame); dragFrame = null;
+  document.body.classList.remove('selection-drag');
+  if (selectionSurface.hasPointerCapture(pointerId)) selectionSurface.releasePointerCapture(pointerId);
+  refreshTargets();
+  clearTimeout(suppressClickTimer);
+  suppressClickTimer = setTimeout(() => { suppressPointerClick = false; }, 0);
+}
+action('#tracks', 'pointerdown', event => {
+  if (!selecting || selectionDrag || !event.isPrimary || event.button !== 0) return;
+  const target = selectionTarget(event.target);
+  if (!target) return;
+  if (event.metaKey && target.kind !== 'bar') { event.preventDefault(); return; }
+  event.preventDefault();
+  clearTimeout(suppressClickTimer);
+  suppressPointerClick = true;
+  selectionDrag = { pointerId: event.pointerId, pointerType: event.pointerType, kind: target.kind, selected: !target.positions.every(step => state.tracks[target.index][target.kind === 'note' ? 'selectedNotes' : 'selectedSteps'].includes(step)), visited: new Set(), x: event.clientX, y: event.clientY };
+  if (['touch', 'pen'].includes(event.pointerType)) touchSelectionUntil = Infinity;
+  try { selectionSurface.setPointerCapture(event.pointerId); }
+  catch (error) { finishSelectionDrag(); throw error; }
+  document.body.classList.add('selection-drag');
+  target.button.focus({ preventScroll: true });
+  paintSelection(target);
+  refreshTargets(false);
+  dragFrame = requestAnimationFrame(scrollSelection);
+});
+action('#tracks', 'pointermove', event => {
+  if (!selectionDrag || event.pointerId !== selectionDrag.pointerId) return;
+  event.preventDefault();
+  paintSelectionPath(event);
+});
+window.addEventListener('pointerup', event => {
+  if (!selectionDrag || event.pointerId !== selectionDrag.pointerId) return;
+  paintSelectionPath(event);
+  finishSelectionDrag(event);
+});
+window.addEventListener('pointercancel', finishSelectionDrag);
+window.addEventListener('blur', finishSelectionDrag);
+selectionSurface.addEventListener('lostpointercapture', finishSelectionDrag);
+selectionSurface.addEventListener('click', event => {
+  if (!suppressPointerClick || event.detail === 0) return;
+  event.preventDefault(); event.stopPropagation();
+  suppressPointerClick = false;
+}, true);
+
+let noteDragFrame = null;
+function resizeSoundNote(track, note, edge, time) {
+  const start = note.time, gate = note.duration, duration = noteLength(track, note), positions = [...track.selectedSteps];
+  const visibleEnd = noteTime(track, note) + duration;
+  const limit = Math.max(0.01, soundDuration(track, { ...note, duration: MAX_DURATION }, state.tempo, state.kit, engine.samples.get(track.id)));
+  const interval = gridInterval(state), snapped = state.snap ? Math.round(time / interval) * interval : time;
+  const target = edge === 'start' ? Math.max(snapped, start + duration - limit) : Math.min(snapped, start + limit);
+  note.duration = Math.max(0.01, duration);
+  resizeNote({ ...state, snap: false }, track, note, edge, target);
+  if (edge === 'start') note.duration = Math.max(0.01, Math.min(MAX_DURATION, limit, visibleEnd - noteTime(track, note)));
+  if (Math.abs(note.time - start) < 1e-9 && Math.abs(noteLength(track, note) - duration) < 1e-9) {
+    note.time = start; note.duration = gate; track.selectedSteps = positions;
+  }
+}
+function applyNoteGesture() {
+  const drag = noteGesture;
+  if (!drag?.active) return;
+  const track = state.tracks[drag.index], note = track.notes.find(note => note.id === drag.id);
+  if (!note) { finishNoteGesture(null, true); return; }
+  const delta = (drag.x - drag.startX + $('.sequencer-scroll').scrollLeft - drag.scrollLeft) / drag.width * 4;
+  note.time = drag.time; note.duration = drag.duration; track.selectedSteps = [...drag.positions];
+  if (drag.edge) resizeSoundNote(track, note, drag.edge, (drag.edge === 'start' ? drag.time : drag.time + drag.soundDuration) + delta);
+  else setNoteTime(state, track, note, drag.time + delta);
+  refreshEditedNotes(drag.index);
+}
+function scrollNoteGesture() {
+  if (!noteGesture?.active) return;
+  const scroller = $('.sequencer-scroll'), bounds = scroller.getBoundingClientRect(), x = noteGesture.x;
+  const previous = scroller.scrollLeft;
+  if (x < bounds.left + 28) scroller.scrollLeft -= Math.min(12, (bounds.left + 28 - x) / 2);
+  else if (x > bounds.right - 28) scroller.scrollLeft += Math.min(12, (x - bounds.right + 28) / 2);
+  if (previous !== scroller.scrollLeft) applyNoteGesture();
+  noteDragFrame = requestAnimationFrame(scrollNoteGesture);
+}
+function finishNoteGesture(event, cancel = false) {
+  const drag = noteGesture;
+  if (!drag || (event?.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
+  noteGesture = null; cancelAnimationFrame(noteDragFrame); noteDragFrame = null;
+  document.body.classList.remove('note-drag');
+  if (selectionSurface.hasPointerCapture(drag.pointerId)) selectionSurface.releasePointerCapture(drag.pointerId);
+  if (!drag.active) {
+    if (cancel) suppressHeldClick(drag.body, Date.now() + 800);
+    return;
+  }
+  suppressHeldClick(drag.body, Date.now() + 800);
+  const track = state.tracks[drag.index], note = track.notes.find(note => note.id === drag.id);
+  if (!note) return;
+  if (cancel) { note.time = drag.time; note.duration = drag.duration; track.selectedSteps = drag.positions; }
+  else track.editBar = Math.max(0, Math.min(track.bars - 1, Math.floor((noteTime(track, note) + (drag.edge === 'end' ? noteLength(track, note) - 0.001 : 0)) / 4)));
+  refreshEditedNotes(drag.index);
+}
+action('#tracks', 'pointerdown', event => {
+  if (selecting || noteGesture || event.metaKey || event.shiftKey || !event.isPrimary || event.button !== 0) return;
+  const block = event.target.closest('.note-block');
+  if (!block) return;
+  const index = Number(block.closest('.track').dataset.track), track = state.tracks[index], note = track.notes.find(note => note.id === block.dataset.noteId);
+  const edge = event.target.closest('.resize-handle')?.dataset.edge;
+  noteGesture = { index, id: note.id, body: block.querySelector('.note-body'), pointerId: event.pointerId, pointerType: event.pointerType, edge, active: Boolean(edge), startX: event.clientX, startY: event.clientY, x: event.clientX, width: rows[index].timeline.getBoundingClientRect().width, scrollLeft: $('.sequencer-scroll').scrollLeft, time: note.time, duration: note.duration, soundDuration: noteLength(track, note), positions: [...track.selectedSteps] };
+  if (edge) {
+    event.preventDefault(); cancelNoteHold(); closeNoteMenu(false);
+    try { selectionSurface.setPointerCapture(event.pointerId); }
+    catch (error) { finishNoteGesture(null, true); throw error; }
+    document.body.classList.add('note-drag'); noteDragFrame = requestAnimationFrame(scrollNoteGesture);
+  }
+});
+action(window, 'pointermove', event => {
+  const drag = noteGesture;
+  if (!drag || drag.pointerId !== event.pointerId) return;
+  const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY, touch = ['touch', 'pen'].includes(drag.pointerType);
+  if (!drag.active) {
+    if (Math.hypot(dx, dy) <= (touch ? 8 : 4)) return;
+    if (touch && Math.abs(dy) >= Math.abs(dx)) { suppressHeldClick(drag.body, Date.now() + 800); noteGesture = null; return; }
+    drag.active = true; abortNoteHold(); cancelNoteHold(); closeNoteMenu(false);
+    try { selectionSurface.setPointerCapture(event.pointerId); }
+    catch (error) { finishNoteGesture(null, true); throw error; }
+    document.body.classList.add('note-drag'); noteDragFrame = requestAnimationFrame(scrollNoteGesture);
+  }
+  event.preventDefault(); drag.x = event.clientX;
+  try { applyNoteGesture(); }
+  catch (error) { finishNoteGesture(null, true); throw error; }
+});
+window.addEventListener('pointerup', event => finishNoteGesture(event));
+window.addEventListener('pointercancel', event => finishNoteGesture(event, true));
+window.addEventListener('blur', () => finishNoteGesture(null, true));
+selectionSurface.addEventListener('lostpointercapture', event => finishNoteGesture(event, true));
+action('#tracks', 'keydown', event => {
+  if (selecting) return;
+  const block = event.target.closest('.note-block');
+  if (!block) return;
+  const index = Number(block.closest('.track').dataset.track), track = state.tracks[index], note = track.notes.find(note => note.id === block.dataset.noteId);
+  const edge = event.target.closest('.resize-handle')?.dataset.edge;
+  const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 4, PageDown: -4 }[event.key];
+  if (!direction && !(edge && ['Home', 'End'].includes(event.key))) return;
+  event.preventDefault();
+  const delta = direction * (state.snap ? gridInterval(state) : 0.005 * state.tempo / 60);
+  if (edge) resizeSoundNote(track, note, edge, event.key === 'Home' ? 0 : event.key === 'End' ? track.bars * 4 : (edge === 'start' ? note.time : note.time + noteLength(track, note)) + delta);
+  else setNoteTime(state, track, note, note.time + delta);
+  track.editBar = Math.min(track.bars - 1, Math.floor(noteTime(track, note) / 4));
+  refreshEditedNotes(index);
+});
+
+const contextualNote = () => noteMenu && state.tracks[noteMenu.index].notes.find(note => note.id === noteMenu.id);
+const pitchName = pitch => `${['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+function closeNoteMenu(restoreFocus = true) {
+  const anchor = noteMenu?.returnTarget || noteMenu?.anchor;
+  noteMenu?.trigger.setAttribute('aria-expanded', 'false');
+  noteMenu?.anchor.setAttribute('aria-expanded', 'false');
+  noteMenu = null;
+  notePopover.hidden = true;
+  releasePopupSpace(notePopover);
+  if (anchor) anchor.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && anchor?.isConnected) anchor.focus({ preventScroll: true });
+}
+function positionNoteMenu() {
+  if (!noteMenu) return;
+  positionPopup(notePopover, noteMenu.anchor);
+}
+const popupSpace = document.createElement('div');
+popupSpace.hidden = true;
+popupSpace.setAttribute('aria-hidden', 'true');
+document.body.append(popupSpace);
+let dockedPopup = null;
+let placingPopup = false;
+function releasePopupSpace(popup) {
+  if (dockedPopup !== popup) return;
+  dockedPopup = null;
+  popupSpace.hidden = true;
+  popup.classList.remove('docked');
+}
+function positionPopup(popup, target) {
+  if (placingPopup || popup.hidden || !target?.isConnected) return;
+  placingPopup = true;
+  try {
+    const viewport = window.visualViewport;
+    const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
+    const width = viewport?.width || innerWidth, height = viewport?.height || innerHeight;
+    const source = popup.id === 'track-popover' ? target.closest('.track') : target.closest('.note-block') || target;
+    let anchor = source.getBoundingClientRect();
+    const scroller = popup === notePopover && source.closest('.sequencer-scroll');
+    if (scroller) {
+      const clip = scroller.getBoundingClientRect();
+      const min = Math.max(left + 8, clip.left + 8), max = Math.min(left + width - 8, clip.right - 8);
+      if (max > min) {
+        const dx = anchor.width <= max - min ? Math.min(0, anchor.left - min) + Math.max(0, anchor.right - max)
+          : anchor.right <= min ? anchor.right - max : anchor.left >= max ? anchor.left - min : 0;
+        if (Math.abs(dx) > 0.5) scroller.scrollLeft += dx;
+        anchor = source.getBoundingClientRect();
+      }
+    }
+    popup.style.maxWidth = `${Math.max(0, width - 16)}px`;
+    if (dockedPopup !== popup) {
+      popup.style.maxHeight = `${Math.max(0, height - 16)}px`;
+      const box = popup.getBoundingClientRect();
+      const x = Math.max(left + 8, Math.min(anchor.left, left + width - box.width - 8));
+      const y = Math.max(top + 8, Math.min(anchor.top, top + height - box.height - 8));
+      const candidates = [
+        [x, anchor.bottom + 8], [x, anchor.top - box.height - 8],
+        [anchor.right + 8, y], [anchor.left - box.width - 8, y],
+      ];
+      const sourceVisible = anchor.top >= top + 8 && anchor.bottom <= top + height - 8;
+      const fit = sourceVisible && candidates.find(([x, y]) => x >= left + 8 && y >= top + 8
+        && x + box.width <= left + width - 8 && y + box.height <= top + height - 8);
+      if (fit) {
+        popup.style.left = `${fit[0]}px`;
+        popup.style.top = `${fit[1]}px`;
+        return;
+      }
+      dockedPopup = popup;
+      popup.classList.add('docked');
+    }
+    const sourceHeight = Math.min(anchor.height, Math.max(24, height - 112));
+    popup.style.maxHeight = `${Math.max(64, height - sourceHeight - 32)}px`;
+    const box = popup.getBoundingClientRect(), dockTop = top + height - box.height - 8;
+    popupSpace.hidden = false;
+    popupSpace.style.height = `${box.height + 16}px`;
+    anchor = source.getBoundingClientRect();
+    const available = dockTop - top - 16;
+    const delta = anchor.bottom > dockTop - 8 ? anchor.bottom - dockTop + 8
+      : anchor.height <= available && anchor.top < top + 8 ? anchor.top - top - 8 : 0;
+    if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
+    popup.style.left = `${Math.max(left + 8, Math.min(anchor.left, left + width - box.width - 8))}px`;
+    popup.style.top = `${dockTop}px`;
+  } finally { placingPopup = false; }
+}
+function refreshNoteMenu() {
+  if (!noteMenu) return;
+  const note = contextualNote(), track = state.tracks[noteMenu.index];
+  if (!note || note.time >= track.bars * 4) { closeNoteMenu(false); return; }
+  const row = rows[noteMenu.index];
+  if (!row.notes.has(note.id)) {
+    track.editBar = Math.floor(noteTime(track, note) / 4);
+    row.editBar.value = String(track.editBar);
+    refreshSteps(noteMenu.index);
+  }
+  const cell = row.steps[Math.floor((note.time % 4) / gridInterval(state))];
+  const anchor = row.notes.get(note.id)?.body || cell;
+  if (anchor !== noteMenu.anchor) noteMenu.anchor.setAttribute('aria-expanded', 'false');
+  noteMenu.anchor = anchor;
+  noteMenu.returnTarget = noteMenu.trigger === cell ? cell : anchor;
+  anchor.setAttribute('aria-expanded', 'true');
+  noteMenu.trigger.setAttribute('aria-expanded', 'true');
+  $('#note-heading').textContent = `${VOICES[noteMenu.index].name} / edit note`;
+  const notes = noteMenu.ids.map(id => track.notes.find(note => note.id === id)).filter(Boolean);
+  $('#context-notes-label').hidden = notes.length < 2;
+  $('#context-notes').replaceChildren(...notes.map((note, index) => new Option(`${index + 1}. ${pitchName(note.pitch)} / beat ${Number((note.time % 4 + 1).toFixed(6))} / vel ${note.velocity}`, note.id)));
+  $('#context-notes').value = note.id;
+  const values = {
+    pitch: `${pitchName(note.pitch)} / MIDI ${note.pitch}`,
+    velocity: `${note.velocity} / 127`,
+    duration: `${Number(noteLength(track, note).toFixed(6))} beats / ${Math.round(noteLength(track, note) * 60000 / state.tempo)} ms${noteLength(track, note) < note.duration ? ` (gate ${Number(note.duration.toFixed(6))})` : ''}`,
+  };
+  $('#note-duration').max = Math.max(16, track.bars * 4, Math.ceil(note.duration));
+  for (const name of ['pitch', 'velocity', 'duration']) {
+    $(`#note-${name}`).value = note[name];
+    $(`#note-${name}`).setAttribute('aria-valuetext', values[name]);
+    $(`#note-${name}-value`).textContent = values[name];
+  }
+  for (const effect of ['reverb', 'delay']) {
+    $(`#note-${effect}-override`).hidden = note[effect] === undefined;
+    $(`#note-${effect}-value`).textContent = `${note[effect]}%`;
+  }
+  $('.note-effects').hidden = note.reverb === undefined && note.delay === undefined;
+  const time = noteTime(track, note);
+  $('#note-position').textContent = `Bar ${Math.floor(time / 4) + 1} / beat ${Number((time % 4 + 1).toFixed(6))}${Math.abs(time - note.time) > 1e-8 ? ` (stored beat ${Number((note.time % 4 + 1).toFixed(6))})` : ''}`;
+  $('#note-earlier').disabled = note.time <= 0;
+  $('#note-later').disabled = note.time >= track.bars * 4 - 0.001;
+  positionNoteMenu();
+}
+function openNoteMenu(index, button) {
+  if (noteMenu?.index === index && (noteMenu.anchor === button || noteMenu.trigger === button)) return true;
+  const track = state.tracks[index];
+  const preferred = button.dataset.noteId && track.notes.find(note => note.id === button.dataset.noteId);
+  const notes = preferred ? track.notes.filter(note => Math.floor(note.time / gridInterval(state)) === Math.floor(preferred.time / gridInterval(state))) : cellNotes(index, Number(button.dataset.step));
+  closeNoteMenu(false);
+  if (!notes.length) return false;
+  closeTrackMenu(false);
+  noteMenu = { index, id: preferred?.id || notes[0].id, ids: notes.map(note => note.id), anchor: button, trigger: button, returnTarget: button };
+  notePopover.hidden = false;
+  refreshNoteMenu();
+  (notes.length > 1 ? $('#context-notes') : $('#note-pitch')).focus({ preventScroll: true });
+  return true;
+}
+function refreshEditedNotes(index, updatePlayback = true) {
+  if (updatePlayback) engine.refreshPattern(new Set([state.tracks[index].id]));
+  const note = noteMenu?.index === index && contextualNote(), track = state.tracks[index];
+  if (note && (noteTime(track, note) >= (track.editBar + 1) * 4 || noteTime(track, note) + noteLength(track, note) <= track.editBar * 4)) track.editBar = Math.floor(noteTime(track, note) / 4);
+  rows[index].editBar.value = String(state.tracks[index].editBar);
+  refreshTargets();
+  showPosition(currentTick);
+  refreshNoteMenu();
+}
+action('#close-note', 'click', () => closeNoteMenu());
+action('#context-notes', 'change', event => {
+  if (!noteMenu || !noteMenu.ids.includes(event.target.value)) throw new Error('Open a note to edit it.');
+  noteMenu.id = event.target.value;
+  const note = contextualNote();
+  state.tracks[noteMenu.index].editBar = Math.floor(noteTime(state.tracks[noteMenu.index], note) / 4);
+  refreshEditedNotes(noteMenu.index, false);
+});
+for (const [name, min, max, integer] of [['pitch', 0, 127, true], ['velocity', 1, 127, true], ['duration', 0.01, MAX_DURATION, false]]) {
+  action(`#note-${name}`, 'input', () => {
+    const note = contextualNote();
+    if (!note) throw new Error('Open a note to edit it.');
+    note[name] = number(`#note-${name}`, min, max, integer);
+    refreshEditedNotes(noteMenu.index);
+  });
+}
+action('#note-duration', 'keydown', event => {
+  const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[event.key];
+  if (!direction && !['Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const maximum = Number(event.target.max);
+  const value = event.key === 'Home' ? 0.01 : event.key === 'End' ? maximum
+    : Number(event.target.value) + direction * (event.shiftKey ? 0.1 : 0.01);
+  event.target.value = Math.max(0.01, Math.min(maximum, value));
+  event.target.dispatchEvent(new Event('input', { bubbles: true }));
+});
+for (const [selector, direction] of [['#note-earlier', -1], ['#note-later', 1]]) action(selector, 'click', () => {
+  const note = contextualNote();
+  if (!note) throw new Error('Open a note to move it.');
+  const track = state.tracks[noteMenu.index];
+  setNoteTime(state, track, note, note.time + direction * 0.005 * state.tempo / 60, false);
+  track.editBar = Math.floor(noteTime(track, note) / 4);
+  refreshEditedNotes(noteMenu.index);
+});
+for (const effect of ['reverb', 'delay']) {
+  action(`#note-${effect}-inherit`, 'click', () => {
+    const note = contextualNote();
+    if (!note) throw new Error('Open a note to edit its effects.');
+    delete note[effect];
+    refreshEditedNotes(noteMenu.index);
+    (note.reverb !== undefined ? $('#note-reverb-inherit') : note.delay !== undefined ? $('#note-delay-inherit') : $('#note-pitch')).focus({ preventScroll: true });
+  });
+}
+action('#delete-note', 'click', () => {
+  const note = contextualNote();
+  if (!note) throw new Error('Open a note to delete it.');
+  const index = noteMenu.index, track = state.tracks[index];
+  removeNote(index, note.id);
+  noteMenu.ids = noteMenu.ids.filter(id => id !== note.id);
+  if (noteMenu.ids.length) noteMenu.id = noteMenu.ids[0];
+  else {
+    noteMenu.returnTarget = rows[index].steps[Math.floor((note.time % 4) / gridInterval(state))];
+    closeNoteMenu();
+  }
+  refreshEditedNotes(index);
+});
+
+function suppressHeldClick(anchor, until) {
+  clearTimeout(heldClickTimer);
+  heldClick = { anchor, until };
+  if (Number.isFinite(until)) heldClickTimer = setTimeout(() => { heldClick = null; }, Math.max(0, until - Date.now()));
+}
+function cancelNoteHold() {
+  if (!noteHold) return;
+  clearTimeout(noteHold.timer);
+  if (noteHold.opened || noteHold.canceled) suppressHeldClick(noteHold.anchor, Date.now() + 800);
+  noteHold = null;
+}
+function abortNoteHold() {
+  if (!noteHold) return;
+  clearTimeout(noteHold.timer);
+  noteHold.canceled = true;
+  if (noteHold.opened) closeNoteMenu(false);
+}
+function revealHeldNote() {
+  if (!noteHold || noteHold.canceled || selecting || !noteHold.anchor.isConnected) return;
+  clearTimeout(noteHold.timer);
+  finishNoteGesture(null, true);
+  noteHold.opened = openNoteMenu(noteHold.index, noteHold.anchor);
+  if (noteHold.opened) suppressHeldClick(noteHold.anchor, Infinity);
+}
+const noteEventButton = target => target.closest('.note-block')?.querySelector('.note-body') || target.closest('.step');
+action('#tracks', 'contextmenu', event => {
+  const button = noteEventButton(event.target);
+  if (!button) return;
+  event.preventDefault();
+  if (selectionDrag || Date.now() < touchSelectionUntil || (heldClick?.anchor === button && Date.now() < heldClick.until)) return;
+  if (noteHold?.anchor === button) { revealHeldNote(); return; }
+  openNoteMenu(Number(button.closest('.track').dataset.track), button);
+});
+action('#tracks', 'keydown', event => {
+  const button = noteEventButton(event.target);
+  if (!button || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
+  event.preventDefault();
+  openNoteMenu(Number(button.closest('.track').dataset.track), button);
+});
+document.addEventListener('pointerdown', event => {
+  if (event.isPrimary === false) abortNoteHold();
+  cancelNoteHold();
+  if (event.isPrimary !== false) { heldClick = null; clearTimeout(heldClickTimer); }
+  if (event.pointerType === 'mouse') touchSelectionUntil = 0;
+  if (noteMenu && !notePopover.contains(event.target)) closeNoteMenu(false);
+}, true);
+selectionSurface.addEventListener('pointerdown', event => {
+  if (selecting || !event.isPrimary || event.button !== 0 || !['touch', 'pen'].includes(event.pointerType)) return;
+  const anchor = event.target.closest('.note-body, .step.active');
+  if (!anchor) return;
+  noteHold = { anchor, index: Number(anchor.closest('.track').dataset.track), pointerId: event.pointerId, x: event.clientX, y: event.clientY, canceled: false, opened: false };
+  noteHold.timer = setTimeout(revealHeldNote, 450);
+});
+window.addEventListener('pointermove', event => {
+  if (noteHold && event.pointerId === noteHold.pointerId && Math.hypot(event.clientX - noteHold.x, event.clientY - noteHold.y) > 8) abortNoteHold();
+}, true);
+window.addEventListener('pointerup', event => { if (event.pointerId === noteHold?.pointerId) cancelNoteHold(); }, true);
+window.addEventListener('pointercancel', event => {
+  if (event.pointerId === noteHold?.pointerId) { abortNoteHold(); cancelNoteHold(); }
+}, true);
+document.addEventListener('click', event => {
+  if (!heldClick || Date.now() >= heldClick.until || !heldClick.anchor.contains(event.target)) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  heldClick = null; clearTimeout(heldClickTimer);
+}, true);
+document.addEventListener('focusin', event => {
+  if (noteMenu && event.target !== noteMenu.anchor && !notePopover.contains(event.target)) closeNoteMenu(false);
+});
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && noteMenu) { event.preventDefault(); closeNoteMenu(); }
+});
+window.addEventListener('scroll', event => {
+  if (event.target instanceof Node && notePopover.contains(event.target)) return;
+  abortNoteHold(); positionNoteMenu();
+}, true);
+window.addEventListener('resize', () => { abortNoteHold(); positionNoteMenu(); });
+window.visualViewport?.addEventListener('resize', positionNoteMenu);
+window.visualViewport?.addEventListener('scroll', () => { abortNoteHold(); positionNoteMenu(); });
+window.addEventListener('blur', () => { abortNoteHold(); cancelNoteHold(); closeNoteMenu(false); });
+
+function closeTrackMenu(restoreFocus = true) {
+  const anchor = trackMenu;
+  trackMenu = null; $('#track-popover').hidden = true;
+  releasePopupSpace($('#track-popover'));
+  anchor?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && anchor?.isConnected) anchor.focus({ preventScroll: true });
+}
+function openTrackMenu(index) {
+  finishNoteGesture(null, true); cancelNoteHold(); closeNoteMenu(false); closeTrackMenu(false);
+  editorIndex = index; controllerId = ''; trackMenu = rows[index].name;
+  refreshEditor(); $('#track-heading').textContent = `${VOICES[index].name} / sound & MIDI`;
+  $('#track-popover').hidden = false; trackMenu.setAttribute('aria-expanded', 'true');
+  positionPopup($('#track-popover'), trackMenu);
+  $('#track-kit').focus({ preventScroll: true });
+}
+action('#close-track', 'click', () => closeTrackMenu());
+document.addEventListener('pointerdown', event => {
+  if (trackMenu && event.target !== trackMenu && !$('#track-popover').contains(event.target)) closeTrackMenu(false);
+}, true);
+document.addEventListener('focusin', event => {
+  if (trackMenu && event.target !== trackMenu && !$('#track-popover').contains(event.target)) closeTrackMenu(false);
+});
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && trackMenu) { event.preventDefault(); closeTrackMenu(); }
+});
+window.addEventListener('scroll', event => {
+  if (trackMenu && !(event.target instanceof Node && $('#track-popover').contains(event.target))) positionTrackMenu();
+}, true);
+const positionTrackMenu = () => { if (trackMenu) positionPopup($('#track-popover'), trackMenu); };
+$('.controller-editor').addEventListener('toggle', positionTrackMenu);
+window.addEventListener('resize', positionTrackMenu);
+window.visualViewport?.addEventListener('resize', positionTrackMenu);
+window.visualViewport?.addEventListener('scroll', positionTrackMenu);
+window.addEventListener('blur', () => closeTrackMenu(false));
+const popupObserver = new ResizeObserver(() => { positionNoteMenu(); positionTrackMenu(); });
+popupObserver.observe(notePopover);
+popupObserver.observe($('#track-popover'));
+for (const row of rows) popupObserver.observe(row.row);
+
+function routes(select, value) {
+  const options = [new Option('No live MIDI output', '')];
+  options.push(...midi.outputs.map(port => new Option(port.name || 'MIDI output', port.id)));
+  if (!options.some(option => option.value === value)) options.push(new Option(`Unavailable: ${value}`, value));
+  select.replaceChildren(...options);
+  select.value = value;
+}
+function refreshRoutes() {
+  routes($('#midi-output'), state.midiOutput);
+  $('#midi-info').textContent = midi.access
+    ? `MIDI permission granted. ${midi.outputs.length} connected output(s). Routing changes and Stop send note-off/panic cleanup.`
+    : !isSecureContext ? 'Live MIDI requires HTTPS or localhost. File export still works.'
+      : navigator.requestMIDIAccess ? 'Live MIDI is not connected. Click Connect MIDI to request browser permission; audio and exports work without it.'
+        : 'Web MIDI is unavailable in this browser. MIDI file export works; try a supporting desktop browser for live ports.';
+}
+function controllerKind() {
+  const bend = $('#controller-kind').value === 'bend';
+  $('#controller-number').disabled = bend;
+  $('#controller-value').min = bend ? -8192 : 0;
+  $('#controller-value').max = bend ? 8191 : 127;
+}
+function refreshControllerFields() {
+  const event = editedController();
+  $('#apply-controller').disabled = !event;
+  $('#delete-controller').disabled = !event;
+  $('#controller-kind').value = event?.kind || 'cc';
+  controllerKind();
+  $('#controller-bar').value = event ? Math.floor(event.time / 4) + 1 : editedTrack().editBar + 1;
+  $('#controller-bar').max = editedTrack().bars;
+  $('#controller-time').value = event ? Number((event.time % 4 + 1).toFixed(4)) : 1;
+  $('#controller-number').value = event?.number ?? 74;
+  $('#controller-value').value = event?.value ?? 64;
+}
+function refreshEditor() {
+  const track = editedTrack();
+  $('#track-kit').querySelector('[value="custom"]')?.remove();
+  if (track.sample) $('#track-kit').add(new Option(`Uploaded: ${track.sample.name}`, 'custom'));
+  $('#track-kit').value = track.sample && track.useSample ? 'custom' : track.kit;
+  $('#track-channel').value = track.channel;
+  const events = track.controllers.filter(event => Math.floor(event.time / 4) === track.editBar).sort((a, b) => a.time - b.time);
+  if (!events.some(event => event.id === controllerId)) controllerId = events[0]?.id || '';
+  $('#controllers').replaceChildren(...events.map(event => new Option(`Beat ${(event.time % 4 + 1).toFixed(3)} / ${event.kind === 'cc' ? `CC ${event.number}` : 'Pitch bend'} / ${event.value}`, event.id)));
+  $('#controllers').value = controllerId;
+  refreshControllerFields();
+  refreshRoutes();
+}
+function refresh() {
+  document.documentElement.style.setProperty('--grid-steps', state.grid);
+  $('.sequencer').style.minWidth = `${Math.max(900, state.grid * 24 + 420)}px`;
+  state.tracks.forEach((track, index) => {
+    if (rows[index].steps.length !== state.grid) rebuildGrid(index);
+    rows[index].length.value = String(track.bars);
+    rows[index].editBar.replaceChildren(...Array.from({ length: track.bars }, (_, bar) => new Option(`${bar + 1} / ${track.bars}`, String(bar))));
+    rows[index].editBar.value = String(track.editBar);
+  });
+  $('#tempo').value = state.tempo;
+  $('#global-kit').value = state.kit;
+  $('#style').value = state.style;
+  for (const name of ['swing', 'humanize']) { $(`#${name}`).value = state[name]; $(`#${name}-value`).textContent = `${state[name]}%`; }
+  $('#export-bars').value = state.exportBars;
+  $('#lock').checked = state.locked;
+  $('#grid').value = state.grid;
+  $('#snap').checked = state.snap;
+  for (const name of ['reverbDecay', 'delayTime', 'delayFeedback']) {
+    $(`#${name}`).value = state.effects[name];
+    $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;
+  }
+  refreshTargets();
+  refreshEditor();
+  showPosition(currentTick);
+  updateTransport();
+  refreshNoteMenu();
+}
+
+action('#play', 'click', async () => {
+  if (engine.running || starting) { starting = false; engine.stop(); updateTransport(); notify('Stopped. All queued sound and MIDI notes have been cleared.'); return; }
+  starting = true;
+  updateTransport();
+  try {
+    const started = await engine.start();
+    starting = false;
+    updateTransport();
+    if (started) notify('Playing. Sound edits may take up to 100 ms; MIDI controllers are sent only to connected MIDI routes.');
+  } catch (error) { starting = false; engine.stop(); updateTransport(); throw error; }
+});
+action('#tempo', 'change', () => {
+  try { engine.changeTempo(number('#tempo', 40, 240, true)); notify('Tempo changed. Loop phase is kept; sounding tails are released.'); }
+  finally { $('#tempo').value = state.tempo; refreshTargets(); refreshNoteMenu(); }
+});
+action('#lock', 'change', event => { cancelNoteHold(); closeNoteMenu(false); setLocked(state, event.target.checked); if (state.locked) engine.rewind(); refresh(); notify(state.locked ? "Lengths locked to Kick and restarted together. Hidden notes are kept." : 'Lengths unlocked.'); });
+action('#global-kit', 'change', event => { state.kit = event.target.value; refresh(); notify('Global kit changed for rows set to Follow global. Per-row kits and uploaded sounds are kept.'); });
+function randomizePattern(style) {
+  cancelNoteHold(); closeNoteMenu(false);
+  const count = selectionCount(state), previousStyle = state.style;
+  const tracks = new Set(state.tracks.filter(track => !count || track.selectedSteps.length).map(track => track.id));
+  state.style = style;
+  try { randomize(state); }
+  catch (error) { state.style = previousStyle; refresh(); throw error; }
+  const updated = engine.refreshPattern(tracks);
+  refresh();
+  if (!updated) return;
+  notify(count ? `${state.style}: randomized ${count} selected steps. Unselected notes are unchanged.` : `${state.style}: randomized all active bars on all eight rows.`);
+}
+action('#style', 'change', event => randomizePattern(event.target.value));
+for (const name of ['swing', 'humanize']) action(`#${name}`, 'input', event => {
+  finishNoteGesture(null, true);
+  state[name] = Number(event.target.value); $(`#${name}-value`).textContent = `${state[name]}%`;
+  engine.refreshPattern(new Set(state.tracks.map(track => track.id)));
+  refreshTargets(); refreshNoteMenu();
+});
+action('#note-select', 'click', () => { cancelNoteHold(); closeNoteMenu(false); finishSelectionDrag(); selecting = !selecting; refreshTargets(); });
+action('#select-none', 'click', () => {
+  const restoreFocus = document.activeElement === $('#select-none');
+  finishSelectionDrag(); state.tracks.forEach(track => { track.selectedSteps = []; track.selectedNotes = []; }); refreshTargets();
+  if (restoreFocus) $('#note-select').focus();
+});
+action('#randomize', 'click', () => randomizePattern(state.style));
+action('#grid', 'change', event => {
+  finishNoteGesture(null, true); finishSelectionDrag(); cancelNoteHold(); closeNoteMenu(false);
+  setGrid(state, Number(event.target.value)); refresh();
+  notify(`1/${state.grid} grid. Existing timing and lengths are unchanged; Snap applies to new moves and edge edits.`);
+});
+action('#snap', 'change', event => { state.snap = event.target.checked; });
+action('#tie', 'click', () => {
+  finishNoteGesture(null, true); closeNoteMenu(false);
+  const groups = tieSelectedNotes(state);
+  for (const { index, notes } of groups) {
+    const track = state.tracks[index], note = notes[0];
+    if (noteTime(track, note) + noteLength(track, note) <= track.editBar * 4 || noteTime(track, note) >= (track.editBar + 1) * 4) {
+      track.editBar = Math.floor(noteTime(track, note) / 4); rows[index].editBar.value = String(track.editBar);
+    }
+  }
+  const updated = engine.refreshPattern(new Set(groups.map(group => state.tracks[group.index].id)));
+  refreshTargets(); showPosition(currentTick);
+  if (updated) notify(`Tied ${groups.reduce((count, group) => count + group.notes.length, 0)} notes into ${groups.length}. First velocities and selected time positions are kept.`);
+});
+for (const [name, min, max] of [['reverbDecay', 0.1, 5], ['delayTime', 0.05, 1], ['delayFeedback', 0, 0.8]]) action(`#${name}`, 'input', () => {
+  state.effects[name] = number(`#${name}`, min, max);
+  $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;
+  engine.effects?.update(state.effects);
+});
+action('#guide', 'click', () => { closeNoteMenu(false); closeTrackMenu(false); $('#guide').focus({ preventScroll: true }); $('#guide-dialog').showModal(); });
+action('#close-guide', 'click', () => $('#guide-dialog').close());
+action(document, 'keydown', event => {
+  if (event.key !== ' ' || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (event.target.isContentEditable || event.target.closest?.('input, select, textarea, button, a, summary, dialog, [role="slider"]')) return;
+  event.preventDefault(); if (!event.repeat) play.click();
+});
+action('#track-kit', 'change', event => {
+  const track = editedTrack();
+  track.useSample = event.target.value === 'custom';
+  if (!track.useSample) track.kit = event.target.value;
+  const updated = engine.refreshPattern(new Set([track.id]));
+  refreshSteps(editorIndex); refreshEditor();
+  if (updated) notify(track.useSample ? `Playing uploaded sound: ${track.sample.name}.` : `Track kit changed.${track.sample ? ' Your upload is kept; choose its name under Sound to return to it.' : ''}`);
+});
+function changeMidiRoute(update) {
+  if (!midi.flush()) { engine.stop(); updateTransport(); throw new Error('MIDI cleanup failed. The routing change was not applied; playback stopped. Check the device panic control.'); }
+  update();
+  if (!engine.refreshPattern(new Set(state.tracks.map(track => track.id)))) throw new Error('MIDI settings changed, but playback stopped while rebuilding the queue. Check the connected output and device panic control.');
+}
+action('#track-channel', 'change', () => {
+  try {
+    const channel = number('#track-channel', 1, 16, true);
+    changeMidiRoute(() => { editedTrack().channel = channel; });
+    notify(`MIDI Out Channel set to ${channel}.${!midi.access ? ' Connect MIDI and choose the collective output for live sending; MIDI files already use this channel.' : !state.midiOutput ? ' Choose the collective output for live sending.' : ' Future MIDI uses the new channel.'}`);
+  }
+  finally { $('#track-channel').value = editedTrack().channel; }
+});
+action('#controllers', 'change', event => { controllerId = event.target.value; refreshControllerFields(); });
+action('#controller-kind', 'change', () => { controllerKind(); $('#controller-value').value = $('#controller-kind').value === 'bend' ? 0 : 64; });
+function controllerValues() {
+  const kind = $('#controller-kind').value;
+  return { kind, time: (number('#controller-bar', 1, editedTrack().bars, true) - 1) * 4 + number('#controller-time', 1, 4.999) - 1, number: kind === 'cc' ? number('#controller-number', 0, 119, true) : 0, value: number('#controller-value', kind === 'cc' ? 0 : -8192, kind === 'cc' ? 127 : 8191, true) };
+}
+action('#add-controller', 'click', () => {
+  if (editedTrack().controllers.length >= 1024) throw new Error('This track has reached its 1024-controller limit.');
+  const event = { ...controllerValues(), id: uid() };
+  editedTrack().controllers.push(event); controllerId = event.id; editedTrack().editBar = Math.floor(event.time / 4);
+  engine.refreshPattern(new Set([editedTrack().id])); refresh();
+});
+action('#apply-controller', 'click', () => { const event = editedController(); if (!event) throw new Error('Select a controller event first.'); Object.assign(event, controllerValues()); editedTrack().editBar = Math.floor(event.time / 4); engine.refreshPattern(new Set([editedTrack().id])); refresh(); });
+action('#delete-controller', 'click', () => { editedTrack().controllers = editedTrack().controllers.filter(event => event.id !== controllerId); controllerId = ''; engine.refreshPattern(new Set([editedTrack().id])); refreshEditor(); });
+
+function lockFiles(busy) {
+  fileBusy = busy;
+  for (const id of ['#sound-file', '#track-kit', '#open-project', '#project-file', '#save-project', '#midi-learn']) $(id).disabled = busy;
+  for (const row of rows) row.name.disabled = busy;
+}
+function dataBytes(data) {
+  const binary = atob(data.slice(data.indexOf(',') + 1));
+  return Uint8Array.from(binary, char => char.charCodeAt(0)).buffer;
+}
+async function fileData(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(`data:${/^audio\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream'};base64,${reader.result.split(',')[1]}`);
+    reader.onerror = () => reject(new Error('Could not read the selected sound file.'));
+    reader.readAsDataURL(file);
+  });
+}
+action('#sound-file', 'change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (fileBusy) throw new Error('Wait for the current file operation to finish.');
+  const track = editedTrack();
+  lockFiles(true);
+  try {
+    if (file.size > 5 * 1024 * 1024 || !file.size) throw new Error('Choose a non-empty sound file no larger than 5 MB.');
+    notify(`Decoding ${file.name}...`);
+    const buffer = await engine.decode(await file.arrayBuffer());
+    const data = await fileData(file);
+    track.sample = { name: file.name.slice(0, 160), data };
+    track.useSample = true;
+    engine.samples.set(track.id, buffer);
+    refresh();
+    notify(`Loaded ${file.name} (${buffer.duration.toFixed(2)} seconds). Save your project to keep the sound.`);
+  } catch (error) { throw new Error(`Sound not changed: ${error.message} Try a supported WAV, MP3 or other browser-decodable audio file.`); }
+  finally { lockFiles(false); event.target.value = ''; }
+});
+action('#save-project', 'click', () => { download(projectJSON(state), 'bloom-rhythm.json', 'application/json'); notify('Project download prepared, including uploaded sounds. Keep this file to reopen your work.'); });
+action('#open-project', 'click', () => $('#project-file').click());
+action('#project-file', 'change', async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (fileBusy) throw new Error('Wait for the current file operation to finish.');
+  lockFiles(true);
+  engine.stop(); starting = false; updateTransport();
+  try {
+    if (file.size > 60 * 1024 * 1024) throw new Error('Project files must be no larger than 60 MB.');
+    const raw = JSON.parse(await file.text());
+    const rerouted = raw?.state?.tracks?.some(track => track.output && track.output !== 'global');
+    const next = validateProject(raw);
+    const samples = new Map();
+    notify('Opening project and decoding its custom sounds...');
+    for (const track of next.tracks) if (track.sample) samples.set(track.id, await engine.decode(dataBytes(track.sample.data)));
+    finishEffectGesture(null, true); finishNoteGesture(null, true); finishSelectionDrag(); cancelNoteHold(); closeNoteMenu(false); closeTrackMenu(false);
+    state = next; engine.state = state; engine.samples = samples; editorIndex = 0; controllerId = '';
+    midiLearn.setBindings(state.midiBindings); midiLearn.setLearning(false); refreshMidiMapping();
+    refresh();
+    notify(`Project opened with notes, kits, groove, MIDI settings and custom sounds.${rerouted ? ' Previous per-track destinations now follow the collective MIDI output; channels are kept.' : ''} ${midi.access ? 'Previously connected MIDI access remains available; check the collective output.' : 'Connect MIDI explicitly to enable live routing.'}`);
+  } catch (error) { throw new Error(`Project was not replaced: ${error.message}`); }
+  finally { lockFiles(false); event.target.value = ''; }
+});
+
+action('#connect-midi', 'click', async () => {
+  $('#connect-midi').disabled = true;
+  try { await connectMidi(); notify('MIDI connected. Choose the collective output; each instrument name opens its MIDI Out Channel.'); }
+  catch (error) { refreshRoutes(); throw new Error(`MIDI connection failed (${error.name}): ${error.message}`); }
+  finally { $('#connect-midi').disabled = false; }
+});
+action('#midi-learn', 'click', async () => {
+  if (midiLearn.learning) { midiLearn.setLearning(false); return; }
+  midiLearn.setLearning(true);
+  $('#midi-learn').disabled = true;
+  try {
+    engine.ensureContext().resume().catch(error => notify(`Audio could not be unlocked for MIDI transport: ${error.message}`, true));
+    await connectMidi();
+    notify(midiLearn.inputs.size ? 'Choose an overlay, then move a MIDI knob or press a key.' : 'MIDI permission granted, but no input is connected. Attach a MIDI controller to learn controls.', !midiLearn.inputs.size);
+  } catch (error) { refreshRoutes(); throw new Error(`MIDI input connection failed (${error.name}): ${error.message}`); }
+  finally { $('#midi-learn').disabled = false; refreshMidiMapping(); }
+});
+action('#midi-output', 'change', event => { changeMidiRoute(() => { state.midiOutput = event.target.value; }); notify('Collective MIDI destination changed; old notes were released.'); });
+const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+const canSelectAudio = Boolean(navigator.mediaDevices?.selectAudioOutput && AudioContextClass?.prototype.setSinkId);
+$('#audio-output').disabled = !canSelectAudio;
+$('#audio-info').textContent = canSelectAudio ? 'You can explicitly choose a browser audio output device. Other apps require a system loopback device; no direct app destination is created.'
+  : 'This browser cannot choose an audio output here. It uses the system default; select a device or installed virtual loopback in your system sound settings.';
+action('#audio-output', 'click', async () => {
+  const device = await navigator.mediaDevices.selectAudioOutput();
+  await engine.ensureContext().setSinkId(device.deviceId);
+  notify(`Audio output set to ${device.label || 'the selected device'}.`);
+});
+action('#export-bars', 'change', () => {
+  try { state.exportBars = number('#export-bars', 1, 64, true); }
+  finally { $('#export-bars').value = state.exportBars; }
+});
+action('#export-midi', 'click', () => {
+  state.exportBars = number('#export-bars', 1, 64, true);
+  const target = $('#export-target').value;
+  download(encodeMidi(state, state.exportBars, target), `bloom-rhythm-${target}.mid`, 'audio/midi');
+  notify('MIDI download prepared with rendered timing, velocities, durations, channels, CC and pitch bend.');
+});
+action('#export-wav', 'click', async () => {
+  state.exportBars = number('#export-bars', 1, 64, true);
+  const target = $('#export-target').value;
+  $('#export-wav').disabled = true;
+  try {
+    notify(`Rendering ${state.exportBars} bars of ${target === 'all' ? 'the mix' : target}...`);
+    const buffer = await engine.render(state.exportBars, target);
+    download(encodeWav(buffer), `bloom-rhythm-${target}.wav`, 'audio/wav');
+    notify('Stereo WAV download prepared. Import it into an audio-capable app; the last 5 ms fade to avoid a cut-off click.');
+  } finally { $('#export-wav').disabled = false; }
+});
+
+window.addEventListener('pagehide', () => {
+  pageActive = false;
+  finishEffectGesture(null, true);
+  finishNoteGesture(null, true); closeTrackMenu(false);
+  cancelNoteHold(); closeNoteMenu(false); clearTimeout(heldClickTimer); heldClick = null;
+  finishSelectionDrag();
+  touchSelectionUntil = 0;
+  clearTimeout(suppressClickTimer);
+  suppressPointerClick = false;
+  starting = false;
+  midi.destroy();
+  midiLearn.dispose();
+  engine.destroy().catch(error => notify(`Could not release audio: ${error.message}`, true));
+});
+window.addEventListener('pageshow', () => { pageActive = true; midi.listen(); if (midi.access) midiLearn.attach(midi.access); refreshMidiMapping(); updateTransport(); });
+for (const name of ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback']) {
+  const element = $(`#${name}`);
+  addMidiMapping(name, element, name === 'tempo' ? 'Tempo' : element.closest('label').firstChild.textContent.trim(), raw => {
+    const min = Number(element.min), max = Number(element.max), step = Number(element.step) || 1;
+    element.value = String(Number(Math.min(max, min + Math.round((max - min) * raw / 127 / step) * step).toFixed(5)));
+    element.dispatchEvent(new Event(name === 'tempo' ? 'change' : 'input', { bubbles: true }));
+  });
+}
+addMidiMapping('play', play, 'Play / Stop');
+rows.forEach((row, index) => {
+  for (const effect of ['reverb', 'delay']) addMidiMapping(`track:${VOICES[index].id}:${effect}`, row.sends.querySelector(`[data-effect="${effect}"]`), `${VOICES[index].name} ${effect}`, raw => setTrackSend(index, effect, raw * 100 / 127));
+  for (const control of ['mute', 'solo']) addMidiMapping(`track:${VOICES[index].id}:${control}`, row[control], `${VOICES[index].name} ${control}`);
+});
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && midiLearn.learning) { midiLearn.setLearning(false); $('#midi-learn').focus({ preventScroll: true }); }
+});
+refreshMidiMapping();
+refresh();

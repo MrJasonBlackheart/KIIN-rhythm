@@ -1,0 +1,132 @@
+# Bloom / Rhythm: agent handoff
+
+## What this bundle is
+
+A standalone, dependency-free browser drum machine. This is the complete
+`drum-machine` app, not the separate Bloom app or the surrounding repository.
+Source revision: `e1c74fabc60f95b64fd2a1dcc2dc0a275d06e069`.
+The source working tree was clean when packaged on 2026-12-17.
+No implementation changes were made for this transfer.
+
+## Run
+
+Extract the ZIP, open a terminal in its parent directory, then run:
+
+```sh
+cd KIIN-rhythm
+python3 -m http.server 4180 --bind 127.0.0.1
+```
+
+Open <http://127.0.0.1:4180/> in a current browser with Web Audio.
+If 4180 is occupied, substitute a free port in both the command and URL.
+Press Play to unlock sound; Space toggles transport outside editable controls.
+Use HTTP/localhost, not a `file://` URL: this app uses ES modules.
+No dependency installation, build, account, CDN or sample download is needed.
+`npm start` is an alternative launcher when Node/npm and Python 3 are installed.
+
+## Restore the included rhythm
+
+In the running app, choose **Open project**, then select
+`user-project/current-drum-project.json` from this bundle.
+This is a fresh, read-only export through the app's Save project operation,
+including patterns, hidden bars, settings, MIDI bindings and any embedded custom
+sounds. It is not automatically loaded by the application.
+This snapshot contains 369 notes and no custom sound uploads.
+No browser profile, cookies, permission database or other browser storage is
+included. Device identifiers may need reassignment on another computer.
+There is no autosave: use Save project before closing or reloading.
+
+## Tests
+
+The full dependency-free browser suite is at:
+<http://127.0.0.1:4180/tests/>
+
+It reports results on the page and in `window.testResults`. The last full
+browser run for this exact source revision passed **455/455** checks.
+Packaging verification separately extracts this ZIP and checks startup, local
+assets, module references, archive CRC and file hashes.
+
+With Node.js 20+ available, these commands run the existing core checks and
+syntax checks from the app directory. No `npm install` is required:
+
+```sh
+npm test
+npm run check
+node --check midi-learn.js
+node --check tests/interface.test.js
+node --check tests/midi-learn.test.js
+node --input-type=module -e "import {runMidiLearnTests} from './tests/midi-learn.test.js'; const r=runMidiLearnTests(); console.table(r); if(r.some(t=>!t.passed)) process.exitCode=1"
+```
+
+Node is not installed in the packaging environment, so Node commands were not
+re-run there. Browser tests also cover DOM, audio and input mocks that the Node
+core runner does not execute.
+
+## Structure
+
+| Files | Role |
+|---|---|
+| `index.html`, `style.css`, `app.js`, `randomize.svg` | Interface, editing, controls and interaction |
+| `core.js`, `patterns.js` | Project validation, selection, timing and original style generators |
+| `audio.js`, `kits.js` | Web Audio scheduling, synthetic sounds, uploads and effects |
+| `midi.js`, `midi-learn.js` | MIDI output/cleanup and separate controller-input learning |
+| `files.js` | Project downloads, MIDI encoding and WAV encoding |
+| `tests/` | Core, browser UI, timing, MIDI learning and native/offline audio checks |
+| `package.json` | Optional command shortcuts; no third-party dependencies or lockfile |
+| `README.md` | Detailed current behavior, design decisions and source references |
+| `research/` | Prior verified style summary and sound-design/licensing evidence |
+| `user-project/current-drum-project.json` | Supported project export from the current preview |
+| `PACKAGE-CONTENTS.json` | SHA-256 and size for each bundled file except the manifest itself |
+
+Research notes are historical context, not a replacement specification.
+The current README and code are authoritative; the README additionally covers
+the later Boom Bap recipe. Unrelated chat/session logs and historical browser
+debugging notes are not bundled.
+
+## Current features and important invariants
+
+- Eight percussion rows, independent 1-16-bar loops in 4/4, length locking,
+  transport, 40-240 BPM, mute/solo and original 707/808/909-inspired kits.
+- Styles including Boom Bap and Free, scoped randomization, velocity shading,
+  retained selections, uploadable sounds, project save/open and WAV/MIDI exports.
+- Real 1/4 through 1/64 grids, Snap/free movement, both resize edges and Tie.
+  Blocks are bounded by actual pitched/gated/choked sound length, not effect tails.
+- Swing/Humanize visibly use the same deterministic timing as playback/export;
+  preserve stable note IDs, seed and stored manual positions.
+- Track reverb/delay dials and shared effects. Optional saved note overrides
+  remain independent; do not silently erase them. Both popup types omit effect
+  amount sliders and avoid obscuring their source row/note.
+- White pitch labels preserve velocity darkness and orange selection outlines.
+- MIDI Learn overlays support 39 controls, absolute 7-bit CC and note triggers,
+  raw input values, explicit unmap/relearn, reconnect and saved bindings.
+  Arming never fires an action; action mappings use rising edges.
+- Project format is version 6; versions 2-5 migrate without musical rewrites.
+  Loading never requests MIDI permission or restores active Learn mode.
+- Selection masks can retain finer resolution than the displayed grid.
+  Randomization affects retained targets, or all active bars only when empty.
+  Never replace notes outside that scope or delete hidden bars on loop shrink.
+
+## Browser, native and licensing limits
+
+- Web Audio needs a user gesture and a supported browser. Background throttling
+  may interrupt timing; this is a web prototype, not a native audio engine.
+- Web MIDI requires a compatible browser, explicit permission and real/virtual
+  ports. The original embedded preview lacks Web MIDI; input behavior was tested
+  with mocks, not physical hardware. Permissions and OS loopback drivers do not
+  transfer. MIDI Out Channel selects a channel, not a port or external app.
+- Relative encoders, SysEx, MIDI 2.0, MIDI recording, native iOS/AUv3 and a direct
+  Bloom receiver/bridge are not implemented. WAV/MIDI file transfer is supported.
+- Echo protection rejects matching recent output bytes from a matching port;
+  arbitrarily renamed loopback routes cannot be identified reliably.
+- Upload limits are 5 MiB / 30 seconds per sound; codec support varies.
+  Project files are limited to 60 MiB. Dense live/export passages have explicit
+  safety limits documented in the README.
+- Bundled kits are original procedural approximations, not Roland ROM samples,
+  authentic recordings or calibrated circuit emulations. No third-party sample
+  library is bundled. Included user uploads, if any, retain their original
+  ownership/licensing; this transfer grants no new redistribution rights.
+- No explicit source LICENSE or NOTICE file was present in the app/repository.
+  Do not assume an open-source or public-redistribution license.
+
+The archive excludes Git/worktree metadata, other Bloom files, dependencies,
+caches, build output, machine-specific paths, credentials and browser profiles.

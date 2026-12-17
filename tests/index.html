@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Bloom rhythm tests</title></head>
+<body><h1>Bloom rhythm checks</h1><pre id="results">Running...</pre>
+<script type="module">
+  import { runTests } from './core.test.js';
+  import { createNoise, createOutput, createEffects, soundDuration, soundLengths, triggerVoice, DrumEngine } from '../audio.js';
+  import { createState, isTrackAudible, eventsInRange, VOICES } from '../core.js';
+  import { runUiTests } from './ui.test.js';
+  import { runTimelineTests } from './timeline.test.js';
+  import { runInterfaceTests } from './interface.test.js';
+  import { runMidiLearnTests } from './midi-learn.test.js';
+  import { encodeWav, encodeMidi } from '../files.js';
+  import { MidiOutput } from '../midi.js';
+  const results = [...runTests(), ...runMidiLearnTests()];
+  const assert = (value, message) => { if (!value) throw new Error(message); };
+  async function test(name, fn) { try { await fn(); results.push({ name, passed: true }); } catch (error) { results.push({ name, passed: false, error: error.message }); } }
+  const renderedVoices = new Map();
+  await test('Hat widths follow actual choke timing across independent loops and groove, without hiding a longer source behind silence', () => {
+    const state = createState(), open = state.tracks[4], closed = state.tracks[3];
+    open.notes = [{ id: 'oh-length', time: 0, pitch: 34, velocity: 100, duration: 40 }];
+    closed.bars = 3; closed.notes = [{ id: 'ch-length', time: 4.5, pitch: 42, velocity: 100, duration: 0.25 }];
+    assert(soundLengths(state, open)(open.notes[0]) > 1, 'Natural hat unexpectedly shortened');
+    assert(soundLengths(state, open, undefined, 1)(open.notes[0]) === 0.5, 'Polymetric choke ignored');
+    state.humanize = 24; state.swing = 28;
+    const events = eventsInRange(state, 4, 8), a = events.find(event => event.trackId === open.id), b = events.find(event => event.trackId === closed.id);
+    assert(Math.abs(soundLengths(state, open, undefined, 1)(open.notes[0]) - (b.time - a.time)) < 1e-10, 'Visible choke disagrees with actual rendered groove');
+    state.humanize = 0; state.swing = 0; closed.notes[0].time = 0; closed.bars = 1;
+    assert(soundLengths(state, closed)(closed.notes[0]) === 0, 'Suppressed simultaneous closed hat was drawn as a sounding note');
+    closed.muted = true;
+    assert(soundLengths(state, open, undefined, 1)(open.notes[0]) > 1, 'Muted hat still choked the visible sound');
+  });
+  await test('Visible sound duration follows gate, pitch, kit and trimmed multichannel uploads without changing notes', () => {
+    const state = createState(), track = state.tracks[0], note = { ...track.notes[0], duration: 40 };
+    const context = new OfflineAudioContext(2, 48000, 48000), sample = context.createBuffer(2, 48000, 48000);
+    sample.getChannelData(0).fill(0.5, 0, 4800); sample.getChannelData(1).fill(0.5, 0, 9600);
+    const before = JSON.stringify(note), base = soundDuration(track, note, 120, '909');
+    assert(base <= 0.8 * 2 && base > 1.59, 'Kit sound did not bound a long gate');
+    assert(Math.abs(soundDuration(track, { ...note, pitch: note.pitch + 12 }, 120, '909') - base / 2) < 1e-9, 'Octave-up sound was not half as long');
+    assert(soundDuration(track, { ...note, duration: 0.1 }, 120, '909') === 0.1, 'Short gate expanded');
+    assert(soundDuration({ ...track, useSample: true }, note, 120, '909', sample) === 0.4, 'Upload silence/channel length not accounted for');
+    assert(soundDuration(track, note, 120, '707') < base && JSON.stringify(note) === before, 'Kit duration did not update or note was rewritten');
+    assert(soundDuration({ ...track, useSample: true }, note, 120, '909', context.createBuffer(1, 100, 48000)) === 0, 'Silent sound gained a visible duration');
+  });
+  const tailEnergy = (buffer, from = 0.12, to = 0.9) => {
+    const data = buffer.getChannelData(0);
+    let sum = 0; for (let i = Math.floor(from * buffer.sampleRate); i < Math.min(data.length, to * buffer.sampleRate); i++) sum += data[i] ** 2;
+    return sum;
+  };
+  await test('Real WAV renders include reverb/delay sends and independent explicit-dry note overrides', async () => {
+    const state = createState(); state.tempo = 120;
+    state.tracks.forEach(track => { track.notes = []; });
+    const track = state.tracks[6]; track.notes = [{ id: 'fx', time: 0, pitch: 37, velocity: 100, duration: 0.05 }];
+    const engine = new DrumEngine(state, () => {}, error => { throw error; });
+    const dry = await engine.render(1);
+    track.delay = 100;
+    const delay = await engine.render(1);
+    track.delay = 0; track.reverb = 100;
+    const reverb = await engine.render(1);
+    Object.assign(track.notes[0], { reverb: 0, delay: 0 });
+    const overrideDry = await engine.render(1);
+    assert(tailEnergy(dry) === 0 && tailEnergy(delay) > 0.00001 && tailEnergy(reverb) > 0.00001, 'Effects did not produce actual audio tails');
+    assert(overrideDry.getChannelData(0).every((value, i) => Math.abs(value - dry.getChannelData(0)[i]) < 1e-7), 'Explicit zero inherited the wet track');
+    track.reverb = 0; track.notes[0].delay = 85;
+    assert(tailEnergy(await engine.render(1)) > 0.00001, 'Wet note override on dry track was ignored');
+  });
+  await test('Per-track effect cleanup removes only that track tails and Stop cleanup removes all feedback', async () => {
+    const render = async mode => {
+      const context = new OfflineAudioContext(1, 24000, 48000), sample = context.createBuffer(1, 480, 48000);
+      sample.getChannelData(0).fill(0.5);
+      const effects = createEffects(context, context.destination, { reverbDecay: 0.2, delayTime: 0.1, delayFeedback: 0 });
+      for (const [id, pitch] of [['kick', 36], ['snare', 38]]) triggerVoice(context, context.destination, null,
+        { id, kit: 'global', useSample: true, delay: 100 }, { pitch, velocity: 100, duration: 1 }, 0, 0.5, '909', sample, undefined, null, effects);
+      if (mode === 'one') effects.clearTrack('kick');
+      if (mode === 'all') effects.destroy();
+      return context.startRendering();
+    };
+    const both = tailEnergy(await render('both'), 0.09, 0.2), one = tailEnergy(await render('one'), 0.09, 0.2), all = tailEnergy(await render('all'), 0.09, 0.2);
+    assert(both > 0 && Math.abs(one / both - 0.25) < 0.001 && all === 0, 'Wet routes leaked or cleanup silenced another track');
+  });
+  await test('Playback position retains sub-sixteenth precision for the 32nd grid', () => {
+    const positions = [], engine = new DrumEngine(createState(), tick => positions.push(tick), error => { throw error; });
+    engine.context = { currentTime: 0 };
+    engine.anchorTime = 0; engine.anchorBeat = 0.125; engine.running = true;
+    engine.animate();
+    cancelAnimationFrame(engine.frame); engine.running = false; engine.context = null;
+    assert(positions[0] === 0.5, 'Playback rounded away the 32nd-note position');
+  });
+  const energy = (data, from = 0, to = data.length / 48000) => {
+    let sum = 0;
+    for (let i = Math.floor(from * 48000); i < Math.min(data.length, Math.floor(to * 48000)); i++) sum += data[i] ** 2;
+    return sum;
+  };
+  for (const kit of ['707', '808', '909']) {
+    for (const voice of VOICES) {
+      await test(`${kit}-inspired ${voice.name} renders audible finite audio`, async () => {
+        const context = new OfflineAudioContext(1, 24000, 48000);
+        const track = { id: voice.id, kit: 'global' };
+        triggerVoice(context, context.destination, createNoise(context), track, { pitch: voice.pitch, velocity: 100, duration: 2 }, 0.02, 0.5, kit);
+        const data = (await context.startRendering()).getChannelData(0);
+        const energy = data.reduce((sum, value) => sum + value * value, 0);
+        assert(energy > 0.05 && data.every(Number.isFinite), `Invalid audio energy ${energy}`);
+        renderedVoices.set(`${kit}:${voice.id}`, data);
+      });
+    }
+  }
+  await test('Kit differences are waveform character, not just gain changes', () => {
+    for (const voice of VOICES) {
+      for (const [a, b] of [['707', '808'], ['707', '909'], ['808', '909']]) {
+        const x = renderedVoices.get(`${a}:${voice.id}`), y = renderedVoices.get(`${b}:${voice.id}`);
+        let dot = 0;
+        for (let i = 960; i < 12000; i++) dot += x[i] * y[i];
+        const correlation = dot / Math.sqrt(energy(x, 0.02, 0.25) * energy(y, 0.02, 0.25));
+        assert(Math.abs(correlation) < 0.94, `${voice.name}: ${a}/${b} are only scaled copies (${correlation})`);
+      }
+    }
+  });
+  await test('808 kick settles into a low body quickly and rings longer than the dry 707', () => {
+    const kick = renderedVoices.get('808:kick'), dry = renderedVoices.get('707:kick');
+    let crossings = 0;
+    for (let i = 4800; i < 12000; i++) if (kick[i - 1] <= 0 && kick[i] > 0) crossings++;
+    const frequency = crossings / 0.15;
+    assert(frequency >= 46 && frequency <= 61, `808 body is still sweeping or incorrectly tuned (${frequency} Hz)`);
+    const ratio = data => energy(data, 0.20, 0.40) / energy(data, 0.02, 0.12);
+    assert(ratio(kick) > ratio(dry) * 4, '808 has no distinct sustained low body');
+  });
+  for (const kit of ['707', '808', '909']) await test(`${kit} hats choke, recover canceled future closures, and resolve simultaneous hits consistently`, async () => {
+    const render = async (closedTime, cancel = false, reverse = false) => {
+      const context = new OfflineAudioContext(1, 48000, 48000);
+      const silent = context.createGain(); silent.gain.value = 0; silent.connect(context.destination);
+      const hit = id => triggerVoice(context, id === 'closed-hat' ? silent : context.destination, null, { id, kit: 'global' },
+        { pitch: id === 'closed-hat' ? 42 : 46, velocity: 127, duration: 4 }, id === 'closed-hat' ? closedTime : 0.02, 0.5, kit);
+      let closed;
+      if (reverse && closedTime !== null) closed = hit('closed-hat');
+      hit('open-hat');
+      if (!reverse && closedTime !== null) closed = hit('closed-hat');
+      if (cancel) closed.stop();
+      return (await context.startRendering()).getChannelData(0);
+    };
+    const open = await render(null), choked = await render(0.18), recovered = await render(0.18, true);
+    assert(energy(open, 0.20, 0.4) > 0.001 && energy(choked, 0.20, 0.4) === 0, 'Closed hat did not choke the open decay');
+    assert(open.every((value, i) => Math.abs(value - recovered[i]) < 0.000001), 'Canceled lookahead closure left an audible choke');
+    for (const reverse of [false, true]) {
+      const simultaneous = await render(0.02, false, reverse);
+      assert(open.every((value, i) => Math.abs(value - simultaneous[i]) < 0.000001), 'Simultaneous open hat priority depends on scheduling order');
+    }
+  });
+  await test('WAV mix precomputed hat closures match the live voice path exactly', async () => {
+    const state = createState(); state.tempo = 120;
+    state.tracks.forEach(track => { track.notes = []; });
+    state.tracks[3].notes = [{ id: 'close', time: 0.4, pitch: 42, velocity: 100, duration: 1 }, { id: 'both-close', time: 1, pitch: 42, velocity: 100, duration: 1 }];
+    state.tracks[4].notes = [{ id: 'open', time: 0, pitch: 46, velocity: 100, duration: 2 }, { id: 'both-open', time: 1, pitch: 46, velocity: 100, duration: 2 }];
+    for (const custom of [false, true]) {
+      const engine = new DrumEngine(state, () => {}, error => { throw error; });
+      const context = new OfflineAudioContext(2, 88200, 44100), output = createOutput(context);
+      for (const track of state.tracks.slice(3, 5)) track.useSample = custom;
+      if (custom) for (const track of state.tracks.slice(3, 5)) {
+        const sample = context.createBuffer(1, 44100, 44100);
+        sample.getChannelData(0).forEach((_, i, data) => { data[i] = Math.sin(i * 0.17) * 0.2; });
+        engine.samples.set(track.id, sample);
+      }
+      const mixed = await engine.render(1);
+      for (const event of eventsInRange(state, 0, 4)) {
+        const track = state.tracks.find(track => track.id === event.trackId);
+        triggerVoice(context, output, null, track, event, event.time * 0.5, 0.5, state.kit, engine.samples.get(track.id));
+      }
+      const direct = (await context.startRendering()).getChannelData(0);
+      assert(direct.every((value, i) => Math.abs(value - mixed.getChannelData(0)[i]) < 0.000001), `Offline/live ${custom ? 'uploaded' : 'kit'} hat envelopes diverged`);
+    }
+  });
+  await test('Stored inactive uploads cannot override kit playback or WAV export', async () => {
+    const state = createState();
+    state.tracks.forEach(track => { track.notes = []; });
+    const track = state.tracks[0]; track.notes = [{ id: 'inactive-upload', time: 0, pitch: 36, velocity: 100, duration: 1 }];
+    const engine = new DrumEngine(state, () => {}, error => { throw error; });
+    const context = new OfflineAudioContext(1, 44100, 44100), sample = context.createBuffer(1, 44100, 44100);
+    sample.getChannelData(0).forEach((_, i, data) => { data[i] = Math.sin(i * 0.17) * 0.2; });
+    const baseline = (await engine.render(1)).getChannelData(0);
+    engine.samples.set(track.id, sample); track.useSample = false;
+    const inactive = (await engine.render(1)).getChannelData(0);
+    assert(baseline.every((value, i) => value === inactive[i]), 'Retained upload still replaced the chosen kit');
+    track.useSample = true;
+    const active = (await engine.render(1)).getChannelData(0);
+    assert(active.some((value, i) => Math.abs(value - baseline[i]) > 0.01), 'Returning to uploaded sound did not change actual audio');
+    await engine.destroy();
+  });
+  await test('Synthesized kits preserve velocity, transposition and exact duration gates', async () => {
+    const render = async (pitch, velocity, duration) => {
+      const context = new OfflineAudioContext(1, 24000, 48000);
+      triggerVoice(context, context.destination, null, { id: 'kick', kit: '808' }, { pitch, velocity, duration }, 0.02, 0.5, '808');
+      return (await context.startRendering()).getChannelData(0);
+    };
+    const normal = await render(36, 127, 2), soft = await render(36, 32, 2), high = await render(48, 127, 2), short = await render(36, 127, 0.02);
+    assert(energy(normal) > energy(soft) * 12, 'Synthesized velocity was lost');
+    const crossings = data => { let count = 0; for (let i = 4800; i < 12000; i++) if (data[i - 1] <= 0 && data[i] > 0) count++; return count; };
+    assert(crossings(high) > crossings(normal) * 1.7, 'Octave transposition did not change pitch correctly');
+    assert(short.slice(1920).every(value => value === 0), 'A short note leaked past its duration');
+  });
+  await test('New default kick notes leave room for the 808 body; saved short gates remain short', async () => {
+    const state = createState();
+    state.tracks.forEach(track => { track.notes = track.id === 'kick' ? track.notes.slice(0, 1) : []; });
+    const engine = new DrumEngine(state, () => {}, error => { throw error; });
+    const full = (await engine.render(1)).getChannelData(0);
+    assert(full.slice(18000, 24000).some(value => Math.abs(value) > 0.002), 'Default gate still truncates the kick body');
+    state.tracks[0].notes[0].duration = 0.5;
+    const manual = (await engine.render(1)).getChannelData(0);
+    assert(manual.slice(18000).every(value => value === 0), 'An existing manual gate was ignored');
+  });
+  await test('Dense kit mixes have finite non-clipped output and usable headroom', async () => {
+    const metrics = [];
+    for (const kit of ['707', '808', '909']) {
+      const state = createState(); state.kit = kit;
+      state.tracks.forEach(track => { track.notes = [{ id: `dense-${track.id}`, time: 0, pitch: VOICES.find(voice => voice.id === track.id).pitch, velocity: 127, duration: 2 }]; });
+      const buffer = await new DrumEngine(state, () => {}, error => { throw error; }).render(1);
+      const data = buffer.getChannelData(0);
+      const peak = data.reduce((value, sample) => Math.max(value, Math.abs(sample)), 0);
+      const rms = Math.sqrt(data.reduce((value, sample) => value + sample * sample, 0) / data.length);
+      metrics.push({ kit, peak, rms });
+      assert(data.every(Number.isFinite) && peak < 0.99 && rms > 0.015, `${kit}: invalid mix headroom/level (${peak}, ${rms})`);
+    }
+    window.kitAudioMetrics = metrics;
+  });
+  await test('Uploaded buffer playback uses note velocity, duration, and pitch', async () => {
+    const render = async (pitch, velocity, duration) => {
+      const context = new OfflineAudioContext(1, 24000, 48000);
+      const sample = context.createBuffer(1, 24000, 48000);
+      sample.getChannelData(0).forEach((_, i, data) => { data[i] = Math.sin(i / 48000 * 440 * 2 * Math.PI) * 0.6; });
+      triggerVoice(context, context.destination, createNoise(context), { id: 'kick', kit: '808' }, { pitch, velocity, duration }, 0, 0.5, '808', sample);
+      return (await context.startRendering()).getChannelData(0);
+    };
+    const base = await render(36, 100, 0.5), soft = await render(36, 30, 0.5), high = await render(48, 100, 0.5), short = await render(36, 100, 0.05);
+    const energy = data => data.reduce((sum, value) => sum + value * value, 0);
+    assert(energy(base) > energy(soft) * 5, 'Velocity does not affect sample volume');
+    assert(base.some((value, i) => Math.abs(value - high[i]) > 0.1), 'Pitch does not affect sample playback');
+    assert(short.slice(2000).every(value => value === 0), 'Duration does not gate sample');
+  });
+  await test('Offline mix and stem renders match requested duration and use only selected sounds', async () => {
+    const state = createState();
+    state.tempo = 240; state.swing = 45; state.humanize = 70;
+    const engine = new DrumEngine(state, () => {}, error => { throw error; });
+    const mix = await engine.render(1), kick = await engine.render(1, 'kick');
+    assert(mix.numberOfChannels === 2 && mix.length === 44100, 'Incorrect stereo export shape');
+    assert(kick.length === mix.length, 'Stem length differs from mix');
+    assert(mix.getChannelData(0).some((value, i) => Math.abs(value - kick.getChannelData(0)[i]) > 0.01), 'Mix equals a single stem');
+  });
+  await test('Sample decode validates real audio bytes, file size, and duration', async () => {
+    const state = createState(), engine = new DrumEngine(state, () => {}, error => { throw error; });
+    try {
+      let failed = false; try { await engine.decode(new Uint8Array([0, 1, 2]).buffer); } catch { failed = true; }
+      assert(failed, 'Invalid bytes were accepted');
+      failed = false; try { await engine.decode(new ArrayBuffer(5 * 1024 * 1024 + 1)); } catch { failed = true; }
+      assert(failed, 'Oversized sound accepted');
+      const silence = new Float32Array(31 * 8000);
+      const longWav = encodeWav({ numberOfChannels: 1, length: silence.length, sampleRate: 8000, getChannelData: () => silence });
+      failed = false; try { await engine.decode(longWav); } catch { failed = true; }
+      assert(failed, 'Sound longer than thirty seconds accepted');
+    } finally { await engine.destroy(); }
+  });
+  await test('Scheduler handles off-grid starts, deduplicates groove edits, and clears sound/MIDI on stop', () => {
+    const state = createState(); state.tracks.forEach(track => { track.notes = []; });
+    state.tracks[0].notes = [{ id: 'scheduled', time: 0.01, pitch: 36, velocity: 100, duration: 0.5 }];
+    const sent = [], cleanup = [];
+    const context = new OfflineAudioContext(1, 48000, 48000);
+    const engine = new DrumEngine(state, () => {}, error => { throw error; }, { send: (...args) => sent.push(args), flush: () => cleanup.push(true) });
+    engine.context = context; engine.master = context.destination; engine.noise = createNoise(context); engine.running = true;
+    engine.rewind();
+    assert(engine.sources.size && engine.scheduled.size === 1 && sent.length === 1, 'Off-grid event was not scheduled');
+    engine.fromBeat = 0; state.humanize = 100; engine.schedule();
+    assert(sent.length === 1, 'A timing edit replayed an already scheduled note');
+    engine.stop();
+    assert(!engine.sources.size && !engine.pendingOffs.length && !engine.running && cleanup.length >= 2, 'Stop left queued output');
+  });
+  await test('Late scheduler skips missed notes and teardown releases context for restart', async () => {
+    const state = createState(); state.tracks.forEach(track => { track.notes = []; });
+    let closed = false, positioned;
+    const engine = new DrumEngine(state, value => { positioned = value; }, error => { throw error; });
+    engine.context = { currentTime: 20, state: 'running', onstatechange() {}, async close() { closed = true; } };
+    const context = engine.context;
+    engine.running = true; engine.anchorTime = 0; engine.anchorBeat = 0; engine.fromBeat = 0;
+    engine.schedule();
+    assert(engine.fromBeat > 36 && !engine.sources.size, 'Scheduler replayed missed notes');
+    await engine.destroy();
+    assert(closed && !engine.context && !context.onstatechange && positioned === null, 'Context not released');
+  });
+  await test('Live pattern replacement cancels old lookahead audio/MIDI without restarting or duplicating other tracks', () => {
+    const state = createState(); state.tempo = 120; state.midiOutput = 'pattern-port';
+    state.tracks.forEach(track => { track.notes = []; });
+    const [kick, snare] = state.tracks; kick.bars = 2; snare.bars = 3;
+    kick.notes = [{ id: 'old-pattern', time: 0.1, pitch: 36, velocity: 100, duration: 1 }];
+    snare.notes = [{ id: 'untouched-pattern', time: 8.1, pitch: 38, velocity: 100, duration: 1 }];
+    const port = { id: 'pattern-port', state: 'connected', pending: [], clear() { this.pending = []; }, send(data, timestamp) { this.pending.push({ data, timestamp }); } };
+    const midi = new MidiOutput(() => {}, error => { throw error; }); midi.access = { outputs: new Map([[port.id, port]]) };
+    const context = new OfflineAudioContext(1, 12000, 48000);
+    const engine = new DrumEngine(state, () => {}, error => { throw error; }, midi);
+    engine.context = context; engine.master = context.destination; engine.noise = createNoise(context);
+    engine.running = true; engine.anchorBeat = 8; engine.anchorTime = 0.025; engine.fromBeat = 8;
+    engine.schedule();
+    const old = [...engine.trackSources.get('kick')], untouched = [...engine.trackSources.get('snare')];
+    kick.notes = [{ id: 'new-pattern', time: 0.12, pitch: 60, velocity: 84, duration: 1 }];
+    assert(engine.refreshPattern(new Set(['kick'])), 'Pattern refresh stopped playback');
+    assert(old.every(source => !engine.sources.has(source)) && untouched.every(source => engine.sources.has(source)), 'Refresh leaked an old source or restarted an unrelated source');
+    assert(engine.anchorBeat === 8 && engine.anchorTime === 0.025 && engine.running, 'Pattern replacement reset loop phases');
+    assert(!port.pending.some(item => item.data[0] === 0x90 && item.data[1] === 36), 'Old queued MIDI survived replacement');
+    assert(port.pending.filter(item => (item.data[0] & 0xf0) === 0x90 && item.data[1] === 38).length === 1, 'Unrelated MIDI duplicated');
+    assert(port.pending.some(item => item.data[0] === 0x90 && item.data[1] === 60), 'Replacement MIDI was not queued');
+    assert(engine.pendingOffs.some(message => message.pitch === 60) && !engine.pendingOffs.some(message => message.pitch === 36), 'Replacement lost note-offs');
+    engine.stop();
+  });
+  await test('Pattern refresh preserves sounding MIDI releases while discarding removed future notes/controllers', () => {
+    const state = createState(); state.midiOutput = 'pattern-port';
+    const port = { id: 'pattern-port', state: 'connected', pending: [], clear() { this.pending = []; }, send(data, timestamp) { this.pending.push({ data, timestamp }); } };
+    const midi = new MidiOutput(() => {}, error => { throw error; }); midi.access = { outputs: new Map([[port.id, port]]) };
+    const now = performance.now();
+    const hit = (token, pitch) => ({ token, trackId: 'kick', channel: 0, pitch, type: 'on', data: [0x90, pitch, 100] });
+    const active = hit('active', 36), future = hit('removed', 40);
+    const off = event => ({ ...event, type: 'off', data: [0x80, event.pitch, 0] });
+    midi.send(state, active, now - 20); midi.send(state, off(active), now + 200);
+    midi.send(state, future, now + 50); midi.send(state, off(future), now + 100);
+    midi.send(state, { token: 'removed-cc', trackId: 'kick', channel: 0, type: 'control', data: [0xb0, 74, 90] }, now + 60);
+    const sounding = midi.refreshPattern(state, new Set(['removed', 'removed-cc']));
+    assert(sounding.has('active') && port.pending.some(item => item.data[0] === 0x80 && item.data[1] === 36 && item.timestamp === now + 200), 'Sounding note lost its release');
+    assert(!port.pending.some(item => item.data[0] === 0x90 && item.data[1] === 40) && !port.pending.some(item => item.data[0] === 0xb0 && item.data[1] === 74), 'Removed future output leaked');
+    midi.flush();
+  });
+  await test('Running mute/solo cancels lookahead, refills eligible hits once, and preserves independent phases', () => {
+    const state = createState();
+    state.tempo = 120; state.tracks.forEach(track => { track.notes = []; });
+    const [kick, snare] = state.tracks;
+    kick.bars = 3; snare.bars = 5;
+    kick.notes = [{ id: 'phase-kick', time: 0.1, pitch: 36, velocity: 100, duration: 1 }];
+    snare.notes = [{ id: 'phase-snare', time: 12.1, pitch: 38, velocity: 100, duration: 1 }];
+    const sent = [], changes = [];
+    const context = new OfflineAudioContext(1, 48000, 48000);
+    const engine = new DrumEngine(state, () => {}, error => { throw error; }, {
+      send: (state, event) => sent.push(event), flush() {}, updateAudibility: () => changes.push(true),
+    });
+    engine.context = context; engine.master = context.destination; engine.noise = createNoise(context);
+    engine.running = true; engine.anchorBeat = 12; engine.anchorTime = 0.025; engine.fromBeat = 12;
+    const unchanged = JSON.stringify([state.tempo, state.tracks.map(({ bars, notes, selectedSteps }) => ({ bars, notes, selectedSteps }))]);
+    engine.schedule();
+    const survivors = [...engine.trackSources.get(snare.id)];
+    assert(engine.scheduled.size === 2 && engine.pendingOffs.length === 2, 'Independent-cycle hits were not queued');
+    kick.muted = true; engine.updateAudibility();
+    assert(!engine.trackSources.get(kick.id).size && engine.pendingOffs.every(event => event.trackId === snare.id), 'Mute left queued sources or offs');
+    assert(survivors.every(source => engine.sources.has(source)), 'Mute restarted an audible local voice');
+    kick.muted = false; engine.updateAudibility();
+    assert(engine.trackSources.get(kick.id).size && sent.filter(event => event.trackId === kick.id && event.type === 'on').length === 2, 'Unmute did not refill the canceled upcoming hit');
+    assert(sent.filter(event => event.trackId === snare.id && event.type === 'on').length === 1, 'Unmute duplicated an unaffected hit');
+    kick.soloed = true; snare.soloed = true; kick.muted = true; engine.updateAudibility();
+    assert(!isTrackAudible(state, kick) && isTrackAudible(state, snare), 'Multiple solos or explicit mute precedence failed');
+    assert(!engine.trackSources.get(kick.id).size && engine.trackSources.get(snare.id).size, 'Solo mix was not applied live');
+    assert(engine.anchorBeat === 12 && engine.anchorTime === 0.025 && changes.length === 3, 'Audibility reset the transport');
+    assert(unchanged === JSON.stringify([state.tempo, state.tracks.map(({ bars, notes, selectedSteps }) => ({ bars, notes, selectedSteps }))]), 'Audibility changed musical data');
+    engine.stop();
+  });
+  await test('Restart after project replacement uses new mute/solo flags even with unchanged track and note IDs', async () => {
+    const state = createState();
+    state.tracks.forEach(track => { track.notes = []; });
+    state.tracks[0].notes = [{ id: 'import-kick', time: 0, pitch: 36, velocity: 100, duration: 1 }];
+    state.tracks[1].notes = [{ id: 'import-snare', time: 0, pitch: 38, velocity: 100, duration: 1 }];
+    state.tracks[0].muted = true; state.tracks[1].soloed = true; state.midiOutput = 'import-output';
+    const sent = [];
+    const output = { id: 'import-output', state: 'connected', send: data => sent.push(data), clear() {} };
+    const midi = new MidiOutput(() => {}, error => { throw error; });
+    midi.access = { outputs: new Map([[output.id, output]]) };
+    const context = new OfflineAudioContext(1, 12000, 48000);
+    const engine = new DrumEngine(state, () => {}, error => { throw error; }, midi);
+    engine.context = context; engine.master = context.destination; engine.noise = createNoise(context);
+    // Exercise start/stop scheduling without requiring a live-context user gesture.
+    engine.ensureContext = () => ({ state: 'running', resume: async () => {}, createBuffer: (...args) => context.createBuffer(...args) });
+    try {
+      assert(await engine.start(), 'Initial playback did not start');
+      assert(!engine.trackSources.has('kick') && engine.trackSources.get('snare').size, 'Initial project flags were ignored');
+      engine.stop();
+      assert(!engine.scheduled.size && !engine.trackSources.size && !midi.queue.length, 'Stop retained scheduling state');
+      const imported = structuredClone(state);
+      imported.tracks[0].muted = false;
+      imported.tracks[1].soloed = false; imported.tracks[1].muted = true;
+      engine.state = imported;
+      sent.length = 0;
+      assert(await engine.start(), 'Imported project did not restart');
+      assert(engine.trackSources.get('kick')?.size && !engine.trackSources.has('snare'), 'Restart reused stale local audibility');
+      const ons = sent.filter(data => (data[0] & 0xf0) === 0x90);
+      assert(ons.length === 1 && ons[0][1] === 36, 'Restart reused stale MIDI audibility or deduplication');
+    } finally { engine.stop(); }
+  });
+  await test('Muting cancels both queued and already sounding local audio immediately', async () => {
+    for (const active of [false, true]) {
+      const state = createState(); state.tracks.forEach(track => { track.notes = []; });
+      state.tracks[0].notes = [{ id: 'cancel-audio', time: 0, pitch: 36, velocity: 127, duration: 1 }];
+      const context = new OfflineAudioContext(1, 12000, 48000);
+      const engine = new DrumEngine(state, () => {}, error => { throw error; });
+      engine.context = context; engine.master = context.destination; engine.noise = createNoise(context); engine.running = true;
+      engine.rewind();
+      assert(engine.sources.size > 0, 'No future voice to cancel');
+      let rendered;
+      if (active) {
+        const paused = context.suspend(0.08);
+        rendered = context.startRendering();
+        await paused;
+      }
+      state.tracks[0].muted = true; engine.updateAudibility();
+      assert(!engine.sources.size, 'Mute retained scheduled local voices');
+      if (active) await context.resume();
+      const data = (await (rendered || context.startRendering())).getChannelData(0);
+      assert(data.slice(active ? 4800 : 0).every(value => value === 0), 'Muted local sound leaked into audio');
+      if (active) assert(data.slice(0, 3840).some(value => Math.abs(value) > 0.001), 'Active-voice test never sounded');
+      engine.stop();
+    }
+  });
+  await test('MIDI mute rebuilds shared-port overlap, channels and queued offs with global routing', () => {
+    const state = createState(), cleared = [], errors = [];
+    const port = id => ({ id, state: 'connected', pending: [], send(data, time) { this.pending.push({ data, time }); }, clear() { cleared.push(id); this.pending = []; } });
+    const a = port('a'), b = port('b');
+    const midi = new MidiOutput(() => {}, error => errors.push(error.message));
+    midi.access = { outputs: new Map([['a', a], ['b', b]]) }; state.midiOutput = 'a'; state.tracks[2].output = 'b';
+    const now = performance.now();
+    const note = (trackId, token, velocity = 100) => ({ trackId, token, type: 'on', channel: 0, pitch: 36, data: [0x90, 36, velocity] });
+    const off = event => ({ ...event, type: 'off', data: [0x80, 36, 0] });
+    const survivor = note('snare', 'survivor', 81), muted = note('kick', 'muted', 99);
+    midi.send(state, survivor, now - 20);
+    midi.send(state, { trackId: 'snare', type: 'control', channel: 0, data: [0xb0, 64, 127] }, now - 19);
+    const held = { ...note('snare', 'held', 72), pitch: 38, data: [0x90, 38, 72] };
+    midi.send(state, held, now - 18);
+    midi.send(state, { ...held, type: 'off', data: [0x80, 38, 0] }, now - 17);
+    midi.send(state, { trackId: 'snare', type: 'control', channel: 0, data: [0xe0, 3, 65] }, now - 10);
+    midi.send(state, muted, now + 40);
+    midi.send(state, off(survivor), now + 70); // Superseded until the later queued on is removed.
+    midi.send(state, off(muted), now + 80);
+    midi.send(state, { ...note('clap', 'other-channel'), channel: 2, data: [0x92, 36, 100] }, now + 40);
+    state.tracks[0].muted = true; midi.updateAudibility(state);
+    assert(cleared.join() === 'a', 'Mute cleared an unrelated MIDI destination');
+    assert(!a.pending.some(item => item.data[0] === 0x90 && item.data[2] === 99), 'A muted future MIDI note survived clear/rebuild');
+    assert(a.pending.some(item => item.data[0] === 0x90 && item.data[2] === 81), 'Shared-port sounding note was not restored');
+    assert(a.pending.some(item => item.data[0] === 0x80 && item.time === now + 70), 'Surviving overlap lost its scheduled note-off');
+    assert(a.pending.some(item => item.data[0] === 0xe0 && item.data[1] === 3), 'Audible controller state was not restored');
+    assert(a.pending.some(item => item.data[0] === 0x90 && item.data[1] === 38) && a.pending.some(item => item.data[0] === 0x80 && item.data[1] === 38), 'Audible sustain-held note was not reconstructed');
+    assert(!midi.queue.some(item => item.event.trackId === 'kick') && !b.pending.length && a.pending.some(item => item.data[0] === 0x92), 'Queue accounting lost the other channel or retained muted data');
+    const before = a.pending.length; midi.send(state, muted, now + 90);
+    assert(a.pending.length === before && !errors.length, 'Direct MIDI send bypassed mute');
+    midi.flush();
+    assert(!midi.active.size && !midi.queue.length && !midi.sounding.size && !midi.controllers.size, 'Panic retained queued ownership');
+  });
+  await test('Collective exports follow the audible mix while explicit stems ignore mute/solo', async () => {
+    const state = createState(); state.tempo = 240;
+    const engine = new DrumEngine(state, () => {}, error => { throw error; });
+    const [kick, snare, clap] = state.tracks;
+    kick.soloed = true; snare.soloed = true; kick.muted = true;
+    assert(isTrackAudible(state, snare) && !isTrackAudible(state, kick) && !isTrackAudible(state, clap), 'Incorrect audible mix');
+    assert(eventsInRange(state, 0, 4).some(event => event.trackId === kick.id), 'Pure sequencer unexpectedly gated muted notes');
+    const mix = await engine.render(1), snareStem = await engine.render(1, snare.id), kickStem = await engine.render(1, kick.id);
+    assert(mix.getChannelData(0).every((value, i) => Math.abs(value - snareStem.getChannelData(0)[i]) < 0.0001), 'Collective WAV contains an inaudible track');
+    assert(kickStem.getChannelData(0).some(value => Math.abs(value) > 0.001), 'Muted explicit WAV stem was silent');
+    assert(new DataView(encodeMidi(state, 1).buffer).getUint16(10) === 2, 'Collective MIDI included inaudible tracks');
+    assert(new DataView(encodeMidi(state, 1, kick.id).buffer).getUint16(10) === 2, 'Muted explicit MIDI stem omitted its track');
+    const kickMidi = encodeMidi(state, 1, kick.id);
+    assert(kickMidi.some((byte, i) => byte === 0x90 && kickMidi[i + 1] === 36 && kickMidi[i + 2] > 0), 'Muted explicit MIDI stem omitted notes');
+    state.tracks.forEach(track => { track.muted = true; });
+    const silent = await engine.render(1);
+    assert(silent.length === mix.length && silent.getChannelData(0).every(value => value === 0), 'All-muted WAV is not valid full-length silence');
+    const silentMidi = encodeMidi(state, 1), view = new DataView(silentMidi.buffer);
+    assert(view.getUint16(10) === 1 && new TextDecoder().decode(silentMidi.slice(14, 18)) === 'MTrk', 'All-muted MIDI needs a valid conductor-only file');
+  });
+  await test('MIDI permission is requested explicitly, replaced connections detach listeners, and denial is surfaced', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'requestMIDIAccess');
+    let calls = 0;
+    const accesses = [];
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async options => {
+      calls++;
+      assert(options.sysex === false, 'Unexpected SysEx permission request');
+      const access = { outputs: new Map(), onstatechange: null };
+      accesses.push(access);
+      return access;
+    } });
+    const midi = new MidiOutput(() => {}, error => { throw error; });
+    try {
+      assert(calls === 0, 'MIDI permission requested without connection action');
+      await midi.connect();
+      assert(calls === 1 && typeof accesses[0].onstatechange === 'function', 'Explicit MIDI connection failed');
+      await midi.connect();
+      assert(calls === 2 && accesses[0].onstatechange === null, 'Reconnection retained obsolete listener');
+      Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); } });
+      let denied = false;
+      try { await midi.connect(); } catch (error) { denied = error.name === 'NotAllowedError'; }
+      assert(denied, 'Permission denial was hidden');
+    } finally {
+      midi.destroy();
+      if (descriptor) Object.defineProperty(navigator, 'requestMIDIAccess', descriptor);
+      else delete navigator.requestMIDIAccess;
+    }
+  });
+  await test('Over-dense live passages stop cleanly and oversized audio renders reject without changing notes', async () => {
+    const state = createState();
+    state.tracks.forEach(track => { track.notes = []; });
+    state.tracks[0].notes = Array.from({ length: 257 }, (_, i) => ({ id: `dense-${i}`, time: 0, pitch: 36, velocity: 100, duration: 0.5 }));
+    const errors = [];
+    const engine = new DrumEngine(state, () => {}, error => errors.push(error.message));
+    engine.context = { currentTime: 0 };
+    engine.running = true;
+    engine.rewind();
+    assert(!engine.running && !engine.sources.size && errors[0].includes('too dense'), 'Dense passage did not stop safely');
+    assert(state.tracks[0].notes.length === 257, 'Density guard changed project data');
+    state.tracks.forEach((track, index) => { track.notes = Array.from({ length: 2001 }, (_, i) => ({ id: `render-${index}-${i}`, time: 0, pitch: 36, velocity: 100, duration: 0.5 })); });
+    let failed = false;
+    try { await engine.render(1); } catch (error) { failed = error.message.includes('16,000'); }
+    assert(failed && state.tracks[0].notes.length === 2001, 'Large render did not reject safely');
+  });
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1280px;height:900px;border:0';
+  frame.src = '../';
+  document.body.append(frame);
+  await new Promise(resolve => { frame.onload = resolve; });
+  results.push(...await runUiTests(frame));
+  frame.remove();
+  const timelineFrame = document.createElement('iframe');
+  timelineFrame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1280px;height:900px;border:0';
+  timelineFrame.src = '../';
+  document.body.append(timelineFrame);
+  await new Promise(resolve => { timelineFrame.onload = resolve; });
+  results.push(...await runTimelineTests(timelineFrame));
+  timelineFrame.remove();
+  const interfaceFrame = document.createElement('iframe');
+  interfaceFrame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1280px;height:900px;border:0';
+  interfaceFrame.src = '../';
+  document.body.append(interfaceFrame);
+  await new Promise(resolve => { interfaceFrame.onload = resolve; });
+  results.push(...await runInterfaceTests(interfaceFrame));
+  interfaceFrame.remove();
+  window.testResults = results;
+  document.querySelector('#results').textContent = results.map(result => `${result.passed ? 'PASS' : 'FAIL'} ${result.name}${result.error ? `: ${result.error}` : ''}`).join('\n');
+  document.title = `${results.filter(result => result.passed).length}/${results.length} passed`;
+</script></body>
+</html>

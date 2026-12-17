@@ -1,0 +1,363 @@
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js';
+export { STYLES } from './patterns.js';
+
+export const STEPS = 16;
+export const MAX_BARS = 16;
+export const GRIDS = [4, 8, 16, 32, 64];
+export const MAX_DURATION = 128;
+export const DEFAULT_EFFECTS = { reverbDecay: 1.5, delayTime: 0.25, delayFeedback: 0.35 };
+export const effectAmount = (track, note, effect) => (note[effect] ?? track[effect] ?? 0) / 100;
+export const gridInterval = state => 4 / state.grid;
+export const selectionUnits = state => state.selectionResolution;
+export const KITS = ['707', '808', '909'];
+export const VOICES = [
+  { id: 'kick', name: 'Kick', note: 'Deep & round', pitch: 36, duration: 2, hits: [0, 8, 10] },
+  { id: 'snare', name: 'Snare', note: 'The backbeat', pitch: 38, duration: 1, hits: [4, 12] },
+  { id: 'clap', name: 'Clap', note: 'A little warmth', pitch: 39, duration: 1, hits: [12] },
+  { id: 'closed-hat', name: 'Closed hat', note: 'Keep it moving', pitch: 42, duration: 0.25, hits: [0, 2, 4, 6, 8, 10, 12, 14] },
+  { id: 'open-hat', name: 'Open hat', note: 'Room to breathe', pitch: 46, duration: 1.5, hits: [6, 14] },
+  { id: 'low-tom', name: 'Low tom', note: 'Low-end color', pitch: 45, duration: 1.5, hits: [11] },
+  { id: 'rim', name: 'Rim', note: 'A dry accent', pitch: 37, duration: 0.25, hits: [2, 10] },
+  { id: 'shaker', name: 'Shaker', note: 'Soft texture', pitch: 70, duration: 0.375, hits: [3, 7, 11, 15] },
+];
+export const MIDI_TARGETS = ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'play',
+  ...VOICES.flatMap(voice => ['reverb', 'delay', 'mute', 'solo'].map(control => `track:${voice.id}:${control}`))];
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+let nextId = 0;
+export const uid = () => globalThis.crypto?.randomUUID?.() || `note-${Date.now().toString(36)}-${++nextId}-${Math.random().toString(36).slice(2, 10)}`;
+
+export function makeNote(track, time, values = {}) {
+  const voice = VOICES.find(voice => voice.id === track.id);
+  return { id: uid(), time, pitch: voice.pitch, velocity: 100, duration: voice.duration, ...values };
+}
+
+export function createState(random = Math.random) {
+  return {
+    tempo: 108, locked: false, kit: '808', style: 'Backbeat', swing: 0, humanize: 0, seed: 78213,
+    snap: true, grid: 16, selectionResolution: 16, midiOutput: '', exportBars: 16,
+    effects: { ...DEFAULT_EFFECTS }, midiBindings: [],
+    tracks: VOICES.map((voice, index) => {
+      const track = {
+        id: voice.id, bars: 1, editBar: 0, selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
+        channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, notes: [], controllers: [],
+      };
+      for (let bar = 0; bar < MAX_BARS; bar++) {
+        for (const step of voice.hits) track.notes.push(makeNote(track, bar * 4 + step / 4, { velocity: starterVelocity(voice.id, step, bar, random) }));
+      }
+      return track;
+    }),
+  };
+}
+
+function assertBars(bars) {
+  if (!Number.isInteger(bars) || bars < 1 || bars > MAX_BARS) throw new RangeError('Choose a whole number of bars from 1 to 16.');
+}
+
+export function setLength(state, index, bars) {
+  assertBars(bars);
+  if (!state.tracks[index]) throw new RangeError('Unknown percussion row.');
+  for (const track of state.locked ? state.tracks : [state.tracks[index]]) {
+    track.bars = bars;
+    track.editBar = Math.min(track.editBar, bars - 1);
+    track.selectedSteps = track.selectedSteps.filter(step => step < bars * selectionUnits(state));
+    track.selectedNotes = track.selectedNotes.filter(id => track.notes.some(note => note.id === id && note.time < bars * 4));
+  }
+}
+
+export function setLocked(state, locked) {
+  state.locked = Boolean(locked);
+  if (state.locked) setLength(state, 0, state.tracks[0].bars);
+}
+
+export function positionAt(track, tick) {
+  const local = tick % (track.bars * STEPS);
+  return { bar: Math.floor(local / STEPS), step: local % STEPS };
+}
+
+export function notesInBar(track, bar) {
+  return track.notes.filter(note => Math.floor(note.time / 4) === bar).sort((a, b) => a.time - b.time);
+}
+
+export function setNoteTime(state, track, note, time, snap = state.snap) {
+  const previous = note.time, interval = gridInterval(state);
+  const value = snap ? Math.round(time / interval) * interval : time;
+  note.time = clamp(value, 0, track.bars * 4 - (snap ? interval : 0.001));
+  moveSelectedPosition(state, track, note, previous);
+}
+
+export const noteStep = (note, resolution = STEPS) => Math.floor(note.time * resolution / 4);
+
+export function setGrid(state, grid) {
+  if (!GRIDS.includes(grid)) throw new RangeError('Choose a 1/4, 1/8, 1/16, 1/32 or 1/64 grid.');
+  if (grid > selectionUnits(state)) {
+    const factor = grid / selectionUnits(state);
+    for (const track of state.tracks) track.selectedSteps = track.selectedSteps.flatMap(step => Array.from({ length: factor }, (_, offset) => step * factor + offset));
+    state.selectionResolution = grid;
+  }
+  state.grid = grid;
+}
+
+function moveSelectedPosition(state, track, note, previous) {
+  if (!track.selectedNotes.includes(note.id)) return;
+  const units = selectionUnits(state), from = noteStep({ time: previous }, units), to = noteStep(note, units);
+  const positions = new Set(track.selectedSteps);
+  if (from !== to && !track.notes.some(other => other.id !== note.id && track.selectedNotes.includes(other.id) && noteStep(other, units) === from)) positions.delete(from);
+  positions.add(to);
+  track.selectedSteps = [...positions].sort((a, b) => a - b);
+}
+
+export function resizeNote(state, track, note, edge, time) {
+  if (!['start', 'end'].includes(edge) || !Number.isFinite(time)) throw new RangeError('Choose a valid note edge and time.');
+  const interval = gridInterval(state), value = state.snap ? Math.round(time / interval) * interval : time;
+  const previous = note.time, end = note.time + note.duration;
+  if (edge === 'start') {
+    note.time = clamp(value, Math.max(0, end - MAX_DURATION), Math.min(end - 0.01, track.bars * 4 - 0.001));
+    note.duration = Math.max(0.01, end - note.time);
+    moveSelectedPosition(state, track, note, previous);
+  } else {
+    note.duration = clamp(value - note.time, 0.01, Math.min(MAX_DURATION, Math.max(0.01, track.bars * 4 - note.time)));
+  }
+}
+
+export function selectNote(state, index, id, selected) {
+  const track = state.tracks[index], note = track?.notes.find(note => note.id === id && note.time < track.bars * 4);
+  if (!note || typeof selected !== 'boolean') throw new RangeError('Choose a note inside an active loop.');
+  const ids = new Set(track.selectedNotes), position = noteStep(note, selectionUnits(state));
+  if (selected) ids.add(id); else ids.delete(id);
+  track.selectedNotes = [...ids];
+  const positions = new Set(track.selectedSteps);
+  if (selected) positions.add(position);
+  else if (!track.notes.some(other => ids.has(other.id) && noteStep(other, selectionUnits(state)) === position)) positions.delete(position);
+  track.selectedSteps = [...positions].sort((a, b) => a - b);
+}
+
+export function tieGroups(state) {
+  return state.tracks.flatMap((track, index) => {
+    const groups = new Map();
+    for (const note of track.notes) if (track.selectedNotes.includes(note.id) && note.time < track.bars * 4) {
+      if (!groups.has(note.pitch)) groups.set(note.pitch, []);
+      groups.get(note.pitch).push(note);
+    }
+    return [...groups.values()].filter(notes => notes.length >= 2).map(notes => {
+      notes.sort((a, b) => a.time - b.time);
+      return { index, notes, duration: Math.max(...notes.map(note => note.time + note.duration)) - notes[0].time };
+    }).filter(group => group.duration <= MAX_DURATION);
+  });
+}
+
+export function tieSelectedNotes(state) {
+  const groups = tieGroups(state);
+  if (!groups.length) throw new Error('Select at least two same-pitch notes on a track, spanning no more than 128 beats.');
+  for (const { index, notes, duration } of groups) {
+    const track = state.tracks[index], removed = new Set(notes.slice(1).map(note => note.id));
+    notes[0].duration = duration;
+    track.notes = track.notes.filter(note => !removed.has(note.id));
+    track.selectedNotes = track.selectedNotes.filter(id => !removed.has(id));
+  }
+  return groups;
+}
+
+export const isTrackAudible = (state, track) => !track.muted && (!state.tracks.some(row => row.soloed) || Boolean(track.soloed));
+
+export function setStepSelection(state, index, positions, selected) {
+  const track = state.tracks[index];
+  if (!track || !Array.isArray(positions) || !positions.every(step => Number.isInteger(step) && step >= 0 && step < track.bars * selectionUnits(state)) || typeof selected !== 'boolean') throw new RangeError('Choose steps inside an active loop.');
+  const steps = new Set(track.selectedSteps);
+  for (const step of positions) {
+    if (selected) steps.add(step);
+    else steps.delete(step);
+  }
+  track.selectedSteps = [...steps].sort((a, b) => a - b);
+  const ids = new Set(track.selectedNotes);
+  for (const note of track.notes) if (note.time < track.bars * 4 && positions.includes(noteStep(note, selectionUnits(state)))) {
+    if (selected) ids.add(note.id); else ids.delete(note.id);
+  }
+  track.selectedNotes = [...ids];
+}
+
+export function selectStep(state, index, step) {
+  const track = state.tracks[index];
+  if (!track || !Number.isInteger(step) || step < 0 || step >= track.bars * selectionUnits(state)) throw new RangeError('Choose a step inside an active loop.');
+  setStepSelection(state, index, [step], !track.selectedSteps.includes(step));
+}
+
+export function selectedInBar(track, bar, resolution = STEPS) {
+  return track.selectedSteps.filter(step => Math.floor(step / resolution) === bar).length;
+}
+
+export function selectBars(state, targets) {
+  for (const { index, bar } of targets) {
+    if (!state.tracks[index] || !Number.isInteger(bar) || bar < 0 || bar >= state.tracks[index].bars) throw new RangeError('Choose a bar inside an active loop.');
+  }
+  const units = selectionUnits(state);
+  const remove = targets.every(({ index, bar }) => selectedInBar(state.tracks[index], bar, units) === units);
+  for (const { index, bar } of targets) {
+    setStepSelection(state, index, Array.from({ length: units }, (_, step) => bar * units + step), !remove);
+  }
+}
+
+export function selectBar(state, bar, index = null) {
+  if (!Number.isInteger(bar) || bar < 0 || bar >= MAX_BARS || (index !== null && !state.tracks[index])) throw new RangeError('Choose a valid row and bar.');
+  const targets = state.tracks.flatMap((track, i) => (index === null || i === index) && bar < track.bars ? [{ index: i, bar }] : []);
+  selectBars(state, targets);
+}
+
+export function selectionCount(state) {
+  return state.tracks.reduce((count, track) => count + track.selectedSteps.length, 0);
+}
+
+export function randomize(state, random = Math.random) {
+  const units = selectionUnits(state);
+  const selectedOnly = selectionCount(state) > 0;
+  const targetsByTrack = state.tracks.map(track => selectedOnly ? track.selectedSteps : Array.from({ length: track.bars * units }, (_, step) => step));
+  if (!STYLES.includes(state.style)) throw new Error('Choose a supported randomization style.');
+  const phrase = createStylePhrase(random);
+  const bars = [...new Set(targetsByTrack.flatMap(steps => steps.map(step => Math.floor(step / units))))].sort((a, b) => a - b);
+  const patterns = new Map(bars.map(bar => [bar, generateStyleBar(state.style, bar, phrase, random)]));
+  const updates = [];
+  for (const [index, track] of state.tracks.entries()) {
+    const positions = targetsByTrack[index];
+    if (!positions.length) continue;
+    const targets = new Set(positions);
+    const notes = track.notes.filter(note => !targets.has(noteStep(note, units)));
+    for (const position of positions) {
+      const step = Math.floor(position * STEPS / units);
+      const sourceStart = Math.floor(position / (units / STEPS)) * (units / STEPS);
+      if (Array.from({ length: position - sourceStart }, (_, offset) => sourceStart + offset).some(position => targets.has(position))) continue;
+      const velocity = patterns.get(Math.floor(position / units))[track.id][step % STEPS];
+      if (velocity) notes.push(makeNote(track, position * 4 / units, { velocity }));
+    }
+    if (notes.length > 4096) throw new Error('Randomization would exceed 4096 notes in a row. Remove some notes first. Nothing was changed.');
+    updates.push({ track, notes });
+  }
+  for (const { track, notes } of updates) {
+    track.notes = notes;
+    track.selectedNotes = notes.filter(note => track.selectedSteps.includes(noteStep(note, units))).map(note => note.id);
+  }
+}
+
+function noiseFor(seed, key) {
+  let hash = seed >>> 0;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619) >>> 0;
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 2246822507) >>> 0;
+  return (hash >>> 0) / 4294967296;
+}
+
+export function renderedNoteTime(state, track, note, cycle) {
+  const loop = track.bars * 4, key = `${note.id}:${cycle}`;
+  const swing = Math.floor(Math.round(note.time * 4) / 2) % 2 ? state.swing / 200 : 0;
+  const jitter = (noiseFor(state.seed, key) * 2 - 1) * state.humanize / 100 * 0.075;
+  return cycle * loop + clamp(note.time + swing + jitter, 0, loop - 0.00001);
+}
+
+// The same deterministic rendering feeds live sound, MIDI, and offline exports.
+export function eventsInRange(state, from, to, tracks = state.tracks) {
+  const events = [];
+  for (const track of tracks) {
+    const loop = track.bars * 4;
+    for (let cycle = Math.max(0, Math.floor(from / loop)); cycle <= Math.floor(to / loop); cycle++) {
+      for (const note of track.notes) {
+        if (note.time >= loop) continue;
+        const key = `${note.id}:${cycle}`;
+        const time = renderedNoteTime(state, track, note, cycle);
+        if (time < from || time >= to) continue;
+        events.push({
+          ...note, time, trackId: track.id, kind: 'note', token: key,
+          velocity: clamp(Math.round(note.velocity + (noiseFor(state.seed + 1, key) * 2 - 1) * state.humanize / 10), 1, 127),
+        });
+        if (events.length > 100000) throw new Error('This range exceeds 100,000 rendered events. Shorten it or reduce note/controller density.');
+      }
+      for (const controller of track.controllers) {
+        const time = cycle * loop + controller.time;
+        if (controller.time < loop && time >= from && time < to) {
+          events.push({ ...controller, time, trackId: track.id, token: `${controller.id}:${cycle}` });
+          if (events.length > 100000) throw new Error('This range exceeds 100,000 rendered events. Shorten it or reduce note/controller density.');
+        }
+      }
+    }
+  }
+  return events.sort((a, b) => a.time - b.time || (a.kind === 'note' ? 1 : -1));
+}
+
+export function validateProject(value) {
+  const fail = text => { throw new Error(`Invalid project: ${text}`); };
+  const number = (value, min, max, integer = false) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value));
+  const string = (value, max = 200) => typeof value === 'string' && value.length <= max;
+  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6].includes(value.version) || !value.state) fail('unsupported format or version.');
+  const state = value.state;
+  const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
+  if (!Array.isArray(bindings) || bindings.length > MIDI_TARGETS.length) fail('invalid MIDI mappings.');
+  const targets = new Set(), sources = new Set();
+  const midiBindings = bindings.map(item => {
+    if (!item || !MIDI_TARGETS.includes(item.target) || !string(item.inputId) || !item.inputId
+      || !number(item.channel, 1, 16, true) || !['cc', 'note'].includes(item.type) || !number(item.number, 0, 127, true)) fail('invalid MIDI mapping.');
+    const source = JSON.stringify([item.inputId, item.channel, item.type, item.number]);
+    if (targets.has(item.target) || sources.has(source)) fail('duplicate MIDI mapping.');
+    targets.add(item.target); sources.add(source);
+    return { target: item.target, inputId: item.inputId, channel: item.channel, type: item.type, number: item.number };
+  });
+  const effects = state.effects === undefined && value.version < 5 ? DEFAULT_EFFECTS : state.effects;
+  if (!effects || !number(effects.reverbDecay, 0.1, 5) || !number(effects.delayTime, 0.05, 1) || !number(effects.delayFeedback, 0, 0.8)) fail('invalid effects settings.');
+  const style = state.style === undefined ? 'Backbeat' : state.style;
+  const grid = value.version < 4 ? 16 : state.grid;
+  const resolution = value.version < 4 ? 16 : state.selectionResolution;
+  if (!GRIDS.includes(grid) || ![16, 32, 64].includes(resolution) || resolution < grid) fail('invalid grid or selection resolution.');
+  if (!STYLES.includes(style)) fail('invalid randomization style.');
+  if (!number(state.tempo, 40, 240, true) || !KITS.includes(state.kit) || !number(state.swing, 0, 60) || !number(state.humanize, 0, 100) || !number(state.seed, 0, 4294967295, true)) fail('invalid tempo, kit, or groove.');
+  if (typeof state.locked !== 'boolean' || typeof state.snap !== 'boolean' || !string(state.midiOutput) || !number(state.exportBars, 1, 64, true)) fail('invalid settings.');
+  if (!Array.isArray(state.tracks) || state.tracks.length !== 8) fail('exactly eight tracks are required.');
+  const ids = new Set();
+  const tracks = state.tracks.map((track, index) => {
+    if (track.id !== VOICES[index].id || !number(track.bars, 1, 16, true) || !number(track.editBar, 0, track.bars - 1, true) || !number(track.channel, 1, 16, true)) fail('invalid track or length.');
+    if (!['global', ...KITS].includes(track.kit) || !string(track.output)) fail('invalid track kit or MIDI route.');
+    const muted = track.muted === undefined ? false : track.muted;
+    const soloed = track.soloed === undefined ? false : track.soloed;
+    if (typeof muted !== 'boolean' || typeof soloed !== 'boolean') fail('invalid mute or solo state.');
+    const sends = {};
+    for (const effect of ['reverb', 'delay']) {
+      sends[effect] = track[effect] === undefined && value.version < 5 ? 0 : track[effect];
+      if (!number(sends[effect], 0, 100)) fail('invalid track effect amount.');
+    }
+    let selectedSteps;
+    if (value.version === 2) {
+      if (!Array.isArray(track.selectedBars) || track.selectedBars.length > 16 || new Set(track.selectedBars).size !== track.selectedBars.length || !track.selectedBars.every(bar => number(bar, 0, track.bars - 1, true))) fail('invalid selected bars.');
+      selectedSteps = track.selectedBars.flatMap(bar => Array.from({ length: STEPS }, (_, step) => bar * STEPS + step));
+    } else {
+      if (!Array.isArray(track.selectedSteps) || track.selectedSteps.length > MAX_BARS * resolution || new Set(track.selectedSteps).size !== track.selectedSteps.length || !track.selectedSteps.every(step => number(step, 0, track.bars * resolution - 1, true))) fail('invalid selected steps.');
+      selectedSteps = [...track.selectedSteps];
+    }
+    if (!Array.isArray(track.notes) || track.notes.length > 4096 || !Array.isArray(track.controllers) || track.controllers.length > 1024) fail('too many notes or controllers.');
+    const eventId = id => { if (!string(id, 80) || !id || ids.has(id)) fail('event IDs must be unique.'); ids.add(id); return id; };
+    const notes = track.notes.map(note => {
+      if (!number(note.time, 0, 63.99999) || !number(note.pitch, 0, 127, true) || !number(note.velocity, 1, 127, true) || !number(note.duration, 0.01, MAX_DURATION)) fail('invalid note values.');
+      const overrides = {};
+      for (const effect of ['reverb', 'delay']) if (note[effect] !== undefined) {
+        if (!number(note[effect], 0, 100)) fail('invalid note effect amount.');
+        overrides[effect] = note[effect];
+      }
+      return { id: eventId(note.id), time: note.time, pitch: note.pitch, velocity: note.velocity, duration: note.duration, ...overrides };
+    });
+    const selectedNotes = value.version < 4 ? notes.filter(note => selectedSteps.includes(noteStep(note))).map(note => note.id) : track.selectedNotes;
+    if (!Array.isArray(selectedNotes) || selectedNotes.length > 4096 || new Set(selectedNotes).size !== selectedNotes.length || !selectedNotes.every(id => notes.some(note => note.id === id && note.time < track.bars * 4))) fail('invalid selected notes.');
+    const controllers = track.controllers.map(event => {
+      if (!number(event.time, 0, 63.99999) || !['cc', 'bend'].includes(event.kind) || !number(event.value, event.kind === 'cc' ? 0 : -8192, event.kind === 'cc' ? 127 : 8191, true) || (event.kind === 'cc' && !number(event.number, 0, 119, true))) fail('invalid MIDI controller.');
+      return { id: eventId(event.id), time: event.time, kind: event.kind, number: event.kind === 'cc' ? event.number : 0, value: event.value };
+    });
+    let sample = null;
+    if (track.sample !== null) {
+      const item = track.sample;
+      if (!item || !string(item.name, 160) || !string(item.data, 7100000) || !/^data:(audio\/[\w.+-]+|application\/octet-stream);base64,[A-Za-z0-9+/=]+$/.test(item.data)) fail('invalid custom sound.');
+      sample = { name: item.name, data: item.data };
+    }
+    const useSample = value.version < 4 ? Boolean(sample) : track.useSample;
+    if (typeof useSample !== 'boolean' || (useSample && !sample)) fail('invalid custom sound selection.');
+    return { id: track.id, bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, notes, controllers };
+  });
+  if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
+  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };
+}
+
+export function projectJSON(state) {
+  return JSON.stringify({ format: 'bloom-rhythm', version: 6, state });
+}
