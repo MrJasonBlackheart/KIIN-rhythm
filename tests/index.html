@@ -10,9 +10,10 @@
   import { runTimelineTests } from './timeline.test.js';
   import { runInterfaceTests } from './interface.test.js';
   import { runMidiLearnTests } from './midi-learn.test.js';
+  import { runMidiClockTests } from './midi-clock.test.js';
   import { encodeWav, encodeMidi } from '../files.js';
   import { MidiOutput } from '../midi.js';
-  const results = [...runTests(), ...runMidiLearnTests()];
+  const results = [...runTests(), ...runMidiLearnTests(), ...runMidiClockTests()];
   const assert = (value, message) => { if (!value) throw new Error(message); };
   async function test(name, fn) { try { await fn(); results.push({ name, passed: true }); } catch (error) { results.push({ name, passed: false, error: error.message }); } }
   const renderedVoices = new Map();
@@ -352,6 +353,25 @@
     assert(engine.anchorBeat === 12 && engine.anchorTime === 0.025 && changes.length === 3, 'Audibility reset the transport');
     assert(unchanged === JSON.stringify([state.tempo, state.tracks.map(({ bars, notes, selectedSteps }) => ({ bars, notes, selectedSteps }))]), 'Audibility changed musical data');
     engine.stop();
+  });
+  await test('A late scheduler tick still plays notes that came due meanwhile instead of silently dropping them', () => {
+    const state = createState();
+    state.tempo = 120; state.tracks.forEach(track => { track.notes = []; });
+    state.tracks[0].notes = [{ id: 'late-ok', time: 0.1, pitch: 36, velocity: 100, duration: 1 }];
+    const sent = [];
+    const context = new OfflineAudioContext(1, 48000, 48000);
+    const engine = new DrumEngine(state, () => {}, error => { throw error; }, { send: (s, event) => sent.push(event), flush() {}, updateAudibility() {} });
+    engine.context = context; engine.master = context.destination; engine.noise = createNoise(context);
+    // Timer stalled 100 ms: the 0.1-beat hit (50 ms ago) was never scheduled.
+    engine.running = true; engine.anchorBeat = 0; engine.anchorTime = -0.1; engine.fromBeat = 0;
+    engine.schedule();
+    assert(engine.scheduled.has('late-ok:0') && sent.some(event => event.type === 'on'), 'Hit that came due during a stalled tick was dropped');
+    const stale = new DrumEngine(state, () => {}, error => { throw error; }, { send() {}, flush() {}, updateAudibility() {} });
+    stale.context = context; stale.master = context.destination; stale.noise = createNoise(context);
+    stale.running = true; stale.anchorBeat = 0; stale.anchorTime = -10; stale.fromBeat = 0;
+    stale.schedule();
+    assert(!stale.scheduled.has('late-ok:0'), 'Ancient hits were replayed in a burst after a long stall');
+    engine.running = false; stale.running = false;
   });
   await test('Restart after project replacement uses new mute/solo flags even with unchanged track and note IDs', async () => {
     const state = createState();

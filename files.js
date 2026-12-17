@@ -1,4 +1,4 @@
-import { eventsInRange, isTrackAudible, VOICES } from './core.js';
+import { eventsInRange, isTrackAudible, trackName } from './core.js';
 
 const encoder = new TextEncoder();
 const ascii = value => [...encoder.encode(value)];
@@ -48,7 +48,7 @@ export function encodeMidi(state, bars = state.exportBars, trackId = 'all') {
     return true;
   });
   const chunks = tracks.map(track => {
-    const name = ascii(VOICES.find(voice => voice.id === track.id).name);
+    const name = ascii(trackName(track));
     const data = [0, 0xff, 3, ...variableLength(name.length), ...name];
     let last = 0;
     const events = rendered.filter(event => event.trackId === track.id);

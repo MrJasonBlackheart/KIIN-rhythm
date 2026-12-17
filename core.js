@@ -20,14 +20,21 @@ export const VOICES = [
   { id: 'rim', name: 'Rim', note: 'A dry accent', pitch: 37, duration: 0.25, hits: [2, 10] },
   { id: 'shaker', name: 'Shaker', note: 'Soft texture', pitch: 70, duration: 0.375, hits: [3, 7, 11, 15] },
 ];
-export const MIDI_TARGETS = ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'play',
-  ...VOICES.flatMap(voice => ['reverb', 'delay', 'mute', 'solo'].map(control => `track:${voice.id}:${control}`))];
+export const MAX_TRACKS = 16;
+export const MAX_EXTRA_NAME = 24;
+const trackTargets = id => ['reverb', 'delay', 'mute', 'solo'].map(control => `track:${id}:${control}`);
+export const midiTargets = ids => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'play', ...ids.flatMap(trackTargets)];
+export const MIDI_TARGETS = midiTargets(VOICES.map(voice => voice.id));
+// Added tracks carry a base `voice` (sound, pitch, random patterns) and a `name`; built-in rows use their own id.
+export const voiceOf = track => VOICES.find(voice => voice.id === (track.voice || track.id));
+export const trackName = track => track.name || voiceOf(track).name;
+export const isExtraTrack = track => Boolean(track.voice);
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 let nextId = 0;
 export const uid = () => globalThis.crypto?.randomUUID?.() || `note-${Date.now().toString(36)}-${++nextId}-${Math.random().toString(36).slice(2, 10)}`;
 
 export function makeNote(track, time, values = {}) {
-  const voice = VOICES.find(voice => voice.id === track.id);
+  const voice = voiceOf(track);
   return { id: uid(), time, pitch: voice.pitch, velocity: 100, duration: voice.duration, ...values };
 }
 
@@ -47,6 +54,35 @@ export function createState(random = Math.random) {
       return track;
     }),
   };
+}
+
+function cleanName(name, voice) {
+  const text = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_EXTRA_NAME);
+  return text || voice.name;
+}
+
+export function addTrack(state, voiceId, name, random = Math.random) {
+  const voice = VOICES.find(item => item.id === voiceId);
+  if (!voice) throw new RangeError('Choose a drum sound for the new track.');
+  if (state.tracks.length >= MAX_TRACKS) throw new RangeError(`A project can have at most ${MAX_TRACKS} tracks.`);
+  let n = 1;
+  while (state.tracks.some(track => track.id === `extra-${n}`)) n++;
+  const track = {
+    id: `extra-${n}`, voice: voice.id, name: cleanName(name, voice), bars: state.locked ? state.tracks[0].bars : 1, editBar: 0,
+    selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
+    channel: state.tracks.length % 16 + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, notes: [], controllers: [],
+  };
+  state.tracks.push(track);
+  return track;
+}
+
+export function removeTrack(state, id) {
+  const index = state.tracks.findIndex(track => track.id === id);
+  if (index < 0 || !isExtraTrack(state.tracks[index])) throw new RangeError('Only added tracks can be removed.');
+  const [removed] = state.tracks.splice(index, 1);
+  const targets = new Set(trackTargets(id));
+  state.midiBindings = state.midiBindings.filter(binding => !targets.has(binding.target));
+  return removed;
 }
 
 function assertBars(bars) {
@@ -224,7 +260,7 @@ export function randomize(state, random = Math.random) {
       const step = Math.floor(position * STEPS / units);
       const sourceStart = Math.floor(position / (units / STEPS)) * (units / STEPS);
       if (Array.from({ length: position - sourceStart }, (_, offset) => sourceStart + offset).some(position => targets.has(position))) continue;
-      const velocity = patterns.get(Math.floor(position / units))[track.id][step % STEPS];
+      const velocity = patterns.get(Math.floor(position / units))[voiceOf(track).id][step % STEPS];
       if (velocity) notes.push(makeNote(track, position * 4 / units, { velocity }));
     }
     if (notes.length > 4096) throw new Error('Randomization would exceed 4096 notes in a row. Remove some notes first. Nothing was changed.');
@@ -287,10 +323,12 @@ export function validateProject(value) {
   if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6].includes(value.version) || !value.state) fail('unsupported format or version.');
   const state = value.state;
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
-  if (!Array.isArray(bindings) || bindings.length > MIDI_TARGETS.length) fail('invalid MIDI mappings.');
+  if (!Array.isArray(state.tracks) || state.tracks.length < VOICES.length || state.tracks.length > MAX_TRACKS) fail(`between ${VOICES.length} and ${MAX_TRACKS} tracks are required.`);
+  const trackIds = state.tracks.map(track => track?.id), validTargets = new Set(midiTargets(trackIds.filter(id => typeof id === 'string')));
+  if (!Array.isArray(bindings) || bindings.length > validTargets.size) fail('invalid MIDI mappings.');
   const targets = new Set(), sources = new Set();
   const midiBindings = bindings.map(item => {
-    if (!item || !MIDI_TARGETS.includes(item.target) || !string(item.inputId) || !item.inputId
+    if (!item || !validTargets.has(item.target) || !string(item.inputId) || !item.inputId
       || !number(item.channel, 1, 16, true) || !['cc', 'note'].includes(item.type) || !number(item.number, 0, 127, true)) fail('invalid MIDI mapping.');
     const source = JSON.stringify([item.inputId, item.channel, item.type, item.number]);
     if (targets.has(item.target) || sources.has(source)) fail('duplicate MIDI mapping.');
@@ -306,10 +344,12 @@ export function validateProject(value) {
   if (!STYLES.includes(style)) fail('invalid randomization style.');
   if (!number(state.tempo, 40, 240, true) || !KITS.includes(state.kit) || !number(state.swing, 0, 60) || !number(state.humanize, 0, 100) || !number(state.seed, 0, 4294967295, true)) fail('invalid tempo, kit, or groove.');
   if (typeof state.locked !== 'boolean' || typeof state.snap !== 'boolean' || !string(state.midiOutput) || !number(state.exportBars, 1, 64, true)) fail('invalid settings.');
-  if (!Array.isArray(state.tracks) || state.tracks.length !== 8) fail('exactly eight tracks are required.');
-  const ids = new Set();
+    const ids = new Set();
   const tracks = state.tracks.map((track, index) => {
-    if (track.id !== VOICES[index].id || !number(track.bars, 1, 16, true) || !number(track.editBar, 0, track.bars - 1, true) || !number(track.channel, 1, 16, true)) fail('invalid track or length.');
+    const extra = index >= VOICES.length;
+    if (extra ? !(typeof track.id === 'string' && /^extra-\d{1,3}$/.test(track.id) && VOICES.some(voice => voice.id === track.voice) && string(track.name, MAX_EXTRA_NAME) && track.name.trim() && trackIds.indexOf(track.id) === index)
+      : track.id !== VOICES[index].id || track.voice !== undefined) fail('invalid track identity.');
+    if (!number(track.bars, 1, 16, true) || !number(track.editBar, 0, track.bars - 1, true) || !number(track.channel, 1, 16, true)) fail('invalid track or length.');
     if (!['global', ...KITS].includes(track.kit) || !string(track.output)) fail('invalid track kit or MIDI route.');
     const muted = track.muted === undefined ? false : track.muted;
     const soloed = track.soloed === undefined ? false : track.soloed;
@@ -352,7 +392,7 @@ export function validateProject(value) {
     }
     const useSample = value.version < 4 ? Boolean(sample) : track.useSample;
     if (typeof useSample !== 'boolean' || (useSample && !sample)) fail('invalid custom sound selection.');
-    return { id: track.id, bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, notes, controllers };
+    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
   return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };

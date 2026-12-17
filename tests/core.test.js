@@ -1,6 +1,7 @@
-import { createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON } from '../core.js';
+import { createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, MAX_TRACKS } from '../core.js';
 import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js';
 import { MidiOutput } from '../midi.js';
+import { runMidiClockTests } from './midi-clock.test.js';
 
 export function runTests() {
   const results = [];
@@ -13,6 +14,44 @@ export function runTests() {
   const throws = fn => { let threw = false; try { fn(); } catch { threw = true; } assert(threw, 'Expected an explicit error'); };
   const seeded = seed => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const empty = () => { const state = createState(); state.tracks.forEach(track => { track.notes = []; track.controllers = []; }); return state; };
+  test('Added tracks play their base voice, randomize, export, and round-trip through Save/Open', () => {
+    const state = createState(seeded(5));
+    const track = addTrack(state, 'snare', '  Ghost   snare ');
+    assert(state.tracks.length === 9 && track.id === 'extra-1' && track.name === 'Ghost snare' && track.channel === 9, 'Track was not appended with defaults');
+    const note = makeNote(track, 1); track.notes.push(note);
+    assert(note.pitch === 38, 'Added track ignored its base voice pitch');
+    assert(eventsInRange(state, 0, 4).some(event => event.trackId === 'extra-1'), 'Added track does not play');
+    const bytes = encodeMidi(state, 1);
+    assert(bytes.length > 0 && midiMessages(state, eventsInRange(state, 0, 4), Infinity).some(message => message.trackId === 'extra-1' && message.channel === 8), 'Added track missing from MIDI output');
+    state.midiBindings = [{ target: 'track:extra-1:mute', inputId: 'pads', channel: 1, type: 'note', number: 40 }];
+    equal(validateProject(JSON.parse(projectJSON(state))), state);
+    const before = state.tracks.slice(0, 8).map(item => JSON.stringify(item));
+    randomize(state, seeded(9));
+    assert(state.tracks[8].notes.length > 0 && state.tracks.slice(0, 8).every((item, i) => item.id === createState().tracks[i].id), 'Randomize did not cover the added track');
+    removeTrack(state, 'extra-1');
+    assert(state.tracks.length === 8 && !state.midiBindings.length, 'Removal left the track or its MIDI binding');
+    throws(() => removeTrack(state, 'kick'));
+    assert(before.length === 8, 'unreachable');
+  });
+
+  test('Track limits, unique IDs, locked lengths, and backward-compatible validation', () => {
+    const state = createState();
+    state.locked = true; state.tracks.forEach(item => { item.bars = 3; });
+    const a = addTrack(state, 'kick'), b = addTrack(state, 'rim', '');
+    assert(a.bars === 3 && b.name === 'Rim', 'Locked bars or default name wrong');
+    removeTrack(state, 'extra-1');
+    assert(addTrack(state, 'clap').id === 'extra-1', 'IDs must stay unique after removal');
+    while (state.tracks.length < MAX_TRACKS) addTrack(state, 'shaker');
+    throws(() => addTrack(state, 'shaker'));
+    throws(() => addTrack(createState(), 'nope'));
+    const saved = JSON.parse(projectJSON(state));
+    validateProject(saved);
+    saved.state.tracks[9].voice = 'bogus'; throws(() => validateProject(saved));
+    const legacy = JSON.parse(projectJSON(createState())); legacy.state.tracks.pop(); throws(() => validateProject(legacy));
+    const bound = JSON.parse(projectJSON(createState())); bound.state.midiBindings = [{ target: 'track:extra-1:mute', inputId: 'x', channel: 1, type: 'cc', number: 1 }];
+    throws(() => validateProject(bound));
+  });
+
   test('MIDI mapping definitions round-trip without input connection or active Learn state', () => {
     const state = createState();
     state.midiBindings = [{ target: 'track:kick:reverb', inputId: 'keys', channel: 16, type: 'cc', number: 127 },
@@ -766,7 +805,7 @@ export function runTests() {
 }
 
 if (typeof window === 'undefined') {
-  const results = runTests();
+  const results = [...runTests(), ...runMidiClockTests()];
   for (const result of results) console.log(`${result.passed ? 'PASS' : 'FAIL'} ${result.name}${result.error ? `: ${result.error}` : ''}`);
   if (results.some(result => !result.passed)) process.exitCode = 1;
 }

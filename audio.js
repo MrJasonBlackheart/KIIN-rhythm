@@ -1,4 +1,4 @@
-import { DEFAULT_EFFECTS, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, VOICES } from './core.js';
+import { DEFAULT_EFFECTS, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js';
 import { midiMessages } from './files.js';
 import { getKitBuffer, getKitDuration, prepareKits } from './kits.js';
 
@@ -17,8 +17,8 @@ export function soundDuration(track, note, tempo, globalKit, sample) {
       sampleEnds.set(sample, end / sample.sampleRate);
     }
     seconds = sampleEnds.get(sample);
-  } else seconds = getKitDuration(track.kit === 'global' ? globalKit : track.kit, track.id);
-  const pitch = VOICES.find(voice => voice.id === track.id).pitch;
+  } else seconds = getKitDuration(track.kit === 'global' ? globalKit : track.kit, voiceOf(track).id);
+  const pitch = voiceOf(track).pitch;
   return Math.min(note.duration, seconds / 2 ** ((note.pitch - pitch) / 12) * tempo / 60);
 }
 
@@ -190,9 +190,9 @@ function removeHat(context, group, voice) {
 export function triggerVoice(context, output, noise, track, event, time, secondsPerBeat, globalKit, sample, sources = new Set(), chokeTime = null, effects) {
   if (track.useSample === false) sample = undefined;
   const kit = track.kit === 'global' ? globalKit : track.kit;
-  const tuning = 2 ** ((event.pitch - VOICES.find(voice => voice.id === track.id).pitch) / 12);
+  const tuning = 2 ** ((event.pitch - voiceOf(track).pitch) / 12);
   const source = context.createBufferSource();
-  source.buffer = sample || getKitBuffer(context, kit, track.id);
+  source.buffer = sample || getKitBuffer(context, kit, voiceOf(track).id);
   source.playbackRate.value = tuning;
   const gain = context.createGain();
   const sends = effects?.connect(gain, track, event) || [];
@@ -223,6 +223,8 @@ export function triggerVoice(context, output, noise, track, event, time, seconds
   source.start(time); source.stop(end);
   return voice;
 }
+
+const LATE_GRACE_SECONDS = 0.25;
 
 export class DrumEngine {
   constructor(state, onPosition, onError, midi) {
@@ -354,7 +356,9 @@ export class DrumEngine {
       const secondsPerBeat = 60 / this.state.tempo;
       const currentBeat = this.anchorBeat + (now - this.anchorTime) / secondsPerBeat;
       const endBeat = this.anchorBeat + (now + 0.1 - this.anchorTime) / secondsPerBeat;
-      const from = Math.max(this.fromBeat, currentBeat, 0);
+      // A stalled timer (busy main thread, throttled tab) must not silently drop notes that were due
+      // meanwhile: play them late, but give up on anything older than the grace window.
+      const from = Math.max(this.fromBeat, currentBeat - LATE_GRACE_SECONDS / secondsPerBeat, 0);
       if (endBeat <= from) return;
       const tracks = this.state.tracks.filter(track => isTrackAudible(this.state, track));
       const events = eventsInRange(this.state, from, endBeat, tracks).filter(event => !this.scheduled.has(event.token));
@@ -372,7 +376,7 @@ export class DrumEngine {
       for (const event of events) {
         if (event.kind !== 'note') continue;
         const track = this.state.tracks.find(track => track.id === event.trackId);
-        const time = this.anchorTime + (event.time - this.anchorBeat) * secondsPerBeat;
+        const time = Math.max(now, this.anchorTime + (event.time - this.anchorBeat) * secondsPerBeat);
         if (!this.trackSources.has(track.id)) this.trackSources.set(track.id, new Set());
         const sources = this.trackSources.get(track.id);
         triggerVoice(this.context, this.master, this.noise, track, event, time, secondsPerBeat, this.state.kit, this.samples.get(track.id), {

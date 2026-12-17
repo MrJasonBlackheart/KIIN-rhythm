@@ -34,6 +34,11 @@ main { max-width: 1440px; padding: 24px 4%; margin: auto; }
 .play span { font-size: 12px; margin-right: 7px; }
 .tempo { display: flex; align-items: center; gap: 8px; font: 10px var(--mono); color: var(--muted); }
 .tempo input { appearance: textfield; width: 64px; min-height: 40px; padding: 6px 0; border: 0; border-bottom: 1px solid #b5baad; background: transparent; font: 24px var(--mono); color: var(--ink); }
+.sync-control { display: flex; align-items: center; gap: 12px; }
+.sync-status { font: 10px var(--mono); color: var(--muted); white-space: nowrap; }
+.sync-status[data-state="locked"] { color: #3d6b3d; }
+.sync-status[data-state="lost"], .sync-status[data-state="disconnected"] { color: #a33; }
+.tempo input:disabled { opacity: .6; cursor: not-allowed; }
 .tempo input::-webkit-inner-spin-button, .tempo input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .randomize { margin-left: auto; width: 44px; height: 44px; flex: 0 0 44px; padding: 11px; display: inline-flex; align-items: center; justify-content: center; }
 .randomize img { display: block; width: 20px; height: 20px; object-fit: contain; }
@@ -232,3 +237,9 @@ main { max-width: 1440px; padding: 24px 4%; margin: auto; }
   .scroll-hint { margin-left: 16px; margin-right: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+.add-track { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin: 14px 0 22px; font: 10px var(--mono); color: var(--muted); }
+.add-track label { display: flex; flex-direction: column; gap: 4px; }
+.add-track input[type="text"] { min-height: 36px; width: 180px; padding: 6px 8px; font: 14px var(--mono); }
+.track-count { padding-bottom: 10px; }
+.track-controls .track-remove { font-size: 15px; line-height: 1; }

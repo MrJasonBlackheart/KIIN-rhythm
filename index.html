@@ -20,6 +20,7 @@
       <div class="transport">
         <button id="play" class="play" aria-keyshortcuts="Space" title="Play / Stop (Space)"><span aria-hidden="true">&#9654;</span> Play</button>
         <label class="tempo"><input id="tempo" type="number" min="40" max="240" step="1" value="108" aria-label="Tempo in beats per minute"><span>BPM</span></label>
+        <div class="sync-control"><label class="kit-control">SYNC<select id="sync-source" aria-label="Tempo sync source"><option value="internal">Internal</option><option value="midi">MIDI clock</option></select></label><label id="sync-input-label" class="kit-control" hidden>CLOCK INPUT<select id="sync-input" aria-label="MIDI clock input"><option value="">No MIDI input</option></select></label><span id="sync-status" class="sync-status" role="status" aria-live="polite" hidden></span></div>
         <label class="kit-control">GLOBAL KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
         <label class="kit-control style-control">STYLE<select id="style" aria-label="Randomization style" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
         <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg" width="20" height="20" alt="" aria-hidden="true"></button>
@@ -39,6 +40,12 @@
           <div id="tracks"></div>
         </div>
       </div>
+      <form id="add-track-form" class="add-track" aria-label="Add a track">
+        <label>NEW TRACK SOUND<select id="new-track-voice" aria-label="Sound for the new track"></select></label>
+        <label>NAME<input id="new-track-name" type="text" maxlength="24" placeholder="Track name" autocomplete="off" aria-label="New track name"></label>
+        <button id="add-track" type="submit">Add track</button>
+        <span id="track-count" class="track-count" role="status"></span>
+      </form>
       <section id="effects" class="effects-section" aria-labelledby="effects-heading">
         <h2 id="effects-heading">Effects</h2>
         <div class="effect-controls">
@@ -104,6 +111,8 @@
   </div>
   <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-heading">
     <div class="note-popover-heading"><h2 id="guide-heading">Guide</h2><button id="close-guide" aria-label="Close guide">X</button></div>
+    <p><strong>Sync.</strong> Set SYNC to MIDI clock, allow MIDI access, and pick the input carrying another app's clock (24 PPQN). Tempo follows it, Start/Continue/Stop control Play, and the BPM box is locked while synced. Browsers cannot join Ableton Link directly; use a bridge app that outputs Link as MIDI clock.</p>
+    <p><strong>Tracks.</strong> Use Add track under the sequencer to add up to 16 rows, each with a base sound (kit voice, pitch and randomize style) and its own name, MIDI channel, mutes, sends, loop length and uploaded sound. Added tracks have an &times; button to remove them; the eight built-in rows stay.</p>
     <p><strong>Play.</strong> Press Play or Space to start and stop. Space keeps its normal behavior while editing controls. Set the tempo beside Play.</p>
     <p><strong>Build a rhythm.</strong> Click the grid to add notes; click a note to remove it. Each row loops independently for 1-16 bars. Lock lengths changes all rows together.</p>
     <p><strong>Move and resize.</strong> Choose a grid from 1/4 to 1/64 and enable Snap to align musical moves and note edges. Swing and Humanize visibly shift notes to their actual playback timing without rewriting those musical positions. Drag a note to move it, or drag either edge to resize. Visible lengths stop at the sound's end; longer saved/MIDI gates are retained.</p>

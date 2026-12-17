@@ -5,6 +5,6 @@
   "scripts": {
     "start": "python3 -m http.server 4180 --bind 127.0.0.1",
     "test": "node tests/core.test.js",
-    "check": "node --check core.js && node --check patterns.js && node --check kits.js && node --check audio.js && node --check midi.js && node --check files.js && node --check app.js"
+    "check": "node --check core.js && node --check patterns.js && node --check kits.js && node --check audio.js && node --check midi.js && node --check midi-clock.js && node --check files.js && node --check app.js"
   }
 }
