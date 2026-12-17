@@ -21,7 +21,6 @@ button:hover { background: #d7dad0; }
 button:focus-visible, input:focus-visible, select:focus-visible, .sequencer-scroll:focus-visible, a:focus-visible { outline: 2px solid #246680; outline-offset: 3px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding: 23px 4%; border-bottom: 1px solid #b5baad; background: var(--paper); }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; font-size: 30px; letter-spacing: -1.5px; font-weight: 700; }
-.brand svg { width: 30px; height: 30px; margin-right: 1px; }
 .brand-divider { color: #8d9586; font-weight: 400; margin: 0 3px; }
 .brand-sub { font-weight: 400; font-size: 26px; }
 .edition, .eyebrow, .column-label, .bar-labels, .lock { font-family: var(--mono); }
@@ -215,7 +214,7 @@ main { max-width: 1440px; padding: 24px 4%; margin: auto; }
 @media (max-width: 900px) { .edition { font-size: 8px; } }
 @media (max-width: 1100px) { .scroll-hint { display: block; margin: -8px 24px 16px; font: 10px/1.6 var(--mono); color: var(--muted); } }
 @media (max-width: 600px) {
-  .topbar { padding: 18px 5%; } .brand { font-size: 25px; } .brand-sub { font-size: 22px; } .brand svg { width: 25px; } .edition { display: none; }
+  .topbar { padding: 18px 5%; } .brand { font-size: 25px; } .brand-sub { font-size: 22px; } .edition { display: none; }
   main { padding: 16px 4% 20px; }
   .transport { flex-wrap: wrap; padding: 16px; gap: 17px; }
   .play { width: 91px; }
