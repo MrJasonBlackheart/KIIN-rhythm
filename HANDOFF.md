@@ -131,3 +131,4 @@ debugging notes are not bundled.
 
 The archive excludes Git/worktree metadata, other Bloom files, dependencies,
 caches, build output, machine-specific paths, credentials and browser profiles.
+- New sessions start blank with the 'Default' style (`createState(random, { blank: true })`); the dice on Default draws a Backbeat pattern while the menu stays on Default. Old projects keep their saved style and notes.

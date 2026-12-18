@@ -1,11 +1,11 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=d73333a';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=d73333a';
-import { MidiOutput } from './midi.js?v=d73333a';
-import { MidiLearn } from './midi-learn.js?v=d73333a';
-import { MidiClockSync } from './midi-clock.js?v=d73333a';
-import { download, encodeMidi, encodeWav } from './files.js?v=d73333a';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=0ed139e';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=0ed139e';
+import { MidiOutput } from './midi.js?v=0ed139e';
+import { MidiLearn } from './midi-learn.js?v=0ed139e';
+import { MidiClockSync } from './midi-clock.js?v=0ed139e';
+import { download, encodeMidi, encodeWav } from './files.js?v=0ed139e';
 
-let state = createState();
+let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
 const play = $('#play');
 const rows = [];
@@ -66,8 +66,8 @@ function showPosition(tick) {
   if (changed) refreshNoteMenu();
 }
 function updateTransport() {
-  play.innerHTML = engine.running || starting ? '<span aria-hidden="true">&#9632;</span> Stop' : '<span aria-hidden="true">&#9654;</span> Play';
-  play.setAttribute('aria-label', engine.running || starting ? 'Stop and rewind' : 'Play');
+  play.innerHTML = engine.running || starting ? '<span aria-hidden="true">&#9632;</span>' : '<span aria-hidden="true">&#9654;</span>';
+  play.setAttribute('aria-label', engine.running || starting ? 'Stop' : 'Play');
 }
 const midi = new MidiOutput(() => { refreshRoutes(); refreshSync(); if (pageActive) { midiLearn.attach(midi.access); clock.attach(midi.access); } }, error => notify(error.message, true));
 const engine = new DrumEngine(state, showPosition, error => { starting = false; updateTransport(); notify(error.message, true); }, midi);
@@ -201,7 +201,7 @@ function buildRow(index) {
   row.className = 'track';
   row.dataset.track = String(index);
   row.setAttribute('aria-label', `${voice.name} sequencer`);
-  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-pad" aria-label="Play ${escapeHtml(voice.name)} pad" title="Play ${escapeHtml(voice.name)} (pad). Records when Rec is armed.">&#9679;</button><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
+  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
   action(row.querySelector('.voice-name'), 'click', () => openTrackMenu(index));
   for (const [selector, field] of [['.track-mute', 'muted'], ['.track-solo', 'soloed']]) {
     action(row.querySelector(selector), 'click', () => {
@@ -210,9 +210,7 @@ function buildRow(index) {
       finally { refreshTargets(); }
     });
   }
-  const pad = row.querySelector('.track-pad');
-  action(pad, 'pointerdown', event => { if (event.button === 0) { event.preventDefault(); hitPad(state.tracks[index].id, 100); } });
-  action(pad, 'click', event => { if (event.detail === 0) hitPad(state.tracks[index].id, 100); });
+  const pad = row.querySelector('.voice-name');
   const length = row.querySelector('.length');
   const editBar = row.querySelector('.edit-bar');
   for (let bars = 1; bars <= MAX_BARS; bars++) length.add(new Option(`${bars} ${bars === 1 ? 'bar' : 'bars'}`, String(bars)));
@@ -1156,7 +1154,6 @@ function refreshEditor() {
 }
 function refresh() {
   document.documentElement.style.setProperty('--grid-steps', state.grid);
-  $('.sequencer').style.minWidth = `${Math.max(900, state.grid * 24 + 420)}px`;
   state.tracks.forEach((track, index) => {
     if (rows[index].steps.length !== state.grid) rebuildGrid(index);
     rows[index].length.value = String(track.bars);
@@ -1169,7 +1166,8 @@ function refresh() {
   $('#style').value = state.style;
   for (const name of ['swing', 'humanize']) { $(`#${name}`).value = state[name]; $(`#${name}-value`).textContent = `${state[name]}%`; }
   $('#export-bars').value = state.exportBars;
-  $('#lock').checked = state.locked;
+  $('#lock').setAttribute('aria-pressed', String(state.locked));
+  $('#lock').classList.toggle('unlocked', !state.locked);
   $('#grid').value = state.grid;
   $('#snap').checked = state.snap;
   for (const name of ['reverbDecay', 'delayTime', 'delayFeedback']) {
@@ -1198,15 +1196,17 @@ action('#tempo', 'change', () => {
   try { engine.changeTempo(number('#tempo', 40, 240, true)); notify('Tempo changed. Loop phase is kept; sounding tails are released.'); }
   finally { $('#tempo').value = state.tempo; refreshTargets(); refreshNoteMenu(); }
 });
-action('#lock', 'change', event => { cancelNoteHold(); closeNoteMenu(false); setLocked(state, event.target.checked); if (state.locked) engine.rewind(); refresh(); notify(state.locked ? "Lengths locked to Kick and restarted together. Hidden notes are kept." : 'Lengths unlocked.'); });
+action('#lock', 'click', () => { cancelNoteHold(); closeNoteMenu(false); setLocked(state, !state.locked); if (state.locked) engine.rewind(); refresh(); notify(state.locked ? "Lengths locked to Kick and restarted together. Hidden notes are kept." : 'Lengths unlocked.'); });
 action('#global-kit', 'change', event => { state.kit = event.target.value; refresh(); notify('Global kit changed for rows set to Follow global. Per-row kits and uploaded sounds are kept.'); });
-function randomizePattern(style) {
+// The blank Default style would make the dice a no-op, so the dice draws a Backbeat pattern while the menu stays on Default.
+function randomizePattern(style, shownStyle = style) {
   cancelNoteHold(); closeNoteMenu(false);
   const count = selectionCount(state), previousStyle = state.style;
   const tracks = new Set(state.tracks.filter(track => !count || track.selectedSteps.length).map(track => track.id));
   state.style = style;
   try { randomize(state); }
   catch (error) { state.style = previousStyle; refresh(); throw error; }
+  state.style = shownStyle;
   const updated = engine.refreshPattern(tracks);
   refresh();
   if (!updated) return;
@@ -1225,13 +1225,71 @@ action('#select-none', 'click', () => {
   finishSelectionDrag(); state.tracks.forEach(track => { track.selectedSteps = []; track.selectedNotes = []; }); refreshTargets();
   if (restoreFocus) $('#note-select').focus();
 });
-action('#randomize', 'click', () => randomizePattern(state.style));
+action('#randomize', 'click', () => randomizePattern(state.style === 'Default' ? 'Backbeat' : state.style, state.style));
 action('#grid', 'change', event => {
   finishNoteGesture(null, true); finishSelectionDrag(); cancelNoteHold(); closeNoteMenu(false);
-  setGrid(state, Number(event.target.value)); refresh();
+  setGrid(state, Number(event.target.value)); resetZoom(); refresh();
   notify(`1/${state.grid} grid. Existing timing and lengths are unchanged; Snap applies to new moves and edge edits.`);
 });
 action('#snap', 'change', event => { state.snap = event.target.checked; });
+
+// View zoom: one shared zoom for every lane; the visible column width never changes, the sequencer scrolls instead.
+const ZOOM_MIN = 1, ZOOM_MAX = 16, LANE_GUTTER = 176;
+let zoom = 1;
+const scroller = $('.sequencer-scroll');
+function setZoom(next, clientX) {
+  const value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
+  if (Math.abs(value - zoom) < 0.001) return;
+  const box = scroller.getBoundingClientRect(), lane = rows[0]?.timeline.getBoundingClientRect();
+  const anchor = clientX === undefined ? box.left + box.width / 2 : clientX;
+  const fraction = lane && lane.width ? (anchor - lane.left) / lane.width : 0;
+  zoom = value;
+  $('.sequencer').style.setProperty('--zoom', String(zoom));
+  const fresh = rows[0]?.timeline.getBoundingClientRect();
+  if (fresh && lane) scroller.scrollLeft += fresh.left + fraction * fresh.width - anchor;
+  if (zoom === 1) scroller.scrollLeft = 0;
+}
+function resetZoom() { zoom = 1; $('.sequencer').style.setProperty('--zoom', '1'); scroller.scrollLeft = 0; }
+scroller.addEventListener('wheel', event => {
+  if (!event.ctrlKey) return;
+  event.preventDefault();
+  setZoom(zoom * Math.exp(-event.deltaY * 0.01), event.clientX);
+}, { passive: false });
+let gestureBase = 1;
+scroller.addEventListener('gesturestart', event => { event.preventDefault(); gestureBase = zoom; });
+scroller.addEventListener('gesturechange', event => { event.preventDefault(); setZoom(gestureBase * event.scale, event.clientX); });
+scroller.addEventListener('gestureend', event => event.preventDefault());
+let pinch = null;
+const touchSpan = touches => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+scroller.addEventListener('touchstart', event => {
+  if (event.touches.length === 2) { finishNoteGesture(null, true); finishSelectionDrag(); pinch = { span: touchSpan(event.touches), zoom }; }
+}, { passive: true });
+scroller.addEventListener('touchmove', event => {
+  if (!pinch || event.touches.length !== 2) return;
+  event.preventDefault();
+  setZoom(pinch.zoom * touchSpan(event.touches) / pinch.span, (event.touches[0].clientX + event.touches[1].clientX) / 2);
+}, { passive: false });
+for (const type of ['touchend', 'touchcancel']) scroller.addEventListener(type, event => { if (event.touches.length < 2) pinch = null; });
+
+// Compose / Effects tabs
+const tabs = [...document.querySelectorAll('.view-tab')];
+function selectTab(tab, focus) {
+  for (const item of tabs) {
+    const active = item === tab;
+    item.setAttribute('aria-selected', String(active));
+    item.tabIndex = active ? 0 : -1;
+    document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
+  }
+  if (focus) tab.focus();
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => selectTab(tab, false));
+  tab.addEventListener('keydown', event => {
+    const keys = { ArrowRight: 1, ArrowLeft: -1 };
+    if (event.key in keys) { event.preventDefault(); selectTab(tabs[(tabs.indexOf(tab) + keys[event.key] + tabs.length) % tabs.length], true); }
+    else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); selectTab(tabs[event.key === 'Home' ? 0 : tabs.length - 1], true); }
+  });
+}
 action('#tie', 'click', () => {
   finishNoteGesture(null, true); closeNoteMenu(false);
   const groups = tieSelectedNotes(state);

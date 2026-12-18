@@ -39,7 +39,7 @@ export async function runInterfaceTests(frame) {
   };
   try {
     const initial = createState(() => 0.5);
-    initial.tracks[0].bars = 2;
+    initial.locked = false; initial.tracks[0].bars = 2;
     initial.tracks[0].notes = [
       { id: 'white-soft', time: 0, pitch: 36, velocity: 1, duration: 0.5 },
       { id: 'white-medium', time: 1, pitch: 36, velocity: 64, duration: 0.5 },

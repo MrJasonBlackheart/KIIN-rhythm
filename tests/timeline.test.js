@@ -49,7 +49,7 @@ export async function runTimelineTests(frame) {
   try {
     const fixture = await snapshot();
     for (const track of fixture.tracks) { track.notes = []; track.controllers = []; track.selectedSteps = []; track.selectedNotes = []; }
-    fixture.tracks[0].bars = 3; fixture.tracks[1].bars = 2;
+    fixture.locked = false; fixture.tracks[0].bars = 3; fixture.tracks[1].bars = 2;
     fixture.tracks[0].notes = [
       { id: 'grid-a', time: 0.137, duration: 0.625, velocity: 32, pitch: 36 },
       { id: 'grid-b', time: 1.25, duration: 0.25, velocity: 110, pitch: 36 },

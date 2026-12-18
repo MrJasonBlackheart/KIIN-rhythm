@@ -1,4 +1,4 @@
-export const STYLES = ['Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free'];
+export const STYLES = ['Default', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free'];
 
 const beats = [0, 4, 8, 12];
 const eighths = [0, 2, 4, 6, 8, 10, 12, 14];
@@ -56,6 +56,8 @@ export function generateStyleBar(style, bar, phrase, random) {
     }
   };
   switch (style) {
+    case 'Default':
+      break;
     case 'Backbeat':
       add('kick', [0], 1, 107, 124);
       add('kick', [8], 0.8, 86, 104);

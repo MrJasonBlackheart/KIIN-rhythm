@@ -98,10 +98,12 @@ export async function runUiTests(frame) {
       && icon.getAttribute('src').endsWith('.svg') && icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24
       && icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24
       && $('#randomize').getBoundingClientRect().width >= 44 && $('#randomize').getBoundingClientRect().height >= 44);
-    check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
+    check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['Default', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
     {
-      const original = await snapshot();
-      const fixture = structuredClone(original);
+      // The app starts blank; later checks need the original starter groove.
+      const { createState } = await import('../core.js');
+      const original = JSON.parse(JSON.stringify({ ...createState(), style: 'Backbeat' }));
+      const fixture = structuredClone(original); fixture.locked = false;
       const base = fixture.tracks[0].notes[0];
       fixture.tracks[0].notes = [
         { ...base, id: 'velocity-low', time: 0, velocity: 1 },
@@ -317,10 +319,11 @@ export async function runUiTests(frame) {
       check('Project save/open retains contextual slider edits, precise timing and selection exactly', same(await snapshot(), contextualSaved));
       await open(original);
     }
+    if ($('#lock').getAttribute('aria-pressed') === 'true') $('#lock').click();
     change(lengths[0], 3); change(lengths[1], 2); change(lengths[2], 4);
     $('#lock').click();
     check('Lock remains accessible and synchronizes lengths without the removed badge or helper',
-      $('#lock').checked && $('#lock').labels[0].textContent.trim() === 'Lock lengths'
+      $('#lock').getAttribute('aria-pressed') === 'true' && $('#lock').getAttribute('aria-label') === 'Lock lengths'
       && lengths.every(input => input.value === '3') && !$('#lock-state, #lock-help'));
     $('#lock').click();
     change(lengths[1], 2); change(lengths[2], 4);
@@ -789,9 +792,9 @@ export async function runUiTests(frame) {
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     check('Save/Open preserves global, track and note effects alongside musical data', same(await snapshot(), fxSaved));
     const muted = () => $('.track .track-mute').getAttribute('aria-pressed') === 'true', muteButton = $('.track .track-mute'), ctrlZ = (target, shiftKey = false) => target.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey, bubbles: true, cancelable: true }));
-    check('Every track has volume, reverb and delay dials, plus a pad and a master slider; the track count label is gone',
+    check('Every track has volume, reverb and delay dials, plus a master slider and no per-row pad button; the track count label is gone',
       doc.querySelectorAll('.track').length === doc.querySelectorAll('.track [data-effect="volume"]').length && doc.querySelectorAll('.track .send-dial').length === doc.querySelectorAll('.track').length * 3
-      && doc.querySelectorAll('.track .track-pad').length === doc.querySelectorAll('.track').length && $('#master') && !$('#track-count'));
+      && !doc.querySelector('.track-pad') && $('#master') && !$('#track-count'));
     check('Undo and Redo start disabled after a project opens', $('#undo').disabled && $('#redo').disabled);
     const mutedBefore = muted();
     muteButton.click();
@@ -811,6 +814,36 @@ export async function runUiTests(frame) {
     check('Ctrl+Z / Shift+Ctrl+Z undo and redo outside editable fields', true);
     $('.track .voice-name').click();
     check('Clear recorded parameter changes is hidden when a track has no automation', $('#automation-row').hidden);
+    const laneWidths = () => [...doc.querySelectorAll('.track .time-lane')].map(lane => Math.round(lane.getBoundingClientRect().width));
+    const fitWidth = laneWidths()[0], sequencerWidth = $('.sequencer').getBoundingClientRect().width;
+    change('#grid', 64);
+    check('Choosing 1/64 keeps the track width constant', laneWidths().every(width => width === fitWidth) && Math.round($('.sequencer').getBoundingClientRect().width) === Math.round(sequencerWidth), laneWidths());
+    const zoomScroller = $('.sequencer-scroll');
+    const pinchEvent = new win.WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: -120, clientX: zoomScroller.getBoundingClientRect().left + 400, clientY: zoomScroller.getBoundingClientRect().top + 60 });
+    zoomScroller.dispatchEvent(pinchEvent);
+    const zoomed = laneWidths();
+    check('Ctrl+wheel pinch zooms every track together, prevents page zoom and scrolls horizontally', pinchEvent.defaultPrevented && zoomed.every(width => width === zoomed[0]) && zoomed[0] > fitWidth && zoomScroller.scrollWidth > zoomScroller.clientWidth, { zoomed, fitWidth });
+    change('#grid', 16);
+    check('Choosing a grid snaps back to fit-to-width', laneWidths().every(width => width === fitWidth) && zoomScroller.scrollLeft === 0, laneWidths());
+    check('Lock lengths is an icon toggle reflecting the project state; play and record are icon-only and equal in size',
+      $('#lock').getAttribute('aria-pressed') === String((await snapshot()).locked) && $('#lock').textContent.trim() === '' && $('#play').textContent.trim().length === 1 && $('#record').textContent.trim().length === 1
+      && $('#play').getBoundingClientRect().width === $('#record').getBoundingClientRect().width && $('#play').getBoundingClientRect().height === $('#record').getBoundingClientRect().height, [$('#lock').getAttribute('aria-pressed'), $('#lock').textContent, $('#play').textContent, $('#record').textContent, $('#play').getBoundingClientRect().width, $('#record').getBoundingClientRect().width, $('#play').getBoundingClientRect().height, $('#record').getBoundingClientRect().height]);
+    const composeTab = $('#tab-compose'), effectsTab = $('#tab-effects');
+    composeTab.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    check('Tabs: arrow keys switch to Effects, which holds the global effects section; Compose is hidden',
+      effectsTab.getAttribute('aria-selected') === 'true' && !$('#panel-effects').hidden && $('#panel-compose').hidden && $('#panel-effects').contains($('#effects')));
+    effectsTab.click(); composeTab.click();
+    check('Switching back to Compose restores the tracks', !$('#panel-compose').hidden && $('#panel-effects').hidden && doc.querySelectorAll('.track').length === 8);
+    check('Connect and export controls live in the settings menu sections', ['#connect-midi', '#midi-output', '#export-midi', '#export-wav', '#export-target', '#sync-source', '#save-project'].every(id => $(id)?.closest('#settings-menu'))
+      && doc.querySelectorAll('#settings-menu .settings-section').length === 4 && !$('#outputs'));
+    {
+      const { createState } = await import('../core.js');
+      upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: { ...createState(), style: 'Backbeat' } })], 'starter.json', { type: 'application/json' }));
+      await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
+    }
+    change('#style', 'Default');
+    check('Default style blanks the pattern; the dice still draws notes and keeps Default selected',
+      !(await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4)) && ($('#randomize').click(), (await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4))) && $('#style').value === 'Default');
   } catch (error) {
     if (!results.some(result => !result.passed)) results.push({ name: 'UI workflow', passed: false, error: error.message });
   } finally {

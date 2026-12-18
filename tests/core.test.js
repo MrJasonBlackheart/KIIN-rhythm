@@ -1,4 +1,6 @@
-import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js';
+import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js';
+// Tests that exercise per-track lengths start unlocked; the app default (locked) is asserted separately.
+const createState = (...args) => Object.assign(createStateBase(...args), { locked: false, style: 'Backbeat' });
 import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js';
 import { MidiOutput } from '../midi.js';
 import { runMidiClockTests } from './midi-clock.test.js';
@@ -372,7 +374,14 @@ export function runTests() {
     }
     equal(patterns.size, 20);
   });
-  for (const style of STYLES) test(`${style} generator repeats with the same seed and varies between seeds`, () => {
+  test('New projects default to locked lengths and the Default style; Default style is blank and listed first', () => {
+    assert(createStateBase().locked === true && createStateBase().style === 'Default', 'Default state should be locked with the Default style');
+    assert(createStateBase(Math.random, { blank: true }).tracks.every(track => track.notes.length === 0), 'Blank start has no notes');
+    assert(STYLES[0] === 'Default', 'Default should be first style');
+    const state = generated('Default', 3);
+    assert(state.tracks.every(track => !track.notes.some(note => note.time < track.bars * 4)), 'Default style must blank every active bar');
+  });
+  for (const style of STYLES.filter(name => name !== 'Default')) test(`${style} generator repeats with the same seed and varies between seeds`, () => {
     equal(musicalSignature(generated(style, 42)), musicalSignature(generated(style, 42)));
     const variants = Array.from({ length: 8 }, (_, seed) => generated(style, seed + 1));
     assert(new Set(variants.map(musicalSignature)).size >= 6, 'Expected genuinely varied original patterns');

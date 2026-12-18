@@ -1,5 +1,5 @@
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=d73333a';
-export { STYLES } from './patterns.js?v=d73333a';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=0ed139e';
+export { STYLES } from './patterns.js?v=0ed139e';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -75,9 +75,9 @@ export function makeNote(track, time, values = {}) {
   return { id: uid(), time, pitch: voice.pitch, velocity: 100, duration: voice.duration, ...values };
 }
 
-export function createState(random = Math.random) {
+export function createState(random = Math.random, { blank = false } = {}) {
   return {
-    tempo: 108, locked: false, kit: '808', style: 'Backbeat', swing: 0, humanize: 0, seed: 78213,
+    tempo: 108, locked: true, kit: '808', style: 'Default', swing: 0, humanize: 0, seed: 78213,
     snap: true, grid: 16, selectionResolution: 16, midiOutput: '', exportBars: 16, master: 100,
     effects: { ...DEFAULT_EFFECTS }, midiBindings: [],
     tracks: VOICES.map((voice, index) => {
@@ -85,7 +85,7 @@ export function createState(random = Math.random) {
         id: voice.id, bars: 1, editBar: 0, selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
         channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, automation: {}, notes: [], controllers: [],
       };
-      for (let bar = 0; bar < MAX_BARS; bar++) {
+      if (!blank) for (let bar = 0; bar < MAX_BARS; bar++) {
         for (const step of voice.hits) track.notes.push(makeNote(track, bar * 4 + step / 4, { velocity: starterVelocity(voice.id, step, bar, random) }));
       }
       return track;
