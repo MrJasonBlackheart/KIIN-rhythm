@@ -30,8 +30,7 @@ export function runTests() {
     assert(state.tracks[8].notes.length > 0 && state.tracks.slice(0, 8).every((item, i) => item.id === createState().tracks[i].id), 'Randomize did not cover the added track');
     removeTrack(state, 'extra-1');
     assert(state.tracks.length === 8 && !state.midiBindings.length, 'Removal left the track or its MIDI binding');
-    throws(() => removeTrack(state, 'kick'));
-    assert(before.length === 8, 'unreachable');
+    assert(before.length === 8);
   });
 
   test('Renaming built-in and added tracks trims, limits, falls back to defaults, saves, and keeps old projects valid', () => {
@@ -67,9 +66,25 @@ export function runTests() {
     const saved = JSON.parse(projectJSON(state));
     validateProject(saved);
     saved.state.tracks[9].voice = 'bogus'; throws(() => validateProject(saved));
-    const legacy = JSON.parse(projectJSON(createState())); legacy.state.tracks.pop(); throws(() => validateProject(legacy));
+    const legacy = JSON.parse(projectJSON(createState())); legacy.state.tracks.pop(); validateProject(legacy);
+    legacy.state.tracks.length = 0; throws(() => validateProject(legacy));
     const bound = JSON.parse(projectJSON(createState())); bound.state.midiBindings = [{ target: 'track:extra-1:mute', inputId: 'x', channel: 1, type: 'cc', number: 1 }];
     throws(() => validateProject(bound));
+  });
+
+  test('Built-in tracks can be removed down to one track, cleaning bindings, and projects stay valid', () => {
+    const state = createState();
+    state.midiBindings = [{ target: 'track:open-hat:mute', inputId: 'pads', channel: 1, type: 'note', number: 40 }, { target: 'play', inputId: 'pads', channel: 1, type: 'note', number: 41 }];
+    removeTrack(state, 'open-hat'); removeTrack(state, 'kick');
+    assert(state.tracks.length === 6 && state.midiBindings.length === 1 && state.midiBindings[0].target === 'play', 'Built-in removal left a binding');
+    addTrack(state, 'open-hat', 'Hat 2');
+    randomize(state, seeded(3));
+    assert(state.tracks.some(item => item.notes.length > 0) && eventsInRange(state, 0, 8).length > 0 && encodeMidi(state, 1).length > 0, 'Removed built-ins broke randomize, playback or export');
+    equal(validateProject(JSON.parse(projectJSON(state))), state);
+    state.tracks.splice(1); state.midiBindings = [];
+    throws(() => removeTrack(state, state.tracks[0].id));
+    equal(validateProject(JSON.parse(projectJSON(state))), state);
+    const dup = JSON.parse(projectJSON(createState())); dup.state.tracks[1].id = 'kick'; throws(() => validateProject(dup));
   });
 
   test('MIDI mapping definitions round-trip without input connection or active Learn state', () => {

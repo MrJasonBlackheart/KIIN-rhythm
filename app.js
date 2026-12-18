@@ -199,7 +199,7 @@ function buildRow(index) {
   row.className = 'track';
   row.dataset.track = String(index);
   row.setAttribute('aria-label', `${voice.name} sequencer`);
-  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button><span class="voice-note"></span>${isExtraTrack(state.tracks[index]) ? `<button class="track-remove" aria-label="Remove ${escapeHtml(voice.name)} track" title="Remove this track">&times;</button>` : ''}</div></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
+  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
   action(row.querySelector('.voice-name'), 'click', () => openTrackMenu(index));
   for (const [selector, field] of [['.track-mute', 'muted'], ['.track-solo', 'soloed']]) {
     action(row.querySelector(selector), 'click', () => {
@@ -260,8 +260,6 @@ function buildRow(index) {
   rows.push({ row, length, editBar, sends, overrides, steps: [], notes: new Map(), barChips, timeline: row.querySelector('.time-lane'), layer: row.querySelector('.note-layer'), playhead: row.querySelector('.playhead'), name: row.querySelector('.voice-name'), mute: row.querySelector('.track-mute'), solo: row.querySelector('.track-solo'), position: row.querySelector('.row-position'), sound: row.querySelector('.voice-note') });
   $('#tracks').append(row);
   rebuildGrid(index);
-  const remove = row.querySelector('.track-remove');
-  if (remove) action(remove, 'click', () => removeExtraTrack(state.tracks[index].id));
 }
 function buildAllRows() {
   rows.length = 0;
@@ -275,9 +273,10 @@ function buildAllRows() {
     for (const control of ['mute', 'solo']) addMidiMapping(`track:${track.id}:${control}`, row[control], `${name} ${control}`);
   });
   $('#add-track').disabled = state.tracks.length >= MAX_TRACKS;
+  $('#remove-track').disabled = state.tracks.length <= 1;
   $('#track-count').textContent = `${state.tracks.length} / ${MAX_TRACKS} tracks`;
 }
-function removeExtraTrack(id) {
+function removeTrackById(id) {
   const index = state.tracks.findIndex(track => track.id === id), name = trackName(state.tracks[index]);
   finishEffectGesture(null, true); finishNoteGesture(null, true); finishSelectionDrag(); cancelNoteHold(); closeNoteMenu(false); closeTrackMenu(false);
   removeTrack(state, id);
@@ -289,17 +288,50 @@ function removeExtraTrack(id) {
   refresh();
   notify(`${name} track removed.`);
 }
-for (const voice of VOICES) $('#new-track-voice').add(new Option(`${voice.name} - ${voice.note}`, voice.id));
 buildAllRows();
-action('#add-track-form', 'submit', event => {
-  event.preventDefault();
-  const voiceId = $('#new-track-voice').value;
-  const track = addTrack(state, voiceId, $('#new-track-name').value);
-  $('#new-track-name').value = '';
+function openNewTrackDialog() {
+  if (state.tracks.length >= MAX_TRACKS) throw new Error(`A project can have at most ${MAX_TRACKS} tracks.`);
+  closeNoteMenu(false); closeTrackMenu(false);
+  $('#new-track-form').reset();
+  $('#new-track-channel').value = String(state.tracks.length % 16 + 1);
+  $('#new-track-bars').value = String(state.locked ? state.tracks[0].bars : 1);
+  $('#new-track-bars').disabled = state.locked;
+  $('#new-track-error').hidden = true;
+  $('#new-track-dialog').showModal();
+  $('#new-track-voice').focus({ preventScroll: true });
+}
+async function createTrackFromDialog() {
+  const file = $('#new-track-file').files[0];
+  const channel = number('#new-track-channel', 1, 16, true), bars = number('#new-track-bars', 1, 16, true);
+  const reverb = number('#new-track-reverb', 0, 100, true), delay = number('#new-track-delay', 0, 100, true);
+  let sample = null, buffer = null;
+  if (file) {
+    if (file.size > 5 * 1024 * 1024 || !file.size) throw new Error('Choose a non-empty sound file no larger than 5 MB.');
+    buffer = await engine.decode(await file.arrayBuffer());
+    sample = { name: file.name.slice(0, 160), data: await fileData(file) };
+  }
+  const track = addTrack(state, $('#new-track-voice').value, $('#new-track-name').value);
+  track.kit = $('#new-track-kit').value; track.channel = channel; track.reverb = reverb; track.delay = delay;
+  if (!state.locked && bars !== track.bars) setLength(state, state.tracks.length - 1, bars);
+  if (sample) { track.sample = sample; track.useSample = true; engine.samples.set(track.id, buffer); }
   engine.updateAudibility();
   buildAllRows();
   refresh();
-  notify(`${trackName(track)} track added (MIDI channel ${track.channel}). Click a step to draw notes, or randomize it.`);
+  return track;
+}
+for (const voice of VOICES) $('#new-track-voice').add(new Option(`${voice.name} - ${voice.note}`, voice.id));
+action('#add-track', 'click', openNewTrackDialog);
+action('#cancel-new-track', 'click', () => { $('#new-track-dialog').close(); $('#add-track').focus({ preventScroll: true }); });
+action('#new-track-form', 'submit', async event => {
+  event.preventDefault();
+  const error = $('#new-track-error');
+  error.hidden = true;
+  try {
+    const track = await createTrackFromDialog();
+    $('#new-track-dialog').close();
+    notify(`${trackName(track)} track added (MIDI channel ${track.channel}). Click a step to draw notes, or randomize it.`);
+    $('#add-track').focus({ preventScroll: true });
+  } catch (failure) { error.textContent = failure.message; error.hidden = false; }
 });
 
 function refreshTrackSends(index) {
@@ -1024,11 +1056,25 @@ function openTrackMenu(index) {
   finishNoteGesture(null, true); cancelNoteHold(); closeNoteMenu(false); closeTrackMenu(false);
   editorIndex = index; controllerId = ''; trackMenu = rows[index].name;
   refreshEditor(); $('#track-heading').textContent = `${trackName(state.tracks[index])} / sound & MIDI`;
+  resetRemoveConfirm();
   $('#track-popover').hidden = false; trackMenu.setAttribute('aria-expanded', 'true');
   positionPopup($('#track-popover'), trackMenu);
   $('#track-kit').focus({ preventScroll: true });
 }
 action('#close-track', 'click', () => closeTrackMenu());
+function resetRemoveConfirm() {
+  $('#remove-confirm').hidden = true; $('#remove-track').hidden = false;
+  $('#remove-track').disabled = state.tracks.length <= 1;
+}
+action('#remove-track', 'click', () => {
+  if (state.tracks.length <= 1) throw new Error('A project needs at least one track.');
+  $('#remove-prompt').textContent = `Remove ${trackName(state.tracks[editorIndex])}? Its notes and sound are deleted.`;
+  $('#remove-track').hidden = true; $('#remove-confirm').hidden = false;
+  $('#confirm-remove').focus({ preventScroll: true });
+  positionTrackMenu();
+});
+action('#cancel-remove', 'click', () => { resetRemoveConfirm(); $('#remove-track').focus({ preventScroll: true }); positionTrackMenu(); });
+action('#confirm-remove', 'click', () => removeTrackById(state.tracks[editorIndex].id));
 document.addEventListener('pointerdown', event => {
   if (trackMenu && event.target !== trackMenu && !$('#track-popover').contains(event.target)) closeTrackMenu(false);
 }, true);

@@ -86,7 +86,8 @@ export function addTrack(state, voiceId, name, random = Math.random) {
 
 export function removeTrack(state, id) {
   const index = state.tracks.findIndex(track => track.id === id);
-  if (index < 0 || !isExtraTrack(state.tracks[index])) throw new RangeError('Only added tracks can be removed.');
+  if (index < 0) throw new RangeError('That track does not exist.');
+  if (state.tracks.length <= 1) throw new RangeError('A project needs at least one track.');
   const [removed] = state.tracks.splice(index, 1);
   const targets = new Set(trackTargets(id));
   state.midiBindings = state.midiBindings.filter(binding => !targets.has(binding.target));
@@ -331,7 +332,7 @@ export function validateProject(value) {
   if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6].includes(value.version) || !value.state) fail('unsupported format or version.');
   const state = value.state;
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
-  if (!Array.isArray(state.tracks) || state.tracks.length < VOICES.length || state.tracks.length > MAX_TRACKS) fail(`between ${VOICES.length} and ${MAX_TRACKS} tracks are required.`);
+  if (!Array.isArray(state.tracks) || state.tracks.length < 1 || state.tracks.length > MAX_TRACKS) fail(`between 1 and ${MAX_TRACKS} tracks are required.`);
   const trackIds = state.tracks.map(track => track?.id), validTargets = new Set(midiTargets(trackIds.filter(id => typeof id === 'string')));
   if (!Array.isArray(bindings) || bindings.length > validTargets.size) fail('invalid MIDI mappings.');
   const targets = new Set(), sources = new Set();
@@ -354,9 +355,9 @@ export function validateProject(value) {
   if (typeof state.locked !== 'boolean' || typeof state.snap !== 'boolean' || !string(state.midiOutput) || !number(state.exportBars, 1, 64, true)) fail('invalid settings.');
     const ids = new Set();
   const tracks = state.tracks.map((track, index) => {
-    const extra = index >= VOICES.length;
+    const extra = typeof track?.id === 'string' && track.id.startsWith('extra-');
     if (extra ? !(typeof track.id === 'string' && /^extra-\d{1,3}$/.test(track.id) && VOICES.some(voice => voice.id === track.voice) && string(track.name, MAX_EXTRA_NAME) && track.name.trim() && trackIds.indexOf(track.id) === index)
-      : track.id !== VOICES[index].id || track.voice !== undefined || (track.name !== undefined && !(string(track.name, MAX_EXTRA_NAME) && track.name.trim() && track.name === track.name.trim()))) fail('invalid track identity.');
+            : !VOICES.some(voice => voice.id === track.id) || trackIds.indexOf(track.id) !== index || track.voice !== undefined || (track.name !== undefined && !(string(track.name, MAX_EXTRA_NAME) && track.name.trim() && track.name === track.name.trim()))) fail('invalid track identity.');
     if (!number(track.bars, 1, 16, true) || !number(track.editBar, 0, track.bars - 1, true) || !number(track.channel, 1, 16, true)) fail('invalid track or length.');
     if (!['global', ...KITS].includes(track.kit) || !string(track.output)) fail('invalid track kit or MIDI route.');
     const muted = track.muted === undefined ? false : track.muted;

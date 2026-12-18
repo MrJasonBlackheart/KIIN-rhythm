@@ -1,18 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 160 160" preserveAspectRatio="xMidYMid meet">
-  <g fill="#242424">
-    <path d="M79 9Q83 6 88 9L145 43Q151 47 145 52L91 87Q86 91 80 88L20 53Q14 49 20 44Z"/>
-    <path d="M14 60Q15 56 20 59L76 94Q80 97 80 102L78 148Q78 154 73 151L12 114Q9 112 10 106Z"/>
-    <path d="M91 96L147 60Q152 57 151 64L147 115Q147 119 143 122L91 154Q86 157 87 151L88 102Q88 98 91 96Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 160 160" preserveAspectRatio="xMidYMid meet">
+  <g fill="#242424" stroke="#242424" stroke-width="7" stroke-linejoin="round">
+    <g transform="translate(80 45) scale(.86) translate(-80 -45)"><path d="M80 10L141 45L80 80L19 45Z"/></g>
+    <g transform="translate(49.5 97.5) scale(.86) translate(-49.5 -97.5)"><path d="M19 45L80 80V150L19 115Z"/></g>
+    <g transform="translate(110.5 97.5) scale(.86) translate(-110.5 -97.5)"><path d="M141 45V115L80 150V80Z"/></g>
   </g>
   <g fill="#fff">
-    <ellipse cx="82" cy="27" rx="8" ry="5"/>
-    <ellipse cx="59" cy="43" rx="8" ry="5"/>
-    <ellipse cx="84" cy="44" rx="8" ry="5"/>
-    <ellipse cx="109" cy="44" rx="8" ry="5"/>
-    <ellipse cx="86" cy="63" rx="8" ry="5"/>
-    <ellipse cx="42" cy="105" rx="4.5" ry="8" transform="rotate(-35 42 105)"/>
-    <ellipse cx="135" cy="80" rx="3.3" ry="7" transform="rotate(32 135 80)"/>
-    <ellipse cx="117" cy="108" rx="3.3" ry="7" transform="rotate(32 117 108)"/>
-    <ellipse cx="99" cy="136" rx="3.3" ry="7" transform="rotate(32 99 136)"/>
+    <g transform="matrix(61 -35 61 35 19 45)"><circle cx=".2" cy=".2" r=".085"/><circle cx=".8" cy=".2" r=".085"/><circle cx=".5" cy=".5" r=".085"/><circle cx=".2" cy=".8" r=".085"/><circle cx=".8" cy=".8" r=".085"/></g>
+    <g transform="matrix(61 35 0 70 19 45)"><circle cx=".25" cy=".25" r=".09"/><circle cx=".5" cy=".5" r=".09"/><circle cx=".75" cy=".75" r=".09"/></g>
+    <g transform="matrix(61 -35 0 70 80 80)"><circle cx=".25" cy=".25" r=".09"/><circle cx=".75" cy=".25" r=".09"/><circle cx=".25" cy=".75" r=".09"/><circle cx=".75" cy=".75" r=".09"/></g>
   </g>
 </svg>

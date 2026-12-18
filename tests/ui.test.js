@@ -78,10 +78,11 @@ export async function runUiTests(frame) {
       const mute = row.querySelector('.track-mute').getBoundingClientRect(), solo = row.querySelector('.track-solo').getBoundingClientRect();
       const right = row.firstElementChild.getBoundingClientRect().right;
       return Math.abs(parseFloat(win.getComputedStyle(name).fontSize) - 12 * 1.3) < 0.01
-        && mute.left >= nameBox.right && solo.top >= mute.bottom + 3
-        && Math.abs(mute.right - right) < 0.1 && Math.abs(solo.right - right) < 0.1;
+        && mute.left >= nameBox.right && solo.left >= mute.right + 2 && Math.abs(mute.top - solo.top) < 0.5
+        && Math.abs(mute.right - solo.left) < 12 && Math.abs((mute.top + mute.bottom) / 2 - (nameBox.top + nameBox.bottom) / 2) < 3
+        && solo.right <= right + 0.1;
     });
-    check('All eight names are 30% larger with mute/solo stacked at the right edge beside the grid', instrumentLayout());
+    check('All eight names are 30% larger with mute left of solo, centered on the name', instrumentLayout());
     const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .continues-left .note-body')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
@@ -90,12 +91,12 @@ export async function runUiTests(frame) {
     check('Requested banners and explanatory strips are removed without leaving top/footer space',
       !$('.intro, .spec, .groove-controls p, .instrument-footer, .grid-footer, .page-footer, .session-note, .quiet, #lock-help, #lock-state, .transport-position')
       && $('#message').textContent === '' && win.getComputedStyle($('#message')).display === 'none'
-      && Math.abs($('.instrument').getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom - 24) < 1);
+      && Math.abs($('.instrument').getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom) < 1);
     const icon = $('#randomize img');
-    check('Randomizer is icon-only with a 20px vector and an accessible touch target',
+    check('Randomizer is icon-only with a proportional 24px vector and an accessible touch target',
       $('#randomize').textContent.trim() === '' && $('#randomize').getAttribute('aria-label') === 'Randomize all active bars'
-      && icon.getAttribute('src').endsWith('.svg') && icon.complete && icon.naturalWidth === 20 && icon.naturalHeight === 20
-      && icon.getBoundingClientRect().width === 20 && icon.getBoundingClientRect().height === 20
+      && icon.getAttribute('src').endsWith('.svg') && icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24
+      && icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24
       && $('#randomize').getBoundingClientRect().width >= 44 && $('#randomize').getBoundingClientRect().height >= 44);
     check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
     {
@@ -668,9 +669,9 @@ export async function runUiTests(frame) {
     frame.style.width = '390px';
     await new Promise(resolve => setTimeout(resolve, 50));
     check('Expanded mobile UI does not overflow the page', doc.documentElement.scrollWidth === win.innerWidth && win.innerWidth === 390);
-    check('Mobile retains the larger instrument names and right-aligned vertical mute/solo controls', instrumentLayout());
-    check('Mobile top spacing stays compact after banner removal', Math.abs($('.instrument').getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom - 16) < 1);
-    check('Mobile randomizer retains its proportional 20px icon and 44px touch target', icon.getBoundingClientRect().width === 20 && icon.getBoundingClientRect().height === 20 && $('#randomize').getBoundingClientRect().width === 44 && $('#randomize').getBoundingClientRect().height === 44);
+    check('Mobile retains the larger instrument names and mute-left-of-solo controls', instrumentLayout());
+    check('Mobile top spacing stays compact after banner removal', Math.abs($('.instrument').getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom) < 1);
+    check('Mobile randomizer retains its proportional 24px icon and 44px touch target', icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24 && $('#randomize').getBoundingClientRect().width === 44 && $('#randomize').getBoundingClientRect().height === 44);
     check('Mobile sequencer remains horizontally scrollable', $('.sequencer-scroll').scrollWidth > $('.sequencer-scroll').clientWidth);
     const mobileGeometry = stepGeometry();
     check('Mobile all eight rows retain equal unclipped grid cells and beat alignment while scrolling',
