@@ -737,8 +737,8 @@ export async function runUiTests(frame) {
     key(dial(fxIndex, 'reverb'), 'ArrowUp'); key(dial(fxIndex, 'reverb'), 'ArrowRight');
     for (let i = 0; i < 3; i++) key(dial(fxIndex, 'delay'), 'PageUp');
     for (let i = 0; i < 5; i++) key(dial(fxIndex, 'delay'), 'ArrowUp');
-    check('Sixteen accessible channel dials set independent track sends without changing notes or selection',
-      doc.querySelectorAll('.send-dial[role="slider"]').length === 16
+    check('Twenty-four accessible channel dials set independent track sends without changing notes or selection',
+      doc.querySelectorAll('.send-dial[role="slider"]').length === 24
       && [...doc.querySelectorAll('.send-dial')].every(e => e.getBoundingClientRect().width >= 44 && e.getBoundingClientRect().height >= 44 && e.getAttribute('aria-label'))
       && (await snapshot()).tracks[fxIndex].reverb === 62 && (await snapshot()).tracks[fxIndex].delay === 35
       && (await snapshot()).tracks.every((track, index) => index === fxIndex || track.reverb === 0 && track.delay === 0)
@@ -788,6 +788,29 @@ export async function runUiTests(frame) {
     upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: fxSaved })], 'effects.json', { type: 'application/json' }));
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     check('Save/Open preserves global, track and note effects alongside musical data', same(await snapshot(), fxSaved));
+    const muted = () => $('.track .track-mute').getAttribute('aria-pressed') === 'true', muteButton = $('.track .track-mute'), ctrlZ = (target, shiftKey = false) => target.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey, bubbles: true, cancelable: true }));
+    check('Every track has volume, reverb and delay dials, plus a pad and a master slider; the track count label is gone',
+      doc.querySelectorAll('.track').length === doc.querySelectorAll('.track [data-effect="volume"]').length && doc.querySelectorAll('.track .send-dial').length === doc.querySelectorAll('.track').length * 3
+      && doc.querySelectorAll('.track .track-pad').length === doc.querySelectorAll('.track').length && $('#master') && !$('#track-count'));
+    check('Undo and Redo start disabled after a project opens', $('#undo').disabled && $('#redo').disabled);
+    const mutedBefore = muted();
+    muteButton.click();
+    await wait(() => !$('#undo').disabled);
+    $('#undo').click();
+    await wait(() => muted() === mutedBefore && !$('#redo').disabled);
+    check('Undo reverts a track edit and enables Redo', muted() === mutedBefore);
+    $('#redo').click();
+    await wait(() => muted() !== mutedBefore);
+    ctrlZ($('#tempo'));
+    await new Promise(resolve => win.setTimeout(resolve, 80));
+    check('Ctrl+Z inside a number field does not trigger Undo', muted() !== mutedBefore);
+    ctrlZ(doc.body);
+    await wait(() => muted() === mutedBefore && !$('#redo').disabled);
+    ctrlZ(doc.body, true);
+    await wait(() => muted() !== mutedBefore);
+    check('Ctrl+Z / Shift+Ctrl+Z undo and redo outside editable fields', true);
+    $('.track .voice-name').click();
+    check('Clear recorded parameter changes is hidden when a track has no automation', $('#automation-row').hidden);
   } catch (error) {
     if (!results.some(result => !result.passed)) results.push({ name: 'UI workflow', passed: false, error: error.message });
   } finally {

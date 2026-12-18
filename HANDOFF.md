@@ -85,6 +85,7 @@ debugging notes are not bundled.
 
 ## Current features and important invariants
 
+- Mix/record (project version 7): per-track `volume` and global `master` (0-100, default 100, squared taper); live pads (`track:<id>:pad` MIDI bindings and a row button) with Rec overdub quantized to the grid; per-track `automation` for volume/reverb/delay (loop-beat points, linear, evaluated at note start; max 512 points) drawn as lines and cleared from the track popup; snapshot Undo/Redo (excludes selection, MIDI routing, export length).
 - Eight percussion rows, independent 1-16-bar loops in 4/4, length locking,
   transport, 40-240 BPM, mute/solo and original 707/808/909-inspired kits.
 - Styles including Boom Bap and Free, scoped randomization, velocity shading,

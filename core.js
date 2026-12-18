@@ -1,12 +1,49 @@
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=b2fe09e';
-export { STYLES } from './patterns.js?v=b2fe09e';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=b95ef57';
+export { STYLES } from './patterns.js?v=b95ef57';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
 export const GRIDS = [4, 8, 16, 32, 64];
 export const MAX_DURATION = 128;
 export const DEFAULT_EFFECTS = { reverbDecay: 1.5, delayTime: 0.25, delayFeedback: 0.35 };
-export const effectAmount = (track, note, effect) => (note[effect] ?? track[effect] ?? 0) / 100;
+export const AUTOMATION_PARAMS = ['volume', 'reverb', 'delay'];
+export const MAX_AUTOMATION_POINTS = 512;
+export const taper = value => (value / 100) ** 2;
+// Recorded parameter changes are points {t, v} (loop beat, 0-100). Between points the value is interpolated; outside it holds.
+export function automationValue(points, beat) {
+  if (!points?.length) return null;
+  if (beat <= points[0].t) return points[0].v;
+  for (let i = 1; i < points.length; i++) {
+    if (beat <= points[i].t) {
+      const a = points[i - 1], b = points[i];
+      return b.t === a.t ? b.v : a.v + (b.v - a.v) * (beat - a.t) / (b.t - a.t);
+    }
+  }
+  return points[points.length - 1].v;
+}
+export const trackParam = (track, param, beat) => {
+  const recorded = beat === undefined ? null : automationValue(track.automation?.[param], ((beat % (track.bars * 4)) + track.bars * 4) % (track.bars * 4));
+  return recorded ?? track[param] ?? (param === 'volume' ? 100 : 0);
+};
+export const effectAmount = (track, note, effect, beat) => (note[effect] ?? trackParam(track, effect, beat)) / 100;
+export const hasAutomation = track => AUTOMATION_PARAMS.some(param => track.automation?.[param]?.length);
+// Overdub: points between the previous and current write positions are replaced (wrapping at the loop end).
+export function writeAutomation(track, param, beat, value, previousBeat = null) {
+  const loop = track.bars * 4, here = ((beat % loop) + loop) % loop;
+  const automation = (track.automation ||= {});
+  let points = automation[param] || [];
+  const inSpan = previousBeat === null ? t => Math.abs(t - here) < 0.02
+    : (() => {
+      const from = ((previousBeat % loop) + loop) % loop;
+      return from <= here ? t => t > from && t <= here : t => t > from || t <= here;
+    })();
+  points = points.filter(point => !inSpan(point.t));
+  points.push({ t: Number(here.toFixed(4)), v: Math.round(clamp(value, 0, 100) * 10) / 10 });
+  points.sort((a, b) => a.t - b.t);
+  if (points.length > MAX_AUTOMATION_POINTS) points = points.filter((_, index) => index % 2 === 0 || index === points.length - 1);
+  automation[param] = points;
+}
+export function clearAutomation(track) { track.automation = {}; }
 export const gridInterval = state => 4 / state.grid;
 export const selectionUnits = state => state.selectionResolution;
 export const KITS = ['707', '808', '909'];
@@ -22,8 +59,8 @@ export const VOICES = [
 ];
 export const MAX_TRACKS = 16;
 export const MAX_EXTRA_NAME = 24;
-const trackTargets = id => ['reverb', 'delay', 'mute', 'solo'].map(control => `track:${id}:${control}`);
-export const midiTargets = ids => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'play', ...ids.flatMap(trackTargets)];
+const trackTargets = id => ['reverb', 'delay', 'volume', 'mute', 'solo', 'pad'].map(control => `track:${id}:${control}`);
+export const midiTargets = ids => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'master', 'play', ...ids.flatMap(trackTargets)];
 export const MIDI_TARGETS = midiTargets(VOICES.map(voice => voice.id));
 // Added tracks carry a base `voice` (sound, pitch, random patterns) and a `name`; built-in rows use their own id.
 export const voiceOf = track => VOICES.find(voice => voice.id === (track.voice || track.id));
@@ -41,12 +78,12 @@ export function makeNote(track, time, values = {}) {
 export function createState(random = Math.random) {
   return {
     tempo: 108, locked: false, kit: '808', style: 'Backbeat', swing: 0, humanize: 0, seed: 78213,
-    snap: true, grid: 16, selectionResolution: 16, midiOutput: '', exportBars: 16,
+    snap: true, grid: 16, selectionResolution: 16, midiOutput: '', exportBars: 16, master: 100,
     effects: { ...DEFAULT_EFFECTS }, midiBindings: [],
     tracks: VOICES.map((voice, index) => {
       const track = {
         id: voice.id, bars: 1, editBar: 0, selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
-        channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, notes: [], controllers: [],
+        channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, automation: {}, notes: [], controllers: [],
       };
       for (let bar = 0; bar < MAX_BARS; bar++) {
         for (const step of voice.hits) track.notes.push(makeNote(track, bar * 4 + step / 4, { velocity: starterVelocity(voice.id, step, bar, random) }));
@@ -78,7 +115,7 @@ export function addTrack(state, voiceId, name, random = Math.random) {
   const track = {
     id: `extra-${n}`, voice: voice.id, name: cleanName(name, voice), bars: state.locked ? state.tracks[0].bars : 1, editBar: 0,
     selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
-    channel: state.tracks.length % 16 + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, notes: [], controllers: [],
+    channel: state.tracks.length % 16 + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, automation: {}, notes: [], controllers: [],
   };
   state.tracks.push(track);
   return track;
@@ -310,6 +347,7 @@ export function eventsInRange(state, from, to, tracks = state.tracks) {
         events.push({
           ...note, time, trackId: track.id, kind: 'note', token: key,
           velocity: clamp(Math.round(note.velocity + (noiseFor(state.seed + 1, key) * 2 - 1) * state.humanize / 10), 1, 127),
+          level: taper(trackParam(track, 'volume', note.time)),
         });
         if (events.length > 100000) throw new Error('This range exceeds 100,000 rendered events. Shorten it or reduce note/controller density.');
       }
@@ -329,7 +367,7 @@ export function validateProject(value) {
   const fail = text => { throw new Error(`Invalid project: ${text}`); };
   const number = (value, min, max, integer = false) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value));
   const string = (value, max = 200) => typeof value === 'string' && value.length <= max;
-  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6].includes(value.version) || !value.state) fail('unsupported format or version.');
+  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7].includes(value.version) || !value.state) fail('unsupported format or version.');
   const state = value.state;
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
   if (!Array.isArray(state.tracks) || state.tracks.length < 1 || state.tracks.length > MAX_TRACKS) fail(`between 1 and ${MAX_TRACKS} tracks are required.`);
@@ -347,6 +385,8 @@ export function validateProject(value) {
   const effects = state.effects === undefined && value.version < 5 ? DEFAULT_EFFECTS : state.effects;
   if (!effects || !number(effects.reverbDecay, 0.1, 5) || !number(effects.delayTime, 0.05, 1) || !number(effects.delayFeedback, 0, 0.8)) fail('invalid effects settings.');
   const style = state.style === undefined ? 'Backbeat' : state.style;
+  const master = state.master === undefined ? 100 : state.master;
+  if (!number(master, 0, 100)) fail('invalid master volume.');
   const grid = value.version < 4 ? 16 : state.grid;
   const resolution = value.version < 4 ? 16 : state.selectionResolution;
   if (!GRIDS.includes(grid) || ![16, 32, 64].includes(resolution) || resolution < grid) fail('invalid grid or selection resolution.');
@@ -367,6 +407,18 @@ export function validateProject(value) {
     for (const effect of ['reverb', 'delay']) {
       sends[effect] = track[effect] === undefined && value.version < 5 ? 0 : track[effect];
       if (!number(sends[effect], 0, 100)) fail('invalid track effect amount.');
+    }
+    const volume = track.volume === undefined ? 100 : track.volume;
+    if (!number(volume, 0, 100)) fail('invalid track volume.');
+    const automation = {};
+    if (track.automation !== undefined) {
+      if (!track.automation || typeof track.automation !== 'object' || Array.isArray(track.automation)) fail('invalid automation.');
+      for (const param of AUTOMATION_PARAMS) {
+        const points = track.automation[param];
+        if (points === undefined) continue;
+        if (!Array.isArray(points) || points.length > MAX_AUTOMATION_POINTS || !points.every((point, i) => point && number(point.t, 0, 64) && number(point.v, 0, 100) && (i === 0 || point.t >= points[i - 1].t))) fail('invalid automation points.');
+        if (points.length) automation[param] = points.map(point => ({ t: point.t, v: point.v }));
+      }
     }
     let selectedSteps;
     if (value.version === 2) {
@@ -401,12 +453,12 @@ export function validateProject(value) {
     }
     const useSample = value.version < 4 ? Boolean(sample) : track.useSample;
     if (typeof useSample !== 'boolean' || (useSample && !sample)) fail('invalid custom sound selection.');
-    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, notes, controllers };
+    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, automation, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
-  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };
+  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };
 }
 
 export function projectJSON(state) {
-  return JSON.stringify({ format: 'bloom-rhythm', version: 6, state });
+  return JSON.stringify({ format: 'bloom-rhythm', version: 7, state });
 }

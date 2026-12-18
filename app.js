@@ -1,9 +1,9 @@
-import { createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=b2fe09e';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=b2fe09e';
-import { MidiOutput } from './midi.js?v=b2fe09e';
-import { MidiLearn } from './midi-learn.js?v=b2fe09e';
-import { MidiClockSync } from './midi-clock.js?v=b2fe09e';
-import { download, encodeMidi, encodeWav } from './files.js?v=b2fe09e';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=b95ef57';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=b95ef57';
+import { MidiOutput } from './midi.js?v=b95ef57';
+import { MidiLearn } from './midi-learn.js?v=b95ef57';
+import { MidiClockSync } from './midi-clock.js?v=b95ef57';
+import { download, encodeMidi, encodeWav } from './files.js?v=b95ef57';
 
 let state = createState();
 const $ = selector => document.querySelector(selector);
@@ -60,6 +60,7 @@ function showPosition(tick) {
     rows[index].position.classList.toggle('playing', position !== null);
     rows[index].steps.forEach((button, step) => button.classList.toggle('current', Boolean(position && position.bar === track.editBar && Math.floor(position.step * state.grid / STEPS) === step)));
     rows[index].playhead.hidden = !position || position.bar !== track.editBar;
+    if (hasAutomation(track)) liveDials(index, position ? tick / 4 : null);
     if (position) rows[index].playhead.style.left = `${position.step / STEPS * 100}%`;
   });
   if (changed) refreshNoteMenu();
@@ -76,6 +77,7 @@ const midiLearn = new MidiLearn({
     const control = mappingControls.get(target);
     if (!control || fileBusy || control.element.disabled) return;
     try {
+      if (control.padId) { if (meta.rising && !meta.learned) hitPad(control.padId, meta.type === 'note' ? raw : 100); return; }
       if (control.apply) control.apply(raw);
       else if (meta.rising && !meta.learned) control.element.click();
     } catch (error) { notify(`MIDI control failed: ${error.message}`, true); }
@@ -199,7 +201,7 @@ function buildRow(index) {
   row.className = 'track';
   row.dataset.track = String(index);
   row.setAttribute('aria-label', `${voice.name} sequencer`);
-  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
+  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-pad" aria-label="Play ${escapeHtml(voice.name)} pad" title="Play ${escapeHtml(voice.name)} (pad). Records when Rec is armed.">&#9679;</button><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
   action(row.querySelector('.voice-name'), 'click', () => openTrackMenu(index));
   for (const [selector, field] of [['.track-mute', 'muted'], ['.track-solo', 'soloed']]) {
     action(row.querySelector(selector), 'click', () => {
@@ -208,6 +210,9 @@ function buildRow(index) {
       finally { refreshTargets(); }
     });
   }
+  const pad = row.querySelector('.track-pad');
+  action(pad, 'pointerdown', event => { if (event.button === 0) { event.preventDefault(); hitPad(state.tracks[index].id, 100); } });
+  action(pad, 'click', event => { if (event.detail === 0) hitPad(state.tracks[index].id, 100); });
   const length = row.querySelector('.length');
   const editBar = row.querySelector('.edit-bar');
   for (let bars = 1; bars <= MAX_BARS; bars++) length.add(new Option(`${bars} ${bars === 1 ? 'bar' : 'bars'}`, String(bars)));
@@ -238,11 +243,11 @@ function buildRow(index) {
   });
   row.firstElementChild.classList.add('track-identity');
   const sends = document.createElement('div'); sends.className = 'track-sends';
-  for (const effect of ['reverb', 'delay']) {
+  for (const effect of ['volume', 'reverb', 'delay']) {
     const label = document.createElement('label'); label.className = 'send-control';
-    const caption = document.createElement('span'); caption.textContent = effect === 'reverb' ? 'Reverb' : 'Delay';
+    const caption = document.createElement('span'); caption.textContent = { volume: 'Volume', reverb: 'Reverb', delay: 'Delay' }[effect];
     const dial = document.createElement('button'); dial.type = 'button'; dial.className = 'send-dial'; dial.dataset.effect = effect;
-    dial.setAttribute('role', 'slider'); dial.setAttribute('aria-label', `${voice.name} ${effect} send`);
+    dial.setAttribute('role', 'slider'); dial.setAttribute('aria-label', effect === 'volume' ? `${voice.name} volume` : `${voice.name} ${effect} send`);
     dial.setAttribute('aria-valuemin', '0'); dial.setAttribute('aria-valuemax', '100'); dial.setAttribute('aria-orientation', 'vertical');
     const value = document.createElement('span'); value.className = 'dial-value'; dial.append(value);
     label.append(caption, dial); sends.append(label);
@@ -257,7 +262,7 @@ function buildRow(index) {
   }
   const overrides = document.createElement('span'); overrides.className = 'send-overrides'; overrides.hidden = true;
   row.firstElementChild.append(sends, overrides);
-  rows.push({ row, length, editBar, sends, overrides, steps: [], notes: new Map(), barChips, timeline: row.querySelector('.time-lane'), layer: row.querySelector('.note-layer'), playhead: row.querySelector('.playhead'), name: row.querySelector('.voice-name'), mute: row.querySelector('.track-mute'), solo: row.querySelector('.track-solo'), position: row.querySelector('.row-position'), sound: row.querySelector('.voice-note') });
+  rows.push({ row, pad, length, editBar, sends, overrides, steps: [], notes: new Map(), barChips, timeline: row.querySelector('.time-lane'), layer: row.querySelector('.note-layer'), playhead: row.querySelector('.playhead'), name: row.querySelector('.voice-name'), mute: row.querySelector('.track-mute'), solo: row.querySelector('.track-solo'), position: row.querySelector('.row-position'), sound: row.querySelector('.voice-note') });
   $('#tracks').append(row);
   rebuildGrid(index);
 }
@@ -269,12 +274,14 @@ function buildAllRows() {
   state.tracks.forEach((track, index) => buildRow(index));
   state.tracks.forEach((track, index) => {
     const row = rows[index], name = trackName(track);
-    for (const effect of ['reverb', 'delay']) addMidiMapping(`track:${track.id}:${effect}`, row.sends.querySelector(`[data-effect="${effect}"]`), `${name} ${effect}`, raw => setTrackSend(index, effect, raw * 100 / 127));
+    for (const effect of ['volume', 'reverb', 'delay']) addMidiMapping(`track:${track.id}:${effect}`, row.sends.querySelector(`[data-effect="${effect}"]`), `${name} ${effect}`, raw => setTrackSend(index, effect, raw * 100 / 127));
     for (const control of ['mute', 'solo']) addMidiMapping(`track:${track.id}:${control}`, row[control], `${name} ${control}`);
+    addMidiMapping(`track:${track.id}:pad`, row.pad, `${name} pad`);
+    mappingControls.get(`track:${track.id}:pad`).padId = track.id;
   });
   $('#add-track').disabled = state.tracks.length >= MAX_TRACKS;
   $('#remove-track').disabled = state.tracks.length <= 1;
-  $('#track-count').textContent = `${state.tracks.length} / ${MAX_TRACKS} tracks`;
+  $('#add-track').title = state.tracks.length >= MAX_TRACKS ? `Track limit reached (${MAX_TRACKS})` : 'Add a new track';
 }
 function removeTrackById(id) {
   const index = state.tracks.findIndex(track => track.id === id), name = trackName(state.tracks[index]);
@@ -344,6 +351,7 @@ function refreshTrackSends(index) {
     dial.setAttribute('aria-valuetext', `${track[effect]}%${count ? `; ${count} saved note overrides` : ''}`);
     dial.title = `${trackName(state.tracks[index])} ${effect}: ${track[effect]}%. Drag up/down or use arrow keys.${count ? ' Saved note overrides stay independent; open a note and choose Use track to reset one.' : ''}`;
   }
+  refreshAutomationLines(index);
   const count = track.notes.filter(note => note.reverb !== undefined || note.delay !== undefined).length;
   row.overrides.hidden = !count;
   row.overrides.textContent = `${count} note ${count === 1 ? 'override' : 'overrides'}`;
@@ -353,6 +361,7 @@ function setTrackSend(index, effect, amount) {
   const track = state.tracks[index], value = Math.max(0, Math.min(100, Math.round(amount)));
   if (track[effect] !== value) {
     track[effect] = value;
+    recordAutomation(track, effect, value);
     engine.refreshPattern(new Set([track.id]));
   }
   refreshTrackSends(index); refreshNoteMenu();
@@ -1056,7 +1065,7 @@ function openTrackMenu(index) {
   finishNoteGesture(null, true); cancelNoteHold(); closeNoteMenu(false); closeTrackMenu(false);
   editorIndex = index; controllerId = ''; trackMenu = rows[index].name;
   refreshEditor(); $('#track-heading').textContent = `${trackName(state.tracks[index])} / sound & MIDI`;
-  resetRemoveConfirm();
+  resetRemoveConfirm(); refreshAutomationButton();
   $('#track-popover').hidden = false; trackMenu.setAttribute('aria-expanded', 'true');
   positionPopup($('#track-popover'), trackMenu);
   $('#track-kit').focus({ preventScroll: true });
@@ -1155,6 +1164,7 @@ function refresh() {
     rows[index].editBar.value = String(track.editBar);
   });
   $('#tempo').value = state.tempo;
+  $('#master').value = state.master;
   $('#global-kit').value = state.kit;
   $('#style').value = state.style;
   for (const name of ['swing', 'humanize']) { $(`#${name}`).value = state[name]; $(`#${name}-value`).textContent = `${state[name]}%`; }
@@ -1354,6 +1364,7 @@ action('#project-file', 'change', async event => {
     if (!sameRows) buildAllRows();
     midiLearn.setBindings(state.midiBindings); midiLearn.setLearning(false); refreshMidiMapping();
     refresh();
+    history.undo = []; history.redo = []; history.current = structuredClone(state); history.print = fingerprint(); refreshHistoryButtons();
     notify(`Project opened with notes, kits, groove, MIDI settings and custom sounds.${rerouted ? ' Previous per-track destinations now follow the collective MIDI output; channels are kept.' : ''} ${midi.access ? 'Previously connected MIDI access remains available; check the collective output.' : 'Connect MIDI explicitly to enable live routing.'}`);
   } catch (error) { throw new Error(`Project was not replaced: ${error.message}`); }
   finally { lockFiles(false); event.target.value = ''; }
@@ -1437,5 +1448,162 @@ addMidiMapping('play', play, 'Play / Stop');
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape' && midiLearn.learning) { midiLearn.setLearning(false); $('#midi-learn').focus({ preventScroll: true }); }
 });
+
+// ---- Live pads, recording and parameter automation ----
+let recording = false;
+const autoWrites = new Map();
+function setRecording(on) {
+  recording = on;
+  const button = $('#record');
+  button.setAttribute('aria-pressed', String(on));
+  button.classList.toggle('armed', on);
+  document.body.classList.toggle('recording', on);
+  if (!on) commitHistory();
+}
+const isRecording = () => recording && engine.running;
+function hitPad(trackId, velocity) {
+  const index = state.tracks.findIndex(track => track.id === trackId);
+  if (index < 0 || fileBusy) return;
+  const track = state.tracks[index], level = Math.max(1, Math.min(127, Math.round(velocity)));
+  engine.playPad(track, level);
+  rows[index].pad.classList.add('hit');
+  setTimeout(() => rows[index].pad.classList.remove('hit'), 90);
+  if (isRecording()) recordHit(index, level);
+}
+function recordHit(index, velocity) {
+  const track = state.tracks[index], loop = track.bars * 4, interval = gridInterval(state);
+  let time = Math.round((engine.beat % loop) / interval) * interval;
+  if (time >= loop - 1e-9) time = 0;
+  const existing = track.notes.find(note => Math.abs(note.time - time) < 1e-6);
+  if (existing) existing.velocity = velocity;
+  else track.notes.push(makeNote(track, Number(time.toFixed(6)), { velocity }));
+  engine.refreshPattern(new Set([track.id]));
+  renderNotes(index); refreshSteps(index);
+}
+function recordAutomation(track, param, value) {
+  if (!isRecording()) return;
+  const key = `${track.id}:${param}`, now = performance.now(), last = autoWrites.get(key);
+  writeAutomation(track, param, engine.beat, value, last && now - last.at < 400 ? last.beat : null);
+  autoWrites.set(key, { at: now, beat: engine.beat });
+  refreshAutomationLines(state.tracks.indexOf(track)); refreshAutomationButton();
+}
+const AUTOMATION_COLORS = { volume: '#2b6fd6', reverb: '#8a45c9', delay: '#139c78' };
+function refreshAutomationLines(index) {
+  const track = state.tracks[index], svg = rows[index]?.row.querySelector('.auto-lines');
+  if (!svg) return;
+  const start = track.editBar * 4, parts = [];
+  for (const param of AUTOMATION_PARAMS) {
+    const points = track.automation?.[param];
+    if (!points?.length) continue;
+    const inside = points.filter(point => point.t > start && point.t < start + 4);
+    const edge = beat => `${(beat - start) / 4 * 100},${100 - trackParam(track, param, beat) * 0.9 - 5}`;
+    const path = [edge(start), ...inside.map(point => `${(point.t - start) / 4 * 100},${100 - point.v * 0.9 - 5}`), edge(start + 3.9999)].join(' ');
+    parts.push(`<polyline class="auto-${param}" points="${path}" fill="none" stroke="${AUTOMATION_COLORS[param]}" stroke-width="2" vector-effect="non-scaling-stroke"><title>${trackName(track)} ${param} (recorded)</title></polyline>`);
+  }
+  svg.innerHTML = parts.join('');
+  svg.toggleAttribute('hidden', !parts.length);
+}
+function refreshAutomationButton() {
+  $('#automation-row').hidden = !hasAutomation(editedTrack());
+}
+function liveDials(index, beat) {
+  const track = state.tracks[index];
+  if (beat === null) { refreshTrackSends(index); return; }
+  for (const param of AUTOMATION_PARAMS) {
+    if (!track.automation?.[param]?.length || (effectGesture?.index === index && effectGesture.effect === param)) continue;
+    const dial = rows[index].sends.querySelector(`[data-effect="${param}"]`), value = Math.round(trackParam(track, param, beat));
+    dial.style.setProperty('--amount', value);
+    dial.querySelector('.dial-value').textContent = `${value}%`;
+  }
+}
+action('#record', 'click', () => {
+  setRecording(!recording);
+  notify(recording ? (engine.running ? 'Recording: pad hits and dial moves are captured.' : 'Record armed. Press Play, then play pads or move volume, reverb and delay dials.') : 'Recording stopped.');
+});
+action('#clear-automation', 'click', () => {
+  const track = editedTrack();
+  clearAutomation(track);
+  engine.refreshPattern(new Set([track.id]));
+  refreshAutomationLines(editorIndex); refreshAutomationButton(); refreshTrackSends(editorIndex);
+  notify(`Recorded parameter changes cleared for ${trackName(track)}.`);
+});
+action('#master', 'input', event => {
+  state.master = Number(event.target.value);
+  engine.setMaster();
+  event.target.title = `Master volume ${state.master}%`;
+});
+
+// ---- Undo / redo ----
+// History snapshots the musical project; selections, view and device routing are not part of it.
+const HISTORY_EXCLUDED = new Set(['selectedSteps', 'selectedNotes', 'editBar', 'midiBindings', 'midiOutput', 'exportBars']);
+const fingerprint = () => JSON.stringify(state, (key, value) => HISTORY_EXCLUDED.has(key) ? undefined : key === 'sample' && value ? `${value.name}:${value.data.length}` : value);
+const history = { undo: [], redo: [], current: structuredClone(state), print: fingerprint(), busy: false };
+function refreshHistoryButtons() {
+  $('#undo').disabled = !history.undo.length; $('#redo').disabled = !history.redo.length;
+}
+function commitHistory() {
+  if (history.busy || fileBusy || isRecording() || effectGesture || noteGesture) return;
+  const print = fingerprint();
+  if (print === history.print) return;
+  history.undo.push(history.current);
+  if (history.undo.length > 100) history.undo.shift();
+  history.current = structuredClone(state); history.print = print; history.redo = [];
+  refreshHistoryButtons();
+}
+async function restoreSnapshot(snapshot) {
+  const next = structuredClone(snapshot), old = new Map(state.tracks.map(track => [track.id, track]));
+  next.midiOutput = state.midiOutput; next.exportBars = state.exportBars;
+  const ids = next.tracks.map(track => track.id), valid = new Set(midiTargets(ids));
+  next.midiBindings = state.midiBindings.filter(binding => valid.has(binding.target));
+  for (const track of next.tracks) {
+    const before = old.get(track.id);
+    track.editBar = Math.min(before?.editBar ?? 0, track.bars - 1);
+    track.selectedSteps = before ? before.selectedSteps.filter(step => step < track.bars * STEPS) : [];
+    track.selectedNotes = before ? before.selectedNotes.filter(id => track.notes.some(note => note.id === id)) : [];
+  }
+  const samples = new Map(engine.samples);
+  for (const track of next.tracks) {
+    if (!track.sample) { samples.delete(track.id); continue; }
+    if (old.get(track.id)?.sample?.data !== track.sample.data || !samples.has(track.id)) samples.set(track.id, await engine.decode(dataBytes(track.sample.data)));
+  }
+  for (const id of samples.keys()) if (!ids.includes(id)) samples.delete(id);
+  finishEffectGesture(null, true); finishNoteGesture(null, true); finishSelectionDrag(); cancelNoteHold(); closeNoteMenu(false); closeTrackMenu(false);
+  const sameRows = rows.length === next.tracks.length && next.tracks.every((track, index) => track.id === state.tracks[index].id && trackName(track) === trackName(state.tracks[index]));
+  const touched = new Set([...old.keys(), ...ids]);
+  state = next; engine.state = state; engine.samples = samples;
+  editorIndex = Math.min(editorIndex, state.tracks.length - 1); controllerId = '';
+  if (!sameRows) buildAllRows();
+  midiLearn.setBindings(state.midiBindings);
+  engine.updateAudibility(); engine.setMaster();
+  engine.refreshPattern(touched);
+  $('#master').value = state.master;
+  refresh();
+}
+async function stepHistory(from, to, label) {
+  if (history.busy || fileBusy) return;
+  commitHistory();
+  if (!history[from].length) return;
+  history.busy = true;
+  try {
+    const snapshot = history[from].pop();
+    history[to].push(history.current);
+    try { await restoreSnapshot(snapshot); }
+    catch (error) { history[to].pop(); history[from].push(snapshot); throw error; }
+    history.current = structuredClone(state); history.print = fingerprint();
+    notify(`${label}.`);
+  } finally { history.busy = false; refreshHistoryButtons(); }
+}
+action('#undo', 'click', () => stepHistory('undo', 'redo', 'Undone'));
+action('#redo', 'click', () => stepHistory('redo', 'undo', 'Redone'));
+for (const type of ['pointerup', 'keyup', 'change', 'click', 'close']) document.addEventListener(type, () => setTimeout(commitHistory, 30), true);
+setInterval(commitHistory, 500);
+document.addEventListener('keydown', event => {
+  if (event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing) return;
+  if (event.target.isContentEditable || event.target.closest?.('input:not([type="range"]):not([type="checkbox"]), textarea, select')) return;
+  event.preventDefault();
+  $(event.shiftKey ? '#redo' : '#undo').click();
+});
 refreshMidiMapping();
 refresh();
+$('#master').value = state.master;
+refreshHistoryButtons();

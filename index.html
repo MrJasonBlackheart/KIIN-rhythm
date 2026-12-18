@@ -5,25 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=b2fe09e">
+  <link rel="stylesheet" href="./style.css?v=b95ef57">
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="KIIN rhythm home">
       KIIN <span class="brand-divider">/</span><span class="brand-sub">rhythm</span>
     </a>
-    <div class="project-actions"><button id="midi-learn" aria-label="Map MIDI controls" title="Map MIDI controls" aria-pressed="false" aria-controls="midi-learn-help"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 20v-3h8v3"/><circle cx="6" cy="12" r="1"/><circle cx="8" cy="7" r="1"/><circle cx="12" cy="5.5" r="1"/><circle cx="16" cy="7" r="1"/><circle cx="18" cy="12" r="1"/></svg></button><button id="save-project">Save project</button><button id="open-project">Open project</button><button id="guide" aria-haspopup="dialog" aria-controls="guide-dialog">Guide</button><input id="project-file" type="file" accept=".json,application/json" hidden></div>
+    <div class="project-actions"><button id="undo" type="button" disabled aria-label="Undo" title="Undo (Cmd/Ctrl+Z)" aria-keyshortcuts="Control+Z Meta+Z">Undo</button><button id="redo" type="button" disabled aria-label="Redo" title="Redo (Shift+Cmd/Ctrl+Z)" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">Redo</button><button id="midi-learn" aria-label="Map MIDI controls" title="Map MIDI controls" aria-pressed="false" aria-controls="midi-learn-help"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 20v-3h8v3"/><circle cx="6" cy="12" r="1"/><circle cx="8" cy="7" r="1"/><circle cx="12" cy="5.5" r="1"/><circle cx="16" cy="7" r="1"/><circle cx="18" cy="12" r="1"/></svg></button><button id="save-project">Save project</button><button id="open-project">Open project</button><button id="guide" aria-haspopup="dialog" aria-controls="guide-dialog">Guide</button><input id="project-file" type="file" accept=".json,application/json" hidden></div>
   </header>
   <main>
     <section class="instrument" aria-label="Drum machine">
       <div id="midi-learn-help" class="midi-learn-help" hidden><strong id="midi-input-status" role="status">No MIDI input connected.</strong> Choose an overlay, then move a MIDI knob or press a key. X unmaps; click again to relearn. Absolute CC + notes only.</div>
       <div class="transport">
         <button id="play" class="play" aria-keyshortcuts="Space" title="Play / Stop (Space)"><span aria-hidden="true">&#9654;</span> Play</button>
+        <button id="record" class="record" type="button" aria-pressed="false" title="Arm recording: pad hits and dial moves are recorded while the transport plays"><span aria-hidden="true">&#9679;</span> Rec</button>
         <label class="tempo"><input id="tempo" type="number" min="40" max="240" step="1" value="108" aria-label="Tempo in beats per minute"><span>BPM</span></label>
         <div class="sync-control"><label class="kit-control">SYNC<select id="sync-source" aria-label="Tempo sync source"><option value="internal">Internal</option><option value="midi">MIDI clock</option></select></label><label id="sync-input-label" class="kit-control" hidden>CLOCK INPUT<select id="sync-input" aria-label="MIDI clock input"><option value="">No MIDI input</option></select></label><span id="sync-status" class="sync-status" role="status" aria-live="polite" hidden></span></div>
         <label class="kit-control">GLOBAL KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
         <label class="kit-control style-control">STYLE<select id="style" aria-label="Randomization style" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
-        <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=b2fe09e" width="24" height="24" alt="" aria-hidden="true"></button>
+        <label class="kit-control master-control">VOLUME<input id="master" type="range" min="0" max="100" value="100" aria-label="Master volume"></label>
+        <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=b95ef57" width="24" height="24" alt="" aria-hidden="true"></button>
       </div>
       <div class="groove-controls">
         <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
@@ -38,7 +40,7 @@
         <div class="sequencer">
           <div class="ruler"><span class="column-label">PERCUSSION</span><div class="beat-labels" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><div class="bar-labels"><span>LOOP LENGTH</span><span>EDIT BAR</span></div></div>
           <div id="tracks"></div>
-          <div class="track-footer"><button id="add-track" type="button" aria-haspopup="dialog" aria-controls="new-track-dialog">+ New Track</button><span id="track-count" class="track-count" role="status"></span></div>
+          <div class="track-footer"><button id="add-track" type="button" aria-haspopup="dialog" aria-controls="new-track-dialog">+ New Track</button></div>
         </div>
       </div>
       <section id="effects" class="effects-section" aria-labelledby="effects-heading">
@@ -71,6 +73,7 @@
           </div>
           <div class="button-row"><button id="add-controller">Add event</button><button id="apply-controller">Apply event</button><button id="delete-controller">Delete event</button></div>
         </details>
+        <div id="automation-row" class="track-remove-row" hidden><button id="clear-automation" type="button">Clear recorded parameter changes</button></div>
         <div class="track-remove-row">
           <button id="remove-track" type="button">Remove track</button>
           <div id="remove-confirm" class="remove-confirm" hidden><span id="remove-prompt" role="alert"></span><button id="confirm-remove" type="button">Remove</button><button id="cancel-remove" type="button">Keep</button></div>
@@ -130,6 +133,7 @@
     <div class="note-popover-heading"><h2 id="guide-heading">Guide</h2><button id="close-guide" aria-label="Close guide">X</button></div>
     <p><strong>Sync.</strong> Set SYNC to MIDI clock, allow MIDI access, and pick the input carrying another app's clock (24 PPQN). Tempo follows it, Start/Continue/Stop control Play, and the BPM box is locked while synced. Browsers cannot join Ableton Link directly; use a bridge app that outputs Link as MIDI clock.</p>
     <p><strong>Tracks.</strong> Use New Track under the last row to add up to 16 rows, each with a base sound (kit voice, pitch and randomize style) and its own name, MIDI channel, mutes, sends, loop length and uploaded sound. Added tracks have an &times; button to remove them; the eight built-in rows stay.</p>
+    <p><strong>Record and mix.</strong> Each row has a Volume dial and the top bar has a master VOLUME slider. Arm Rec, press Play, then hit the &#9679; pad on a row (or a MIDI pad mapped with Map MIDI controls) to record notes quantized to the grid; velocity sets level. While recording, moving Volume, Reverb or Delay records a line across that row that plays back. Clear recorded parameter changes is in the track popup when a row has any. Undo and Redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) cover edits, tracks and recordings.</p>
     <p><strong>Play.</strong> Press Play or Space to start and stop. Space keeps its normal behavior while editing controls. Set the tempo beside Play.</p>
     <p><strong>Build a rhythm.</strong> Click the grid to add notes; click a note to remove it. Each row loops independently for 1-16 bars. Lock lengths changes all rows together.</p>
     <p><strong>Move and resize.</strong> Choose a grid from 1/4 to 1/64 and enable Snap to align musical moves and note edges. Swing and Humanize visibly shift notes to their actual playback timing without rewriting those musical positions. Drag a note to move it, or drag either edge to resize. Visible lengths stop at the sound's end; longer saved/MIDI gates are retained.</p>
@@ -139,6 +143,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=b2fe09e"></script>
+  <script type="module" src="./app.js?v=b95ef57"></script>
 </body>
 </html>

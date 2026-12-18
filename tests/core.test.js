@@ -1,4 +1,4 @@
-import { createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js';
+import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js';
 import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js';
 import { MidiOutput } from '../midi.js';
 import { runMidiClockTests } from './midi-clock.test.js';
@@ -835,6 +835,37 @@ export function runTests() {
     midi.flush();
     assert(errors.some(error => error.includes('device lost')) && sent.some(data => data[0] === 0xb1 && data[1] === 120));
     assert(midi.reconnectCleanup.has('bad')); equal(midi.used.size, 0);
+  });
+  test('Track volume, master and recorded automation scale events and round-trip; old files load with defaults', () => {
+    const state = createState(seeded(7));
+    state.tracks[0].volume = 50; state.master = 80;
+    const kick = eventsInRange(state, 0, 4, [state.tracks[0]])[0];
+    assert(Math.abs(kick.level - 0.25) < 1e-9, 'Volume 50 should use the squared taper');
+    writeAutomation(state.tracks[0], 'volume', 0, 100);
+    writeAutomation(state.tracks[0], 'volume', 2, 0, 0);
+    assert(Math.abs(trackParam(state.tracks[0], 'volume', 1) - 50) < 1e-6, 'Automation interpolates between points');
+    assert(Math.abs(trackParam(state.tracks[0], 'volume', 5) - 50) < 1e-6 || trackParam(state.tracks[0], 'volume', 5) === 0, 'Automation loops with the track');
+    state.tracks[1].reverb = 10; writeAutomation(state.tracks[1], 'reverb', 0, 80);
+    assert(effectAmount(state.tracks[1], {}, 'reverb', 3) === 0.8 && effectAmount(state.tracks[1], { reverb: 20 }, 'reverb', 3) === 0.2, 'Automation drives sends; note overrides win');
+    const loaded = validateProject(JSON.parse(projectJSON(state)));
+    equal(loaded.tracks[0].automation, state.tracks[0].automation);
+    assert(loaded.master === 80 && loaded.tracks[0].volume === 50, 'Volume and master persist');
+    const old = JSON.parse(projectJSON(createState(seeded(7))));
+    old.version = 6; delete old.state.master; old.state.tracks.forEach(track => { delete track.volume; delete track.automation; });
+    const migrated = validateProject(old);
+    assert(migrated.master === 100 && migrated.tracks.every(track => track.volume === 100 && Object.keys(track.automation).length === 0), 'Old files default volume to unity');
+    const bad = JSON.parse(projectJSON(state)); bad.state.tracks[0].automation.volume = [{ t: 2, v: 10 }, { t: 1, v: 20 }];
+    throws(() => validateProject(bad));
+    clearAutomation(state.tracks[0]); assert(!hasAutomation(state.tracks[0]), 'Clear removes automation');
+  });
+  test('Overdubbing automation replaces points between writes and pad bindings are valid targets', () => {
+    const track = createState().tracks[0];
+    for (const beat of [0, 1, 2, 3]) writeAutomation(track, 'delay', beat, 10 * beat);
+    writeAutomation(track, 'delay', 2.5, 99, 0.5);
+    equal(track.automation.delay.map(point => point.t), [0, 2.5, 3]);
+    const state = createState();
+    state.midiBindings = [{ target: 'track:kick:pad', inputId: 'p', channel: 10, type: 'note', number: 36 }, { target: 'master', inputId: 'p', channel: 1, type: 'cc', number: 7 }, { target: 'track:kick:volume', inputId: 'p', channel: 1, type: 'cc', number: 8 }];
+    assert(validateProject(JSON.parse(projectJSON(state))).midiBindings.length === 3, 'Pad, master and volume bindings persist');
   });
   return results;
 }

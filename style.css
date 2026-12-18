@@ -149,7 +149,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .midi-learn-help[hidden] { display: none; }
 .midi-map-host { position: relative; display: inline-grid; align-items: center; min-width: 0; vertical-align: middle; }
 .groove-controls .midi-map-host, .effect-controls .midi-map-host { grid-column: 1 / -1; width: 100%; }
-.send-control .midi-map-host { width: 64px; justify-items: center; }
+.send-control .midi-map-host { width: 46px; justify-items: center; }
 .midi-learning .midi-map-host { min-height: 44px; }
 .midi-learning .track-controls .track-mute, .midi-learning .track-controls .track-solo { width: 44px; height: 44px; }
 .midi-learning .track-controls { gap: 8px; }
@@ -238,7 +238,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
 
-.track-footer { display: flex; align-items: center; gap: 16px; min-height: calc(var(--track-h) / 2); border-top: 1px solid #d5d7cd; font: 10px var(--mono); color: var(--muted); }
+.track-footer { display: flex; align-items: center; gap: 16px; min-height: calc(var(--track-h) / 2); padding: 10px 0; border-top: 1px solid #d5d7cd; font: 10px var(--mono); color: var(--muted); }
 .track-footer button { min-height: 32px; padding: 4px 14px; font: 11px var(--mono); color: var(--ink); }
 .track-remove-row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .remove-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 11px var(--mono); }
@@ -254,3 +254,15 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .new-track-actions button { min-height: 36px; padding: 6px 16px; font: 12px var(--mono); }
 #create-track { background: var(--orange); border-color: #ba4b29; font-weight: 700; }
 @media (max-width: 600px) { .new-track-fields { grid-template-columns: 1fr; } }
+
+/* Volume, record, undo/redo and automation */
+.track-sends { gap: 2px; }
+.track-pad { min-width: 22px; padding: 0 4px; font-size: 10px; line-height: 1; }
+.track-pad.hit { background: var(--orange); color: #fff; }
+.record { color: #a33a1a; }
+.record.armed { background: #c4331a; border-color: #c4331a; color: #fff; animation: rec-pulse 1s steps(2, jump-none) infinite; }
+@keyframes rec-pulse { 50% { opacity: .65; } }
+.master-control input { width: 110px; }
+.auto-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
+.auto-lines[hidden] { display: none; }
+#undo:disabled, #redo:disabled { opacity: .45; }

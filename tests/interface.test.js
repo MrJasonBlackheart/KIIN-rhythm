@@ -113,7 +113,7 @@ export async function runInterfaceTests(frame) {
       && $('#midi-learn').getAttribute('aria-pressed') === 'false');
     win.dispatchEvent(new win.Event('pageshow'));
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
-    check('Learn overlays cover only 39 supported controls and request no SysEx', doc.querySelectorAll('.midi-map-arm:not([hidden])').length === 39
+    check('Learn overlays cover only 55 supported controls and request no SysEx', doc.querySelectorAll('.midi-map-arm:not([hidden])').length === 55
       && !$('#save-project').closest('.midi-map-host') && !$('#randomize').closest('.midi-map-host') && requests.length === 1 && requests[0].sysex === false);
     const beforeArm = (await snapshot()).state;
     overlay('swing').click();
@@ -152,7 +152,7 @@ export async function runInterfaceTests(frame) {
       && (await snapshot()).state.tracks[0].reverb === 25 && $('#swing').value === '60');
     const saved = await snapshot();
     await open(saved);
-    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 6
+    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 7
       && JSON.stringify((await snapshot()).state) === JSON.stringify(saved.state) && $('#midi-learn').getAttribute('aria-pressed') === 'false' && requests.length === 1);
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
     overlay('track:snare:delay').click(); send([0xb0, 7, 64]);
@@ -178,7 +178,7 @@ export async function runInterfaceTests(frame) {
     check('Overlay geometry follows its real control and displays the incoming raw value', bounded.left <= target.left && bounded.right >= target.right
       && bounded.top <= target.top && bounded.bottom >= target.bottom && overlay('humanize').textContent.includes('CC10: 64'));
     frame.style.width = '390px'; await settle();
-    const dialOverlay = overlay('track:kick:reverb').getBoundingClientRect(), dial = rows[0].querySelector('.send-dial').getBoundingClientRect();
+    const dialOverlay = overlay('track:kick:reverb').getBoundingClientRect(), dial = rows[0].querySelector('.send-dial[data-effect="reverb"]').getBoundingClientRect();
     check('Mobile dial mapping overlays retain separate touch targets and cover their own dial', dialOverlay.width >= 44 && dialOverlay.height >= 44
       && dialOverlay.left <= dial.left && dialOverlay.right >= dial.right && dialOverlay.top <= dial.top && dialOverlay.bottom >= dial.bottom);
     const output = new MidiOutput(() => {}, error => { throw error; });

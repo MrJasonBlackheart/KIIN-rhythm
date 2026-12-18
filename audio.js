@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=b2fe09e';
-import { midiMessages } from './files.js?v=b2fe09e';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=b2fe09e';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=b95ef57';
+import { midiMessages } from './files.js?v=b95ef57';
+import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=b95ef57';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -66,7 +66,7 @@ export function createEffects(context, output, settings = DEFAULT_EFFECTS) {
   };
   return {
     connect(gain, track, note) {
-      const reverb = effectAmount(track, note, 'reverb'), delay = effectAmount(track, note, 'delay');
+      const reverb = effectAmount(track, note, 'reverb', note.time), delay = effectAmount(track, note, 'delay', note.time);
       if (!reverb && !delay) return [];
       if (!tracks.has(track.id)) {
         const reverb = context.createConvolver(), delay = context.createDelay(1);
@@ -110,9 +110,9 @@ export function createNoise(context) {
   return buffer;
 }
 
-export function createOutput(context) {
+export function createOutput(context, master = 100) {
   const gain = context.createGain();
-  gain.gain.value = 0.65;
+  gain.gain.value = 0.65 * taper(master);
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -9;
   compressor.knee.value = 6;
@@ -197,7 +197,7 @@ export function triggerVoice(context, output, noise, track, event, time, seconds
   const gain = context.createGain();
   const sends = effects?.connect(gain, track, event) || [];
   const end = time + Math.max(0.005, Math.min(source.buffer.duration / tuning, event.duration * secondsPerBeat));
-  const voice = { source, gain, time, end, amplitude: Math.max(0.0001, event.velocity / 127 * (sample ? 0.9 : 1)), custom: Boolean(sample), committedChoke: Infinity, lastChoke: Infinity };
+  const voice = { source, gain, time, end, amplitude: Math.max(0.0001, event.velocity / 127 * (event.level ?? 1) * (sample ? 0.9 : 1)), custom: Boolean(sample), committedChoke: Infinity, lastChoke: Infinity };
   const hat = chokeTime === null && (track.id === 'open-hat' || track.id === 'closed-hat');
   if (hat && !hatGroups.has(context)) hatGroups.set(context, { open: new Set(), closed: new Set() });
   const group = hatGroups.get(context);
@@ -247,7 +247,7 @@ export class DrumEngine {
     if (!AudioContext) throw new Error('This browser does not support Web Audio. Try a current browser.');
     if (!this.context) {
       this.context = new AudioContext();
-      this.master = createOutput(this.context);
+      this.master = createOutput(this.context, this.state.master);
       this.noise = createNoise(this.context);
       this.context.onstatechange = () => {
         if (this.running && this.context.state !== 'running') {
@@ -272,6 +272,26 @@ export class DrumEngine {
     this.timer = setInterval(() => this.schedule(), 25);
     this.animate();
     return true;
+  }
+
+  setMaster() {
+    if (this.master) this.master.gain.setTargetAtTime(0.65 * taper(this.state.master), this.context.currentTime, 0.01);
+  }
+
+  // Live pad hit: sounds immediately with the track's current volume and effects; velocity is 1-127.
+  playPad(track, velocity) {
+    const context = this.ensureContext();
+    if (context.state !== 'running') context.resume().catch(() => {});
+    this.effects ||= createEffects(context, this.master, this.state.effects);
+    const voice = voiceOf(track), sources = this.trackSources.get(track.id) || new Set();
+    this.trackSources.set(track.id, sources);
+    const beat = this.running ? this.beat : 0;
+    const event = { id: 'pad', time: beat, pitch: voice.pitch, velocity, duration: voice.duration, trackId: track.id, level: taper(trackParam(track, 'volume', this.running ? beat : undefined)), token: `pad:${performance.now()}` };
+    const secondsPerBeat = 60 / this.state.tempo;
+    triggerVoice(context, this.master, this.noise, track, event, context.currentTime + 0.005, secondsPerBeat, this.state.kit, this.samples.get(track.id), {
+      add: source => { sources.add(source); this.sources.add(source); },
+      delete: source => { sources.delete(source); this.sources.delete(source); },
+    }, null, this.effects);
   }
 
   get beat() {
@@ -442,7 +462,7 @@ export class DrumEngine {
     if (events.filter(event => event.kind === 'note').length > 16000) throw new Error('Audio export exceeds 16,000 note starts. Choose fewer bars or export one stem at a time.');
     const duration = bars * 4 * 60 / this.state.tempo;
     const context = new OfflineAudioContext(2, Math.ceil(duration * 44100), 44100);
-    const output = createOutput(context);
+    const output = createOutput(context, this.state.master);
     const noise = createNoise(context);
     const effects = createEffects(context, output, this.state.effects);
     // Offline has the complete timeline; avoid retaining/revisiting every historical hat hit.
