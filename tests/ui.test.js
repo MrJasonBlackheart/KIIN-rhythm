@@ -84,12 +84,12 @@ export async function runUiTests(frame) {
       const name = row.querySelector('.voice-name'), nameBox = name.getBoundingClientRect();
       const mute = row.querySelector('.track-mute').getBoundingClientRect(), solo = row.querySelector('.track-solo').getBoundingClientRect();
       const right = row.firstElementChild.getBoundingClientRect().right;
-      return Math.abs(parseFloat(win.getComputedStyle(name).fontSize) - 12 * 1.3) < 0.01
+      return Math.abs(parseFloat(win.getComputedStyle(name).fontSize) - 14) < 0.01
         && mute.left >= nameBox.right && solo.left >= mute.right + 2 && Math.abs(mute.top - solo.top) < 0.5
         && Math.abs(mute.right - solo.left) < 12 && Math.abs((mute.top + mute.bottom) / 2 - (nameBox.top + nameBox.bottom) / 2) < 3
         && solo.right <= right + 0.1;
     });
-    check('All eight names are 30% larger with mute left of solo, centered on the name', instrumentLayout());
+    check('All eight names are 14px with mute left of solo, centered on the name', instrumentLayout());
     const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .continues-left .note-body')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
@@ -370,6 +370,20 @@ export async function runUiTests(frame) {
     check('The per-row bar status readout is not visible and the transport buttons match the randomize size',
       [...doc.querySelectorAll('.row-position')].every(element => element.getBoundingClientRect().width <= 1)
       && ['#play', '#record'].every(selector => $(selector).getBoundingClientRect().width === $('#randomize').getBoundingClientRect().width && $(selector).getBoundingClientRect().height === $('#randomize').getBoundingClientRect().height));
+    {
+      const first = doc.querySelector('.track'), box = selector => first.querySelector(selector).getBoundingClientRect();
+      const dials = [...first.querySelectorAll('.send-dial')].map(dial => dial.getBoundingClientRect());
+      const squares = [...first.querySelectorAll('.bar-square')].map(square => square.getBoundingClientRect());
+      const footer = doc.querySelector('.track-footer').getBoundingClientRect();
+      const probe = $('#message').getBoundingClientRect();
+      check('Track rows: names stay on one line, M/S align to the last dial, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
+        [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
+        && Math.abs(box('.track-controls').right - dials[2].right) <= 0.5 && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
+        && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 1 && Math.abs(box('.time-lane').bottom - dials[0].bottom) <= 1
+        && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
+        && Math.abs(squares[7].right - $('#lock').getBoundingClientRect().right) <= 1 && probe.width <= 1,
+        { dials, footer: footer.height, row: first.getBoundingClientRect().height, lane: box('.time-lane'), squares: squares[7].right, lock: $('#lock').getBoundingClientRect().right });
+    }
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
     $('#note-select').click();
     check('Pressed Select matches the Play/Stop accent with contrasting text',

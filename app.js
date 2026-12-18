@@ -1,9 +1,9 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=8c81529';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=8c81529';
-import { MidiOutput } from './midi.js?v=8c81529';
-import { MidiLearn } from './midi-learn.js?v=8c81529';
-import { MidiClockSync } from './midi-clock.js?v=8c81529';
-import { download, encodeMidi, encodeWav } from './files.js?v=8c81529';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=9373e2c';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=9373e2c';
+import { MidiOutput } from './midi.js?v=9373e2c';
+import { MidiLearn } from './midi-learn.js?v=9373e2c';
+import { MidiClockSync } from './midi-clock.js?v=9373e2c';
+import { download, encodeMidi, encodeWav } from './files.js?v=9373e2c';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -585,7 +585,7 @@ function renderNotes(index) {
       handle.setAttribute('aria-valuetext', `Bar ${Math.floor(edgeTime / 4) + 1}, beat ${Number((edgeTime % 4 + 1).toFixed(6))}`);
     });
   }
-  row.timeline.style.height = `${Math.max(44, lanes.length * 28 + 12)}px`;
+  row.timeline.style.height = `${Math.max(88, lanes.length * 28 + 12)}px`;
 }
 
 const selectionSurface = $('#tracks');

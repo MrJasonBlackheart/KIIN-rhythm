@@ -1,5 +1,5 @@
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=8c81529';
-export { STYLES } from './patterns.js?v=8c81529';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=9373e2c';
+export { STYLES } from './patterns.js?v=9373e2c';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
