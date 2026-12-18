@@ -1,4 +1,4 @@
-import { createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, MAX_TRACKS } from '../core.js';
+import { createState, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js';
 import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js';
 import { MidiOutput } from '../midi.js';
 import { runMidiClockTests } from './midi-clock.test.js';
@@ -32,6 +32,26 @@ export function runTests() {
     assert(state.tracks.length === 8 && !state.midiBindings.length, 'Removal left the track or its MIDI binding');
     throws(() => removeTrack(state, 'kick'));
     assert(before.length === 8, 'unreachable');
+  });
+
+  test('Renaming built-in and added tracks trims, limits, falls back to defaults, saves, and keeps old projects valid', () => {
+    const state = createState();
+    const kick = state.tracks[0], extra = addTrack(state, 'clap', 'Clap');
+    assert(!('name' in kick) && trackName(kick) === 'Kick', 'Built-ins must stay name-free until renamed');
+    renameTrack(kick, '  Big    boom  ');
+    assert(kick.name === 'Big boom' && trackName(kick) === 'Big boom');
+    renameTrack(extra, 'x'.repeat(40));
+    assert(extra.name.length === 24);
+    const saved = validateProject(JSON.parse(projectJSON(state)));
+    assert(projectJSON(saved) === projectJSON(validateProject(JSON.parse(projectJSON(saved)))) && saved.tracks[0].name === 'Big boom' && saved.tracks[8].name.length === 24, 'Names must survive Save/Open');
+    assert(trackName(saved.tracks[0]) === 'Big boom' && encodeMidi(saved, 1).length > 0);
+    renameTrack(kick, '   ');
+    assert(!('name' in kick) && trackName(kick) === 'Kick', 'Empty name must restore the default');
+    renameTrack(extra, '');
+    assert(extra.name === 'Clap', 'Empty name on added track falls back to its sound');
+    const bad = JSON.parse(projectJSON(createState())); bad.state.tracks[0].name = '  ';
+    throws(() => validateProject(bad));
+    bad.state.tracks[0].name = 'y'.repeat(25); throws(() => validateProject(bad));
   });
 
   test('Track limits, unique IDs, locked lengths, and backward-compatible validation', () => {

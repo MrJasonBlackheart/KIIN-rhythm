@@ -56,6 +56,14 @@ export function createState(random = Math.random) {
   };
 }
 
+export function renameTrack(track, name) {
+  const voice = voiceOf(track), text = cleanName(name, voice);
+  if (isExtraTrack(track)) track.name = text;
+  else if (text === voice.name) delete track.name;
+  else track.name = text;
+  return trackName(track);
+}
+
 function cleanName(name, voice) {
   const text = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_EXTRA_NAME);
   return text || voice.name;
@@ -348,7 +356,7 @@ export function validateProject(value) {
   const tracks = state.tracks.map((track, index) => {
     const extra = index >= VOICES.length;
     if (extra ? !(typeof track.id === 'string' && /^extra-\d{1,3}$/.test(track.id) && VOICES.some(voice => voice.id === track.voice) && string(track.name, MAX_EXTRA_NAME) && track.name.trim() && trackIds.indexOf(track.id) === index)
-      : track.id !== VOICES[index].id || track.voice !== undefined) fail('invalid track identity.');
+      : track.id !== VOICES[index].id || track.voice !== undefined || (track.name !== undefined && !(string(track.name, MAX_EXTRA_NAME) && track.name.trim() && track.name === track.name.trim()))) fail('invalid track identity.');
     if (!number(track.bars, 1, 16, true) || !number(track.editBar, 0, track.bars - 1, true) || !number(track.channel, 1, 16, true)) fail('invalid track or length.');
     if (!['global', ...KITS].includes(track.kit) || !string(track.output)) fail('invalid track kit or MIDI route.');
     const muted = track.muted === undefined ? false : track.muted;
@@ -392,7 +400,7 @@ export function validateProject(value) {
     }
     const useSample = value.version < 4 ? Boolean(sample) : track.useSample;
     if (typeof useSample !== 'boolean' || (useSample && !sample)) fail('invalid custom sound selection.');
-    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, notes, controllers };
+    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
   return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };

@@ -1,4 +1,4 @@
-import { createState, VOICES, addTrack, removeTrack, trackName, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js';
+import { createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js';
 import { DrumEngine, soundDuration, soundLengths } from './audio.js';
 import { MidiOutput } from './midi.js';
 import { MidiLearn } from './midi-learn.js';
@@ -1091,6 +1091,7 @@ function refreshEditor() {
   if (track.sample) $('#track-kit').add(new Option(`Uploaded: ${track.sample.name}`, 'custom'));
   $('#track-kit').value = track.sample && track.useSample ? 'custom' : track.kit;
   $('#track-channel').value = track.channel;
+  $('#track-name').value = trackName(track); $('#track-name').placeholder = voiceOf(track).name;
   const events = track.controllers.filter(event => Math.floor(event.time / 4) === track.editBar).sort((a, b) => a.time - b.time);
   if (!events.some(event => event.id === controllerId)) controllerId = events[0]?.id || '';
   $('#controllers').replaceChildren(...events.map(event => new Option(`Beat ${(event.time % 4 + 1).toFixed(3)} / ${event.kind === 'cc' ? `CC ${event.number}` : 'Pitch bend'} / ${event.value}`, event.id)));
@@ -1213,6 +1214,19 @@ function changeMidiRoute(update) {
   update();
   if (!engine.refreshPattern(new Set(state.tracks.map(track => track.id)))) throw new Error('MIDI settings changed, but playback stopped while rebuilding the queue. Check the connected output and device panic control.');
 }
+action('#track-name', 'change', () => {
+  const track = editedTrack(), before = trackName(track);
+  renameTrack(track, $('#track-name').value);
+  const name = trackName(track);
+  $('#track-name').value = name;
+  if (name === before) return;
+  buildAllRows();
+  trackMenu = rows[editorIndex].name; trackMenu.setAttribute('aria-expanded', 'true');
+  $('#track-heading').textContent = `${name} / sound & MIDI`;
+  refresh();
+  positionTrackMenu();
+  notify(`Track renamed to ${name}.`);
+});
 action('#track-channel', 'change', () => {
   try {
     const channel = number('#track-channel', 1, 16, true);
