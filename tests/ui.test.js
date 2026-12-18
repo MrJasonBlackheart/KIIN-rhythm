@@ -154,7 +154,7 @@ export async function runUiTests(frame) {
       $('#note-select').click(); cells[0].click(); cells[0].focus(); cells[0].classList.add('current');
       check('Selection, playhead and keyboard focus preserve base velocity shading',
         cells[0].classList.contains('selected') && doc.activeElement === cells[0]
-        && lightness(cells[0]) === shades[2] && win.getComputedStyle(cells[0]).boxShadow !== 'none');
+        && lightness(cells[0]) === shades[2] && (win.getComputedStyle(cells[0]).boxShadow !== 'none' || win.getComputedStyle(cells[0], '::before').boxShadow !== 'none'));
       cells[0].classList.remove('current'); $('#randomize').click();
       const generated = (await snapshot()).tracks[0].notes.filter(note => Math.floor(note.time * 4) === 0);
       const generatedVelocity = generated.reduce((maximum, note) => Math.max(maximum, note.velocity), 0);
@@ -714,7 +714,7 @@ export async function runUiTests(frame) {
       $('#guide-dialog').open && $('#guide-dialog').matches(':modal')
       && $('#guide-dialog').getBoundingClientRect().width <= win.innerWidth - 16);
     $('#close-guide').click();
-    check('Closing Guide returns focus to its button', !$('#guide-dialog').open && doc.activeElement === $('#guide'));
+    check('Closing Guide returns focus to its button', !$('#guide-dialog').open && doc.activeElement === $('#settings'));
     let shortcuts = 0;
     const interceptPlay = event => { shortcuts++; event.stopImmediatePropagation(); };
     $('#play').addEventListener('click', interceptPlay, true);

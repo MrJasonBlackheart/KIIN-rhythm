@@ -88,8 +88,8 @@ export async function runInterfaceTests(frame) {
     frame.style.width = '1280px'; frame.style.height = '900px'; win.scrollTo(0, 0); await settle();
     Object.defineProperty(win.navigator, 'requestMIDIAccess', { configurable: true, value: async () => { throw new win.DOMException('Permission denied', 'NotAllowedError'); } });
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
-    check('MIDI icon is immediately before Save; denied input permission is explicit, never a fake connection',
-      $('#midi-learn').nextElementSibling === $('#save-project') && $('#message').classList.contains('error')
+    check('MIDI icon lives in the settings menu; denied input permission is explicit, never a fake connection',
+      $('#midi-learn').closest('#settings-menu') && $('#message').classList.contains('error')
       && $('#message').textContent.includes('NotAllowedError') && $('#midi-input-status').textContent.includes('No MIDI input'));
     $('#midi-learn').click();
     class Port extends win.EventTarget {
@@ -117,11 +117,12 @@ export async function runInterfaceTests(frame) {
       && !$('#save-project').closest('.midi-map-host') && !$('#randomize').closest('.midi-map-host') && requests.length === 1 && requests[0].sysex === false);
     const beforeArm = (await snapshot()).state;
     overlay('swing').click();
+    check('Unmapped overlays show no text; mapped overlays show only the number', overlay('humanize').textContent === '' && overlay('swing').textContent === '');
     check('Arming changes no musical settings or notes', JSON.stringify((await snapshot()).state) === JSON.stringify(beforeArm)
       && overlay('swing').getAttribute('aria-pressed') === 'true');
     send([0xb1, 21, 64]);
     check('A learned CC uses its real channel/raw value and scales through the ordinary Swing path', $('#swing').value === '30'
-      && overlay('swing').textContent.includes('CC21: 64') && overlay('swing').getAttribute('aria-label').includes('Keys, channel 2'));
+      && overlay('swing').textContent === '21' && overlay('swing').getAttribute('aria-label').includes('Keys, channel 2'));
     overlay('track:kick:reverb').click(); send([0xb0, 7, 127]);
     check('CC learning independently controls the actual track send', (await snapshot()).state.tracks[0].reverb === 100
       && (await snapshot()).state.tracks[1].reverb === 0);
@@ -176,7 +177,7 @@ export async function runInterfaceTests(frame) {
     send([0xb0, 10, 64], replacement);
     const bounded = overlay('humanize').getBoundingClientRect(), target = $('#humanize').getBoundingClientRect();
     check('Overlay geometry follows its real control and displays the incoming raw value', bounded.left <= target.left && bounded.right >= target.right
-      && bounded.top <= target.top && bounded.bottom >= target.bottom && overlay('humanize').textContent.includes('CC10: 64'));
+      && bounded.top <= target.top && bounded.bottom >= target.bottom && overlay('humanize').textContent === '10', JSON.stringify([bounded, target, overlay('humanize').textContent]));
     frame.style.width = '390px'; await settle();
     const dialOverlay = overlay('track:kick:reverb').getBoundingClientRect(), dial = rows[0].querySelector('.send-dial[data-effect="reverb"]').getBoundingClientRect();
     check('Mobile dial mapping overlays retain separate touch targets and cover their own dial', dialOverlay.width >= 44 && dialOverlay.height >= 44

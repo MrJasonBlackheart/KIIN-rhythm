@@ -1,9 +1,9 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=b95ef57';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=b95ef57';
-import { MidiOutput } from './midi.js?v=b95ef57';
-import { MidiLearn } from './midi-learn.js?v=b95ef57';
-import { MidiClockSync } from './midi-clock.js?v=b95ef57';
-import { download, encodeMidi, encodeWav } from './files.js?v=b95ef57';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=d73333a';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=d73333a';
+import { MidiOutput } from './midi.js?v=d73333a';
+import { MidiLearn } from './midi-learn.js?v=d73333a';
+import { MidiClockSync } from './midi-clock.js?v=d73333a';
+import { download, encodeMidi, encodeWav } from './files.js?v=d73333a';
 
 let state = createState();
 const $ = selector => document.querySelector(selector);
@@ -182,8 +182,8 @@ function refreshMidiMapping() {
     control.overlay.setAttribute('aria-pressed', String(armed));
     control.overlay.setAttribute('aria-label', `${control.label}: ${armed ? 'Move a MIDI control to learn. ' : ''}${description}. Click to ${binding ? 'relearn' : 'map'}.`);
     control.overlay.title = control.overlay.getAttribute('aria-label');
-    control.source.textContent = armed ? 'Move MIDI' : binding ? `${input?.name || binding.inputId} /${binding.channel}` : control.label.replace(/^.* (reverb|delay|mute|solo)$/i, '$1');
-    control.value.textContent = binding ? `${binding.type === 'cc' ? 'CC' : 'N'}${binding.number}: ${raw ?? '-'}` : 'Map MIDI';
+    control.source.textContent = '';
+    control.value.textContent = binding ? String(binding.number) : '';
   }
 }
 const noteLength = (track, note) => soundLengths(state, track, engine.samples.get(track.id), rows[state.tracks.findIndex(item => item.id === track.id)]?.cycle || 0)(note);
@@ -1250,7 +1250,16 @@ for (const [name, min, max] of [['reverbDecay', 0.1, 5], ['delayTime', 0.05, 1],
   $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;
   engine.effects?.update(state.effects);
 });
-action('#guide', 'click', () => { closeNoteMenu(false); closeTrackMenu(false); $('#guide').focus({ preventScroll: true }); $('#guide-dialog').showModal(); });
+const settingsMenu = $('#settings-menu'), settingsButton = $('#settings');
+function setSettings(open, restoreFocus = false) {
+  settingsMenu.hidden = !open; settingsButton.setAttribute('aria-expanded', String(open));
+  if (!open && restoreFocus) settingsButton.focus({ preventScroll: true });
+}
+action('#settings', 'click', () => setSettings(settingsMenu.hidden));
+document.addEventListener('pointerdown', event => { if (!settingsMenu.hidden && !event.target.closest('#settings-menu, #settings')) setSettings(false); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && !settingsMenu.hidden && !document.querySelector('dialog[open]')) { setSettings(false, true); event.stopPropagation(); } }, true);
+for (const id of ['#save-project', '#open-project', '#guide', '#midi-learn']) $(id).addEventListener('click', () => setSettings(false));
+action('#guide', 'click', () => { closeNoteMenu(false); closeTrackMenu(false); $('#settings').focus({ preventScroll: true }); $('#guide-dialog').showModal(); });
 action('#close-guide', 'click', () => $('#guide-dialog').close());
 action(document, 'keydown', event => {
   if (event.key !== ' ' || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
@@ -1446,7 +1455,7 @@ for (const name of ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'd
 }
 addMidiMapping('play', play, 'Play / Stop');
 window.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && midiLearn.learning) { midiLearn.setLearning(false); $('#midi-learn').focus({ preventScroll: true }); }
+  if (event.key === 'Escape' && midiLearn.learning) { midiLearn.setLearning(false); $('#settings').focus({ preventScroll: true }); }
 });
 
 // ---- Live pads, recording and parameter automation ----
@@ -1487,7 +1496,7 @@ function recordAutomation(track, param, value) {
   autoWrites.set(key, { at: now, beat: engine.beat });
   refreshAutomationLines(state.tracks.indexOf(track)); refreshAutomationButton();
 }
-const AUTOMATION_COLORS = { volume: '#2b6fd6', reverb: '#8a45c9', delay: '#139c78' };
+const AUTOMATION_COLORS = { volume: '#f2633a', reverb: '#139c78', delay: '#2b6fd6' };
 function refreshAutomationLines(index) {
   const track = state.tracks[index], svg = rows[index]?.row.querySelector('.auto-lines');
   if (!svg) return;
@@ -1498,7 +1507,7 @@ function refreshAutomationLines(index) {
     const inside = points.filter(point => point.t > start && point.t < start + 4);
     const edge = beat => `${(beat - start) / 4 * 100},${100 - trackParam(track, param, beat) * 0.9 - 5}`;
     const path = [edge(start), ...inside.map(point => `${(point.t - start) / 4 * 100},${100 - point.v * 0.9 - 5}`), edge(start + 3.9999)].join(' ');
-    parts.push(`<polyline class="auto-${param}" points="${path}" fill="none" stroke="${AUTOMATION_COLORS[param]}" stroke-width="2" vector-effect="non-scaling-stroke"><title>${trackName(track)} ${param} (recorded)</title></polyline>`);
+    parts.push(`<polyline class="auto-${param}" points="${path}" fill="none" stroke="${AUTOMATION_COLORS[param]}" stroke-width="1.25" vector-effect="non-scaling-stroke"><title>${trackName(track)} ${param} (recorded)</title></polyline>`);
   }
   svg.innerHTML = parts.join('');
   svg.toggleAttribute('hidden', !parts.length);
