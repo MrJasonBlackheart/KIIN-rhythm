@@ -850,6 +850,16 @@ export function runTests() {
     state.tracks[0].volume = 50; state.master = 80;
     const kick = eventsInRange(state, 0, 4, [state.tracks[0]])[0];
     assert(Math.abs(kick.level - 0.25) < 1e-9, 'Volume 50 should use the squared taper');
+    {
+      const pan = createState(); pan.tracks[0].pan = 10;
+      const restored = validateProject(JSON.parse(projectJSON(pan)));
+      assert(restored.tracks[0].pan === 10 && createState().tracks[0].pan === 50, 'Pan round-trips and defaults to centre');
+      const old = JSON.parse(projectJSON(createState())); old.version = 7; delete old.state.tracks[0].pan;
+      assert(validateProject(old).tracks[0].pan === 50, 'Older projects load with centred pan');
+      const bad = JSON.parse(projectJSON(createState())); bad.state.tracks[0].pan = 101;
+      let rejected = false; try { validateProject(bad); } catch { rejected = true; }
+      assert(rejected, 'Out-of-range pan is rejected');
+    }
     writeAutomation(state.tracks[0], 'volume', 0, 100);
     writeAutomation(state.tracks[0], 'volume', 2, 0, 0);
     assert(Math.abs(trackParam(state.tracks[0], 'volume', 1) - 50) < 1e-6, 'Automation interpolates between points');

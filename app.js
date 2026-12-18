@@ -1,9 +1,9 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=6e2adce';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=6e2adce';
-import { MidiOutput } from './midi.js?v=6e2adce';
-import { MidiLearn } from './midi-learn.js?v=6e2adce';
-import { MidiClockSync } from './midi-clock.js?v=6e2adce';
-import { download, encodeMidi, encodeWav } from './files.js?v=6e2adce';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=bb00925';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=bb00925';
+import { MidiOutput } from './midi.js?v=bb00925';
+import { MidiLearn } from './midi-learn.js?v=bb00925';
+import { MidiClockSync } from './midi-clock.js?v=bb00925';
+import { download, encodeMidi, encodeWav } from './files.js?v=bb00925';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -266,15 +266,16 @@ function buildRow(index) {
   });
   row.firstElementChild.classList.add('track-identity');
   const sends = document.createElement('div'); sends.className = 'track-sends';
-  for (const effect of ['volume', 'reverb', 'delay']) {
+  for (const effect of ['volume', 'pan', 'reverb', 'delay']) {
     const label = document.createElement('label'); label.className = 'send-control';
-    const caption = document.createElement('span'); caption.textContent = { volume: 'Volume', reverb: 'Reverb', delay: 'Delay' }[effect];
+    const caption = document.createElement('span'); caption.textContent = { volume: 'Volume', pan: 'Pan', reverb: 'Reverb', delay: 'Delay' }[effect];
     const dial = document.createElement('button'); dial.type = 'button'; dial.className = 'send-dial'; dial.dataset.effect = effect;
-    dial.setAttribute('role', 'slider'); dial.setAttribute('aria-label', effect === 'volume' ? `${voice.name} volume` : `${voice.name} ${effect} send`);
+    dial.setAttribute('role', 'slider'); dial.setAttribute('aria-label', effect === 'volume' || effect === 'pan' ? `${voice.name} ${effect}` : `${voice.name} ${effect} send`);
     dial.setAttribute('aria-valuemin', '0'); dial.setAttribute('aria-valuemax', '100'); dial.setAttribute('aria-orientation', 'vertical');
     const value = document.createElement('span'); value.className = 'dial-value'; dial.append(value);
     label.append(caption, dial); sends.append(label);
     action(dial, 'pointerdown', event => beginEffectGesture(event, index, effect, dial));
+    action(dial, 'dblclick', event => { event.preventDefault(); setTrackSend(index, effect, DIAL_DEFAULTS[effect]); });
     action(dial, 'keydown', event => {
       const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[event.key];
       if (!direction && !['Home', 'End'].includes(event.key)) return;
@@ -297,7 +298,7 @@ function buildAllRows() {
   state.tracks.forEach((track, index) => buildRow(index));
   state.tracks.forEach((track, index) => {
     const row = rows[index], name = trackName(track);
-    for (const effect of ['volume', 'reverb', 'delay']) addMidiMapping(`track:${track.id}:${effect}`, row.sends.querySelector(`[data-effect="${effect}"]`), `${name} ${effect}`, raw => setTrackSend(index, effect, raw * 100 / 127));
+    for (const effect of ['volume', 'pan', 'reverb', 'delay']) addMidiMapping(`track:${track.id}:${effect}`, row.sends.querySelector(`[data-effect="${effect}"]`), `${name} ${effect}`, raw => setTrackSend(index, effect, raw * 100 / 127));
     for (const control of ['mute', 'solo']) addMidiMapping(`track:${track.id}:${control}`, row[control], `${name} ${control}`);
     addMidiMapping(`track:${track.id}:pad`, row.pad, `${name} pad`);
     mappingControls.get(`track:${track.id}:pad`).padId = track.id;
@@ -364,15 +365,17 @@ action('#new-track-form', 'submit', async event => {
   } catch (failure) { error.textContent = failure.message; error.hidden = false; }
 });
 
+const DIAL_DEFAULTS = { volume: 100, pan: 50, reverb: 0, delay: 0 };
+const dialText = (effect, value) => effect === 'pan' ? (value === 50 ? 'C' : `${value < 50 ? 'L' : 'R'}${Math.abs(value - 50) * 2}`) : `${value}%`;
 function refreshTrackSends(index) {
   const track = state.tracks[index], row = rows[index];
   for (const dial of row.sends.querySelectorAll('.send-dial')) {
     const effect = dial.dataset.effect, count = track.notes.filter(note => note[effect] !== undefined).length;
     dial.style.setProperty('--amount', track[effect]);
-    dial.querySelector('.dial-value').textContent = `${track[effect]}%`;
+    dial.querySelector('.dial-value').textContent = dialText(effect, track[effect]);
     dial.setAttribute('aria-valuenow', String(track[effect]));
-    dial.setAttribute('aria-valuetext', `${track[effect]}%${count ? `; ${count} saved note overrides` : ''}`);
-    dial.title = `${trackName(state.tracks[index])} ${effect}: ${track[effect]}%. Drag up/down or use arrow keys.${count ? ' Saved note overrides stay independent; open a note and choose Use track to reset one.' : ''}`;
+    dial.setAttribute('aria-valuetext', `${dialText(effect, track[effect])}${count ? `; ${count} saved note overrides` : ''}`);
+    dial.title = `${trackName(state.tracks[index])} ${effect}: ${dialText(effect, track[effect])}. Drag up/down or use arrow keys; double-click to reset.${count ? ' Saved note overrides stay independent; open a note and choose Use track to reset one.' : ''}`;
   }
   refreshAutomationLines(index);
   const count = track.notes.filter(note => note.reverb !== undefined || note.delay !== undefined).length;
@@ -1259,7 +1262,7 @@ action('#grid', 'change', event => {
 action('#snap', 'change', event => { state.snap = event.target.checked; });
 
 // View zoom: one shared zoom for every lane; the visible column width never changes, the sequencer scrolls instead.
-const ZOOM_MIN = 1, ZOOM_MAX = 16, LANE_GUTTER = 216;
+const ZOOM_MIN = 1, ZOOM_MAX = 16, LANE_GUTTER = 260.8;
 let zoom = 1;
 const scroller = $('.sequencer-scroll');
 function setZoom(next, clientX) {
@@ -1579,7 +1582,7 @@ function recordAutomation(track, param, value) {
   autoWrites.set(key, { at: now, beat: engine.heardBeat });
   refreshAutomationLines(state.tracks.indexOf(track)); refreshAutomationButton();
 }
-const AUTOMATION_COLORS = { volume: '#f2633a', reverb: '#139c78', delay: '#2b6fd6' };
+const AUTOMATION_COLORS = { volume: '#f2633a', pan: '#8a5cc7', reverb: '#139c78', delay: '#2b6fd6' };
 function refreshAutomationLines(index) {
   const track = state.tracks[index], svg = rows[index]?.row.querySelector('.auto-lines');
   if (!svg) return;
@@ -1605,12 +1608,12 @@ function liveDials(index, beat) {
     if (!track.automation?.[param]?.length || (effectGesture?.index === index && effectGesture.effect === param)) continue;
     const dial = rows[index].sends.querySelector(`[data-effect="${param}"]`), value = Math.round(trackParam(track, param, beat));
     dial.style.setProperty('--amount', value);
-    dial.querySelector('.dial-value').textContent = `${value}%`;
+    dial.querySelector('.dial-value').textContent = dialText(param, value);
   }
 }
 action('#record', 'click', () => {
   setRecording(!recording);
-  notify(recording ? (engine.running ? 'Recording: pad hits and dial moves are captured.' : 'Record armed. Press Play, then play pads or move volume, reverb and delay dials.') : 'Recording stopped.');
+  notify(recording ? (engine.running ? 'Recording: pad hits and dial moves are captured.' : 'Record armed. Press Play, then play pads or move volume, pan, reverb and delay dials.') : 'Recording stopped.');
 });
 action('#clear-automation', 'click', () => {
   const track = editedTrack();

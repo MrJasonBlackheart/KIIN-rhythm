@@ -378,7 +378,8 @@ export async function runUiTests(frame) {
       const probe = $('#message').getBoundingClientRect();
       check('Track rows: names stay on one line, M/S align to the last dial, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
         [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
-        && Math.abs(box('.track-controls').right - dials[2].right) <= 0.5 && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
+        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 16.8) <= 0.5)
+        && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 6) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
         && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 1 && Math.abs(box('.time-lane').bottom - dials[0].bottom) <= 1
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
         && Math.abs(squares[7].right - $('#lock').getBoundingClientRect().right) <= 1 && probe.width <= 1,
@@ -798,8 +799,8 @@ export async function runUiTests(frame) {
     key(dial(fxIndex, 'reverb'), 'ArrowUp'); key(dial(fxIndex, 'reverb'), 'ArrowRight');
     for (let i = 0; i < 3; i++) key(dial(fxIndex, 'delay'), 'PageUp');
     for (let i = 0; i < 5; i++) key(dial(fxIndex, 'delay'), 'ArrowUp');
-    check('Twenty-four accessible channel dials set independent track sends without changing notes or selection',
-      doc.querySelectorAll('.send-dial[role="slider"]').length === 24
+    check('Thirty-two accessible channel dials set independent track sends without changing notes or selection',
+      doc.querySelectorAll('.send-dial[role="slider"]').length === 32
       && [...doc.querySelectorAll('.send-dial')].every(e => e.getBoundingClientRect().width >= 44 && e.getBoundingClientRect().height >= 44 && e.getAttribute('aria-label'))
       && (await snapshot()).tracks[fxIndex].reverb === 62 && (await snapshot()).tracks[fxIndex].delay === 35
       && (await snapshot()).tracks.every((track, index) => index === fxIndex || track.reverb === 0 && track.delay === 0)
@@ -851,7 +852,7 @@ export async function runUiTests(frame) {
     check('Save/Open preserves global, track and note effects alongside musical data', same(await snapshot(), fxSaved));
     const muted = () => $('.track .track-mute').getAttribute('aria-pressed') === 'true', muteButton = $('.track .track-mute'), ctrlZ = (target, shiftKey = false) => target.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey, bubbles: true, cancelable: true }));
     check('Every track has volume, reverb and delay dials, plus a master slider and no per-row pad button; the track count label is gone',
-      doc.querySelectorAll('.track').length === doc.querySelectorAll('.track [data-effect="volume"]').length && doc.querySelectorAll('.track .send-dial').length === doc.querySelectorAll('.track').length * 3
+      doc.querySelectorAll('.track').length === doc.querySelectorAll('.track [data-effect="volume"]').length && doc.querySelectorAll('.track .send-dial').length === doc.querySelectorAll('.track').length * 4
       && !doc.querySelector('.track-pad') && $('#master') && !$('#track-count'));
     check('Undo and Redo start disabled after a project opens', $('#undo').disabled && $('#redo').disabled);
     const mutedBefore = muted();

@@ -113,7 +113,7 @@ export async function runInterfaceTests(frame) {
       && $('#midi-learn').getAttribute('aria-pressed') === 'false');
     win.dispatchEvent(new win.Event('pageshow'));
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
-    check('Learn overlays cover only 55 supported controls and request no SysEx', doc.querySelectorAll('.midi-map-arm:not([hidden])').length === 55
+    check('Learn overlays cover only 63 supported controls and request no SysEx', doc.querySelectorAll('.midi-map-arm:not([hidden])').length === 63
       && !$('#save-project').closest('.midi-map-host') && !$('#randomize').closest('.midi-map-host') && requests.length === 1 && requests[0].sysex === false);
     const beforeArm = (await snapshot()).state;
     overlay('swing').click();
@@ -153,7 +153,7 @@ export async function runInterfaceTests(frame) {
       && (await snapshot()).state.tracks[0].reverb === 25 && $('#swing').value === '60');
     const saved = await snapshot();
     await open(saved);
-    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 7
+    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 8
       && JSON.stringify((await snapshot()).state) === JSON.stringify(saved.state) && $('#midi-learn').getAttribute('aria-pressed') === 'false' && requests.length === 1);
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
     overlay('track:snare:delay').click(); send([0xb0, 7, 64]);

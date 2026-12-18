@@ -1,4 +1,4 @@
-import { isTrackAudible } from './core.js?v=6e2adce';
+import { isTrackAudible } from './core.js?v=bb00925';
 
 export class MidiOutput {
   constructor(onChange, onError) {

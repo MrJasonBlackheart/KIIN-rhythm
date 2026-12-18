@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=6e2adce';
-import { midiMessages } from './files.js?v=6e2adce';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=6e2adce';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=bb00925';
+import { midiMessages } from './files.js?v=bb00925';
+import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=bb00925';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -211,9 +211,12 @@ export function triggerVoice(context, output, noise, track, event, time, seconds
   };
   source.onended = () => {
     if (hat && !stopped) removeHat(context, group, voice);
-    source.disconnect(); gain.disconnect(); sends.forEach(send => send.disconnect()); sources.delete(voice);
+    source.disconnect(); gain.disconnect(); panner?.disconnect(); sends.forEach(send => send.disconnect()); sources.delete(voice);
   };
-  source.connect(gain); gain.connect(output);
+  let panner = null;
+  if (context.createStereoPanner && event.pan) { panner = context.createStereoPanner(); panner.pan.value = Math.max(-1, Math.min(1, event.pan)); }
+  source.connect(gain);
+  if (panner) { gain.connect(panner); panner.connect(output); } else gain.connect(output);
   setVoiceEnvelope(voice, context.currentTime, chokeTime ?? Infinity);
   if (hat) {
     group[track.id === 'open-hat' ? 'open' : 'closed'].add(voice);
@@ -286,7 +289,7 @@ export class DrumEngine {
     const voice = voiceOf(track), sources = this.trackSources.get(track.id) || new Set();
     this.trackSources.set(track.id, sources);
     const beat = this.running ? this.beat : 0;
-    const event = { id: 'pad', time: beat, pitch: voice.pitch, velocity, duration: voice.duration, trackId: track.id, level: taper(trackParam(track, 'volume', this.running ? beat : undefined)), token: `pad:${performance.now()}` };
+    const event = { id: 'pad', time: beat, pitch: voice.pitch, velocity, duration: voice.duration, trackId: track.id, level: taper(trackParam(track, 'volume', this.running ? beat : undefined)), pan: (trackParam(track, 'pan', this.running ? beat : undefined) - 50) / 50, token: `pad:${performance.now()}` };
     const secondsPerBeat = 60 / this.state.tempo;
     triggerVoice(context, this.master, this.noise, track, event, context.currentTime + 0.005, secondsPerBeat, this.state.kit, this.samples.get(track.id), {
       add: source => { sources.add(source); this.sources.add(source); },

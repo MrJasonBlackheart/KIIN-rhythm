@@ -77,6 +77,7 @@ export async function runTimelineTests(frame) {
     check('Off-grid note position and width reflect exact start and duration, not a decorated grid cell',
       Math.abs(block.left - lane.left - 0.137 / 4 * lane.width) < 0.05 && Math.abs(block.width - 0.625 / 4 * lane.width) < 0.05);
     check('Cross-bar note marks its outgoing continuation', body('carry').parentElement.classList.contains('continues-right'));
+    check('Notes running past the visible bar show no arrow glyph', ['::before', '::after'].every(pseudo => ['none', 'normal'].includes(win.getComputedStyle(body('carry').parentElement, pseudo).content)));
     row(0).querySelector(`.bar-square[data-bar="${1}"]`).click();
     const carried = body('carry').parentElement.getBoundingClientRect();
     check('Next bar renders the same note identity and truthful remaining duration',
