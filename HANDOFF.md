@@ -132,3 +132,7 @@ debugging notes are not bundled.
 The archive excludes Git/worktree metadata, other Bloom files, dependencies,
 caches, build output, machine-specific paths, credentials and browser profiles.
 - New sessions start blank with the 'Default' style (`createState(random, { blank: true })`); the dice on Default draws a Backbeat pattern while the menu stays on Default. Old projects keep their saved style and notes.
+
+## Bar grid and toolbar polish
+
+Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-square` buttons (dark = in loop, outline = viewed, orange underline = playing). Click gray = extend loop to it; click dark = view; Cmd/Ctrl-click dark = truncate loop before it. Compose/Effects are segmented buttons (still role=tab). Play shows green only while playing; armed Record is orange. Undo/Redo/cog are borderless 44px buttons.

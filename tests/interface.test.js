@@ -53,9 +53,9 @@ export async function runInterfaceTests(frame) {
     rows[0].querySelector('.note-body').focus();
     rows[0].querySelector('.step').classList.add('current');
     check('Selected, focused and playback pitch labels stay white', white());
-    change(rows[0].querySelector('.edit-bar'), '1');
+    rows[0].querySelector(`.bar-square[data-bar="${1}"]`).click();
     check('Continuation pitch labels remain white', !!rows[0].querySelector('.continues-left') && white());
-    change(rows[0].querySelector('.edit-bar'), '0');
+    rows[0].querySelector(`.bar-square[data-bar="${0}"]`).click();
     for (const [width, height] of [[1280, 900], [390, 844], [390, 320]]) {
       frame.style.width = `${width}px`; frame.style.height = `${height}px`;
       await settle();

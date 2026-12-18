@@ -1,9 +1,9 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=544c6f0';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=544c6f0';
-import { MidiOutput } from './midi.js?v=544c6f0';
-import { MidiLearn } from './midi-learn.js?v=544c6f0';
-import { MidiClockSync } from './midi-clock.js?v=544c6f0';
-import { download, encodeMidi, encodeWav } from './files.js?v=544c6f0';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=6306838';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=6306838';
+import { MidiOutput } from './midi.js?v=6306838';
+import { MidiLearn } from './midi-learn.js?v=6306838';
+import { MidiClockSync } from './midi-clock.js?v=6306838';
+import { download, encodeMidi, encodeWav } from './files.js?v=6306838';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -49,6 +49,18 @@ function number(selector, min, max, integer = false) {
 const editedTrack = () => state.tracks[editorIndex];
 const editedController = () => editedTrack().controllers.find(event => event.id === controllerId);
 
+function refreshBarSquares(index) {
+  const track = state.tracks[index], playing = rows[index].playingBar ?? -1;
+  rows[index].barSquares.forEach((square, bar) => {
+    const inLoop = bar < track.bars, viewed = bar === track.editBar, now = inLoop && bar === playing;
+    square.classList.toggle('in-loop', inLoop); square.classList.toggle('viewed', viewed); square.classList.toggle('playing', now);
+    const label = `${trackName(track)} bar ${bar + 1}, ${inLoop ? 'in loop' : 'not in loop'}${viewed ? ', viewing' : ''}${now ? ', playing' : ''}`;
+    square.setAttribute('aria-label', label);
+    square.setAttribute('aria-pressed', String(inLoop));
+    if (viewed) square.setAttribute('aria-current', 'true'); else square.removeAttribute('aria-current');
+    square.title = inLoop ? `Bar ${bar + 1}: click to view${bar ? `, ${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}-click to end the loop before it` : ''}` : `Bar ${bar + 1}: click to extend the loop to this bar`;
+  });
+}
 function showPosition(tick) {
   currentTick = tick;
   let changed = false;
@@ -58,6 +70,8 @@ function showPosition(tick) {
     const position = tick === null ? null : positionAt(track, tick);
     rows[index].position.textContent = position ? `PLAYING ${String(position.bar + 1).padStart(2, '0')} / ${String(track.bars).padStart(2, '0')} BARS` : `${track.bars} ${track.bars === 1 ? 'BAR' : 'BARS'} / STOPPED`;
     rows[index].position.classList.toggle('playing', position !== null);
+    const playingBar = position ? position.bar : null;
+    if (rows[index].playingBar !== playingBar) { rows[index].playingBar = playingBar; refreshBarSquares(index); }
     rows[index].steps.forEach((button, step) => button.classList.toggle('current', Boolean(position && position.bar === track.editBar && Math.floor(position.step * state.grid / STEPS) === step)));
     rows[index].playhead.hidden = !position || position.bar !== track.editBar;
     if (hasAutomation(track)) liveDials(index, position ? tick / 4 : null);
@@ -66,6 +80,7 @@ function showPosition(tick) {
   if (changed) refreshNoteMenu();
 }
 function updateTransport() {
+  play.classList.toggle('playing', Boolean(engine.running || starting));
   play.innerHTML = engine.running || starting ? '<span aria-hidden="true">&#9632;</span>' : '<span aria-hidden="true">&#9654;</span>';
   play.setAttribute('aria-label', engine.running || starting ? 'Stop' : 'Play');
 }
@@ -201,7 +216,7 @@ function buildRow(index) {
   row.className = 'track';
   row.dataset.track = String(index);
   row.setAttribute('aria-label', `${voice.name} sequencer`);
-  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} view bar" class="edit-bar"></select><span class="row-position"></span></div>`;
+  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><div class="bar-grid" role="group" aria-label="${escapeHtml(voice.name)} bars"></div><span class="row-position"></span></div>`;
   action(row.querySelector('.voice-name'), 'click', () => openTrackMenu(index));
   for (const [selector, field] of [['.track-mute', 'muted'], ['.track-solo', 'soloed']]) {
     action(row.querySelector(selector), 'click', () => {
@@ -211,22 +226,32 @@ function buildRow(index) {
     });
   }
   const pad = row.querySelector('.voice-name');
-  const length = row.querySelector('.length');
-  const editBar = row.querySelector('.edit-bar');
-  for (let bars = 1; bars <= MAX_BARS; bars++) length.add(new Option(`${bars} ${bars === 1 ? 'bar' : 'bars'}`, String(bars)));
-  length.addEventListener('change', () => {
-    cancelNoteHold(); closeNoteMenu(false);
-    setLength(state, index, Number(length.value));
-    if (state.locked) engine.rewind();
-    refresh();
-    notify(state.locked ? 'All loop lengths changed and restarted together. Hidden notes are kept.' : `${voice.name} length changed. Hidden notes are kept; randomization targets are limited to active bars.`);
-  });
-  editBar.addEventListener('change', () => {
-    cancelNoteHold(); closeNoteMenu(false);
-    state.tracks[index].editBar = Number(editBar.value);
-    refreshTargets();
-    showPosition(currentTick);
-    if (editorIndex === index) { controllerId = ''; refreshEditor(); }
+  const barSquares = Array.from({ length: MAX_BARS }, (_, bar) => {
+    const square = document.createElement('button');
+    square.type = 'button'; square.className = 'bar-square'; square.dataset.bar = String(bar);
+    row.querySelector('.bar-grid').append(square);
+    action(square, 'click', event => {
+      const track = state.tracks[index];
+      cancelNoteHold(); closeNoteMenu(false);
+      if (bar >= track.bars) {
+        setLength(state, index, bar + 1);
+        if (state.locked) engine.rewind();
+        refresh();
+        notify(state.locked ? `All loop lengths are now ${bar + 1} bars.` : `${voice.name} loop is now ${bar + 1} bars.`);
+      } else if (event.metaKey || event.ctrlKey) {
+        if (bar === 0) throw new Error('The loop needs at least one bar.');
+        setLength(state, index, bar);
+        if (state.locked) engine.rewind();
+        refresh();
+        notify(state.locked ? `All loop lengths are now ${bar} ${bar === 1 ? 'bar' : 'bars'}.` : `${voice.name} loop is now ${bar} ${bar === 1 ? 'bar' : 'bars'}. Hidden notes are kept.`);
+      } else {
+        track.editBar = bar;
+        refreshTargets();
+        showPosition(currentTick);
+        if (editorIndex === index) { controllerId = ''; refreshEditor(); }
+      }
+    });
+    return square;
   });
   const barChips = Array.from({ length: MAX_BARS }, (_, bar) => {
     const button = document.createElement('button');
@@ -260,7 +285,7 @@ function buildRow(index) {
   }
   const overrides = document.createElement('span'); overrides.className = 'send-overrides'; overrides.hidden = true;
   row.firstElementChild.append(sends, overrides);
-  rows.push({ row, pad, length, editBar, sends, overrides, steps: [], notes: new Map(), barChips, timeline: row.querySelector('.time-lane'), layer: row.querySelector('.note-layer'), playhead: row.querySelector('.playhead'), name: row.querySelector('.voice-name'), mute: row.querySelector('.track-mute'), solo: row.querySelector('.track-solo'), position: row.querySelector('.row-position'), sound: row.querySelector('.voice-note') });
+  rows.push({ row, pad, barSquares, sends, overrides, steps: [], notes: new Map(), barChips, timeline: row.querySelector('.time-lane'), layer: row.querySelector('.note-layer'), playhead: row.querySelector('.playhead'), name: row.querySelector('.voice-name'), mute: row.querySelector('.track-mute'), solo: row.querySelector('.track-solo'), position: row.querySelector('.row-position'), sound: row.querySelector('.voice-note') });
   $('#tracks').append(row);
   rebuildGrid(index);
 }
@@ -444,6 +469,7 @@ function refreshTargets(updateSummary = true) {
   $('#tracks').classList.toggle('selecting', selecting);
   state.tracks.forEach((track, index) => {
     refreshSteps(index);
+    refreshBarSquares(index);
     rows[index].barChips.forEach((chip, bar) => {
       chip.hidden = bar >= track.bars;
       chip.disabled = bar >= track.bars;
@@ -855,7 +881,6 @@ function refreshNoteMenu() {
   const row = rows[noteMenu.index];
   if (!row.notes.has(note.id)) {
     track.editBar = Math.floor(noteTime(track, note) / 4);
-    row.editBar.value = String(track.editBar);
     refreshSteps(noteMenu.index);
   }
   const cell = row.steps[Math.floor((note.time % 4) / gridInterval(state))];
@@ -910,7 +935,7 @@ function refreshEditedNotes(index, updatePlayback = true) {
   if (updatePlayback) engine.refreshPattern(new Set([state.tracks[index].id]));
   const note = noteMenu?.index === index && contextualNote(), track = state.tracks[index];
   if (note && (noteTime(track, note) >= (track.editBar + 1) * 4 || noteTime(track, note) + noteLength(track, note) <= track.editBar * 4)) track.editBar = Math.floor(noteTime(track, note) / 4);
-  rows[index].editBar.value = String(state.tracks[index].editBar);
+  refreshBarSquares(index);
   refreshTargets();
   showPosition(currentTick);
   refreshNoteMenu();
@@ -1156,9 +1181,7 @@ function refresh() {
   document.documentElement.style.setProperty('--grid-steps', state.grid);
   state.tracks.forEach((track, index) => {
     if (rows[index].steps.length !== state.grid) rebuildGrid(index);
-    rows[index].length.value = String(track.bars);
-    rows[index].editBar.replaceChildren(...Array.from({ length: track.bars }, (_, bar) => new Option(`${bar + 1} / ${track.bars}`, String(bar))));
-    rows[index].editBar.value = String(track.editBar);
+    refreshBarSquares(index);
   });
   $('#tempo').value = state.tempo;
   $('#master').value = state.master;
@@ -1298,7 +1321,7 @@ action('#tie', 'click', () => {
   for (const { index, notes } of groups) {
     const track = state.tracks[index], note = notes[0];
     if (noteTime(track, note) + noteLength(track, note) <= track.editBar * 4 || noteTime(track, note) >= (track.editBar + 1) * 4) {
-      track.editBar = Math.floor(noteTime(track, note) / 4); rows[index].editBar.value = String(track.editBar);
+      track.editBar = Math.floor(noteTime(track, note) / 4);
     }
   }
   const updated = engine.refreshPattern(new Set(groups.map(group => state.tracks[group.index].id)));

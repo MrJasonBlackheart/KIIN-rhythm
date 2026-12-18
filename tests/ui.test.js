@@ -65,7 +65,14 @@ export async function runUiTests(frame) {
     $(selector).dispatchEvent(new win.Event('change', { bubbles: true }));
   };
   try {
-    const lengths = [...doc.querySelectorAll('.length')];
+    const lengths = [...doc.querySelectorAll('.bar-grid')];
+    const orangeRgb = (() => { const probe = doc.createElement('i'); probe.style.background = 'var(--orange)'; doc.body.append(probe); const color = win.getComputedStyle(probe).backgroundColor; probe.remove(); return color; })();
+    const loopOf = grid => grid.querySelectorAll('.bar-square.in-loop').length;
+    const setLoop = (grid, bars) => {
+      const squares = grid.querySelectorAll('.bar-square'), now = loopOf(grid);
+      if (bars > now) squares[bars - 1].click();
+      else if (bars < now) squares[bars].dispatchEvent(new win.MouseEvent('click', { bubbles: true, metaKey: true }));
+    };
     check('UI exposes exactly eight sequencer rows and 128 step cells', lengths.length === 8 && doc.querySelectorAll('.step').length === 128);
     const desktopGeometry = stepGeometry();
     check('Desktop all eight rows have sixteen equal unclipped grid cells and aligned quarter labels',
@@ -83,7 +90,7 @@ export async function runUiTests(frame) {
         && solo.right <= right + 0.1;
     });
     check('All eight names are 30% larger with mute left of solo, centered on the name', instrumentLayout());
-    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .continues-left .note-body')).every(button => {
+    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .continues-left .note-body')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
     });
@@ -121,7 +128,7 @@ export async function runUiTests(frame) {
       const canvas = doc.createElement('canvas');
       canvas.width = canvas.height = 1;
       const context = canvas.getContext('2d');
-      const bodyForCell = cell => [...cell.closest('.track').querySelectorAll('.note-body')].filter(body => Math.floor(Number(body.dataset.time) * 4) === Number(cell.dataset.step) + Number(cell.closest('.track').querySelector('.edit-bar').value) * 16)
+      const bodyForCell = cell => [...cell.closest('.track').querySelectorAll('.note-body')].filter(body => Math.floor(Number(body.dataset.time) * 4) === Number(cell.dataset.step) + Number(cell.closest('.track').querySelector('.bar-square.viewed').dataset.bar) * 16)
         .sort((a, b) => Number(b.dataset.velocity) - Number(a.dataset.velocity))[0];
       const lightness = cell => {
         context.fillStyle = win.getComputedStyle(bodyForCell(cell) || cell.parentElement).backgroundColor;
@@ -140,7 +147,7 @@ export async function runUiTests(frame) {
         shades[3] === shades[2] && cells[3].getAttribute('aria-label').includes('maximum velocity 127')
         && same((await snapshot()).tracks[0].notes, fixture.tracks[0].notes));
       $('#note-select').click(); cells[0].click(); cells[2].click();
-      const accent = win.getComputedStyle($('#play')).backgroundColor;
+      const accent = orangeRgb;
       check('Soft and loud selected notes use the transport orange inset without replacing velocity shading',
         [cells[0], cells[2]].every(cell => win.getComputedStyle(bodyForCell(cell)).boxShadow.includes(accent) && win.getComputedStyle(bodyForCell(cell)).boxShadow.includes('inset'))
         && lightness(cells[0]) === shades[0] && lightness(cells[2]) === shades[2]);
@@ -303,7 +310,7 @@ export async function runUiTests(frame) {
       check('Nudging across a bar follows the note without restarting or quantizing it',
         Math.abs(crossed.notes.find(note => note.id === 'bar-boundary').time - 4.008123) < 1e-10
         && crossed.editBar === 1 && $('#note-position').textContent.includes('Bar 2')
-        && [...doc.querySelectorAll('.edit-bar')][0].value === '1');
+        && doc.querySelector('.track .bar-square.viewed').dataset.bar === '1');
       $('#note-earlier').click();
       check('Earlier nudge crosses back into the previous bar without losing precise timing',
         Math.abs((await snapshot()).tracks[0].notes.find(note => note.id === 'bar-boundary').time - 3.999123) < 1e-10
@@ -320,13 +327,13 @@ export async function runUiTests(frame) {
       await open(original);
     }
     if ($('#lock').getAttribute('aria-pressed') === 'true') $('#lock').click();
-    change(lengths[0], 3); change(lengths[1], 2); change(lengths[2], 4);
+    setLoop(lengths[0], 3); setLoop(lengths[1], 2); setLoop(lengths[2], 4);
     $('#lock').click();
     check('Lock remains accessible and synchronizes lengths without the removed badge or helper',
       $('#lock').getAttribute('aria-pressed') === 'true' && $('#lock').getAttribute('aria-label') === 'Lock lengths'
-      && lengths.every(input => input.value === '3') && !$('#lock-state, #lock-help'));
+      && lengths.every(grid => loopOf(grid) === 3) && !$('#lock-state, #lock-help'));
     $('#lock').click();
-    change(lengths[1], 2); change(lengths[2], 4);
+    setLoop(lengths[1], 2); setLoop(lengths[2], 4);
     let step = $('.step');
     const pressed = step.getAttribute('aria-pressed');
     step.click();
@@ -339,14 +346,32 @@ export async function runUiTests(frame) {
     check('Selection lives in the sequencer, and empty selection hides the entire summary while leaving the randomizer enabled',
       !$('#target-panel') && Boolean($('.sequence-heading #note-select')) && !$('#randomize').disabled
       && $('#selection-summary').hidden && win.getComputedStyle($('#selection-summary')).display === 'none');
-    const editBars = [...doc.querySelectorAll('.edit-bar')];
+    const setView = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelector(`.bar-square[data-bar="${bar}"]`).click();
+    const viewedBar = index => Number([...doc.querySelectorAll('.track')][index].querySelector('.bar-square.viewed').dataset.bar);
     const cells = index => [...doc.querySelectorAll('.track')][index].querySelectorAll('.step');
-    const barButton = index => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-chip')[Number(editBars[index].value)];
+    const barButton = index => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-chip')[viewedBar(index)];
+    {
+      const track1 = [...doc.querySelectorAll('.track')][1], squares = [...track1.querySelectorAll('.bar-square')], startBars = (await snapshot()).tracks[1].bars;
+      const dark = () => squares.filter(square => square.classList.contains('in-loop')).length;
+      check('Bar grid shows 16 squares in two rows of eight, dark for loop bars, with one viewed bar', squares.length === 16 && getComputedStyle(track1.querySelector('.bar-grid')).gridTemplateColumns.split(' ').length === 8 && dark() === startBars && track1.querySelectorAll('.bar-square.viewed').length === 1);
+      squares[startBars + 1].click();
+      const grown = (await snapshot()).tracks[1].bars;
+      check('Clicking an inactive bar extends the loop in sequence up to and including it', grown === startBars + 2 && dark() === grown && squares[startBars + 1].getAttribute('aria-label').includes('in loop'));
+      squares[grown - 1].dispatchEvent(new win.MouseEvent('click', { bubbles: true, metaKey: true }));
+      check('Command-clicking an active bar ends the loop before it', (await snapshot()).tracks[1].bars === grown - 1 && !squares[grown - 1].classList.contains('in-loop'));
+      squares[0].dispatchEvent(new win.MouseEvent('click', { bubbles: true, metaKey: true }));
+      check('Command-clicking bar 1 never empties the loop', (await snapshot()).tracks[1].bars === grown - 1);
+      squares[startBars - 1].click();
+      check('Clicking an active bar only selects it as the viewed bar', (await snapshot()).tracks[1].bars === grown - 1 && squares[startBars - 1].classList.contains('viewed') && track1.querySelectorAll('.bar-square.viewed').length === 1);
+      for (let bars = grown - 1; bars > startBars; bars--) squares[bars - 1].dispatchEvent(new win.MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      squares[0].click();
+      check('Bar grid is restored for later checks', (await snapshot()).tracks[1].bars === startBars);
+    }
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
     $('#note-select').click();
     check('Pressed Select matches the Play/Stop accent with contrasting text',
-      win.getComputedStyle($('#note-select')).backgroundColor === win.getComputedStyle($('#play')).backgroundColor
-      && win.getComputedStyle($('#note-select')).color === win.getComputedStyle($('#play')).color);
+      win.getComputedStyle($('#note-select')).backgroundColor === orangeRgb
+      && win.getComputedStyle($('#note-select')).color === win.getComputedStyle($('#settings')).color);
     cells(0)[0].click(); cells(0)[1].click();
     check('Nonempty selection has a trailing accessible X with a touch target, not a standalone clear label',
       !$('#selection-summary').hidden && $('#target-summary').textContent === '2 selected / 1 row'
@@ -361,14 +386,14 @@ export async function runUiTests(frame) {
     cells(0)[3].dispatchEvent(new win.MouseEvent('click', { bubbles: true, shiftKey: true }));
     check('Selection mode takes precedence over Shift-click editing', cells(0)[3].classList.contains('selected') && $('#note-popover').hidden && same((await snapshot()).tracks.map(track => track.notes), notesBeforeSelection));
     cells(0)[3].click();
-    change(editBars[0], 1); cells(0)[2].click();
+    setView(0, 1); cells(0)[2].click();
     $('#note-select').click();
     const retained = (await snapshot()).tracks[0].selectedSteps;
     check('Selection survives bar views and turning Note select off', same(retained, [0, 1, 18]) && cells(0)[2].classList.contains('selected') && $('#note-select').getAttribute('aria-pressed') === 'false');
     cells(0)[2].click();
     check('Normal hit editing resumes without clearing retained selection', cells(0)[2].classList.contains('active') && cells(0)[2].classList.contains('selected') && same((await snapshot()).tracks[0].selectedSteps, retained));
     cells(0)[2].click();
-    change(editBars[0], 0);
+    setView(0, 0);
     check('Returning to a bar restores its visible target marks', cells(0)[0].classList.contains('selected') && cells(0)[1].classList.contains('selected') && !cells(0)[2].classList.contains('selected'));
     $('#note-select').click(); $('#note-select').click();
     check('Repeated mode toggles retain exactly the same selection', same((await snapshot()).tracks[0].selectedSteps, retained));
@@ -382,17 +407,17 @@ export async function runUiTests(frame) {
       && !$('.step.selected') && $('#note-select').getAttribute('aria-pressed') === 'true'
       && $('#selection-summary').hidden && doc.activeElement === $('#note-select'));
     $('#note-select').click();
-    change(editBars[0], 1); barButton(0).click();
-    change(editBars[0], 2); barButton(0).click();
-    change(editBars[1], 1); barButton(1).click();
+    setView(0, 1); barButton(0).click();
+    setView(0, 2); barButton(0).click();
+    setView(1, 1); barButton(1).click();
     check('Per-row bar buttons build multi-bar targets in the sequencer', $('#target-summary').textContent === '48 selected / 2 rows' && barButton(0).getAttribute('aria-pressed') === 'true');
     check('Selected bar buttons use the same orange and contrasting text as Play/Stop',
-      win.getComputedStyle(barButton(0)).backgroundColor === win.getComputedStyle($('#play')).backgroundColor
-      && win.getComputedStyle(barButton(0)).color === win.getComputedStyle($('#play')).color);
-    change(editBars[1], 0); $('#note-select').click(); cells(1)[0].click(); $('#note-select').click();
+      win.getComputedStyle(barButton(0)).backgroundColor === orangeRgb
+      && win.getComputedStyle(barButton(0)).color === win.getComputedStyle($('#settings')).color);
+    setView(1, 0); $('#note-select').click(); cells(1)[0].click(); $('#note-select').click();
     check('Partial bars have distinct accessible selection state', barButton(1).getAttribute('aria-pressed') === 'mixed' && cells(1)[0].classList.contains('selected'));
     check('Partially selected bars retain the orange border with a distinct lighter fill',
-      win.getComputedStyle(barButton(1)).borderTopColor === win.getComputedStyle($('#play')).backgroundColor
+      win.getComputedStyle(barButton(1)).borderTopColor === orangeRgb
       && win.getComputedStyle(barButton(1)).backgroundColor !== win.getComputedStyle(barButton(0)).backgroundColor);
     const before = await snapshot();
     change('#style', 'House');
@@ -449,7 +474,7 @@ export async function runUiTests(frame) {
     change('#style', 'Backbeat');
     const allStyled = await snapshot();
     $('#note-select').click();
-    for (let index = 0; index < editBars.length; index++) barButton(index).click();
+    for (let index = 0; index < 8; index++) barButton(index).click();
     check('Row bar selection respects each independent view bar', (await snapshot()).tracks.every(track => track.selectedSteps.length === 16 && track.selectedSteps.every(step => Math.floor(step / 16) === track.editBar)));
     for (const chip of doc.querySelectorAll('.bar-chip:not([hidden])')) if (chip.getAttribute('aria-pressed') !== 'true') chip.click();
     check('Row bar controls select all active bars without broadening inactive targets', (await snapshot()).tracks.every(track => track.selectedSteps.length === track.bars * 16));
@@ -538,9 +563,9 @@ export async function runUiTests(frame) {
       pointer('pointermove', surface, point(chip(0, 2)));
       pointer('pointerup', win, point(chip(0, 2)));
       check('Bar paint also erases whole bars without revisiting toggles', !(await snapshot()).tracks[0].selectedSteps.length && chip(1, 1).getAttribute('aria-pressed') === 'true');
-      change(editBars[1], 1); $('#note-select').click();
+      setView(1, 1); $('#note-select').click();
       check('Dragged bar targets persist through bar navigation and mode toggles', [...cells(1)].every(cell => cell.classList.contains('selected')) && win.getComputedStyle($('.row-bars')).display === 'none');
-      $('#select-none').click(); change(editBars[1], 0);
+      $('#select-none').click(); setView(1, 0);
       check('Selection gestures and clear never edit notes', same((await snapshot()).tracks.map(track => track.notes), dragNotes));
     } finally {
       surface.setPointerCapture = capture.set; surface.hasPointerCapture = capture.has; surface.releasePointerCapture = capture.release;
@@ -556,7 +581,7 @@ export async function runUiTests(frame) {
     }
     const groove = await snapshot();
     check('UI sliders update stored groove settings and visible values', groove.swing === 43 && groove.humanize === 67 && $('#swing-value').textContent === '43%' && $('#humanize-value').textContent === '67%');
-    change(editBars[0], 1); $('.voice-name').click();
+    setView(0, 1); $('.voice-name').click();
     await new Promise(resolve => setTimeout(resolve, 50));
     contextMenu(cells(0)[0]);
     const selected = $('#context-notes').value;
