@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=6694a53';
-import { midiMessages } from './files.js?v=6694a53';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=6694a53';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=6e2adce';
+import { midiMessages } from './files.js?v=6e2adce';
+import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=6e2adce';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -298,6 +298,18 @@ export class DrumEngine {
     return this.context && this.running ? Math.max(0, this.anchorBeat + (this.context.currentTime - this.anchorTime) * this.state.tempo / 60) : 0;
   }
 
+  // Seconds between a note being scheduled and it reaching the speakers (Bluetooth/AirPlay can add seconds).
+  get outputLatency() {
+    const context = this.context;
+    const latency = (context?.outputLatency || 0) + (context?.baseLatency || 0);
+    return Number.isFinite(latency) ? Math.min(Math.max(latency, 0), 4) : 0;
+  }
+
+  // The beat currently being heard, which is what the playhead and live recording should follow.
+  get heardBeat() {
+    return this.context && this.running ? Math.max(0, this.beat - this.outputLatency * this.state.tempo / 60) : 0;
+  }
+
   rewind() {
     this.clearSound();
     this.anchorBeat = 0;
@@ -421,7 +433,7 @@ export class DrumEngine {
 
   animate() {
     if (!this.running) return;
-    this.onPosition(this.beat * 4);
+    this.onPosition(this.heardBeat * 4);
     this.frame = requestAnimationFrame(() => this.animate());
   }
 

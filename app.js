@@ -1,9 +1,9 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=6694a53';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=6694a53';
-import { MidiOutput } from './midi.js?v=6694a53';
-import { MidiLearn } from './midi-learn.js?v=6694a53';
-import { MidiClockSync } from './midi-clock.js?v=6694a53';
-import { download, encodeMidi, encodeWav } from './files.js?v=6694a53';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=6e2adce';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=6e2adce';
+import { MidiOutput } from './midi.js?v=6e2adce';
+import { MidiLearn } from './midi-learn.js?v=6e2adce';
+import { MidiClockSync } from './midi-clock.js?v=6e2adce';
+import { download, encodeMidi, encodeWav } from './files.js?v=6e2adce';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -1564,7 +1564,7 @@ function hitPad(trackId, velocity) {
 }
 function recordHit(index, velocity) {
   const track = state.tracks[index], loop = track.bars * 4, interval = gridInterval(state);
-  let time = Math.round((engine.beat % loop) / interval) * interval;
+  let time = Math.round((engine.heardBeat % loop) / interval) * interval;
   if (time >= loop - 1e-9) time = 0;
   const existing = track.notes.find(note => Math.abs(note.time - time) < 1e-6);
   if (existing) existing.velocity = velocity;
@@ -1575,8 +1575,8 @@ function recordHit(index, velocity) {
 function recordAutomation(track, param, value) {
   if (!isRecording()) return;
   const key = `${track.id}:${param}`, now = performance.now(), last = autoWrites.get(key);
-  writeAutomation(track, param, engine.beat, value, last && now - last.at < 400 ? last.beat : null);
-  autoWrites.set(key, { at: now, beat: engine.beat });
+  writeAutomation(track, param, engine.heardBeat, value, last && now - last.at < 400 ? last.beat : null);
+  autoWrites.set(key, { at: now, beat: engine.heardBeat });
   refreshAutomationLines(state.tracks.indexOf(track)); refreshAutomationButton();
 }
 const AUTOMATION_COLORS = { volume: '#f2633a', reverb: '#139c78', delay: '#2b6fd6' };

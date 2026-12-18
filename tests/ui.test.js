@@ -391,6 +391,15 @@ export async function runUiTests(frame) {
         Math.abs(tempoBox.getBoundingClientRect().height - $('#play').getBoundingClientRect().height) < 0.5 && parseFloat(tempoStyle.borderTopWidth) === 1 && parseFloat(inputStyle.borderBottomWidth) === 0
         && ($('#lock').classList.contains('unlocked') ? shackle(true) === 'none' && shackle(false) !== 'none' : shackle(true) !== 'none' && shackle(false) === 'none'));
     }
+    {
+      const { DrumEngine } = await import('../audio.js');
+      const fake = new DrumEngine({ tempo: 120, tracks: [] }, () => {}, () => {}, null);
+      Object.assign(fake, { context: { currentTime: 10, outputLatency: 0.5, baseLatency: 0.01 }, running: true, anchorBeat: 0, anchorTime: 0 });
+      const heard = fake.heardBeat;
+      fake.context.outputLatency = 100;
+      check('The playhead and live recording follow the beat being heard: audio output latency is subtracted (and capped)',
+        Math.abs(fake.beat - 20) < 1e-9 && Math.abs(heard - (20 - 0.51 * 2)) < 1e-9 && Math.abs(fake.heardBeat - (20 - 4 * 2)) < 1e-9, { beat: fake.beat, heard });
+    }
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
     $('#note-select').click();
     check('Pressed Select matches the Play/Stop accent with contrasting text',
