@@ -384,6 +384,13 @@ export async function runUiTests(frame) {
         && Math.abs(squares[7].right - $('#lock').getBoundingClientRect().right) <= 1 && probe.width <= 1,
         { dials, footer: footer.height, row: first.getBoundingClientRect().height, lane: box('.time-lane'), squares: squares[7].right, lock: $('#lock').getBoundingClientRect().right });
     }
+    {
+      const tempoBox = doc.querySelector('.tempo'), tempoStyle = win.getComputedStyle(tempoBox), inputStyle = win.getComputedStyle($('#tempo'));
+      const shackle = state => win.getComputedStyle($(state ? '.lock-shackle' : '.lock-shackle-open')).display;
+      check('BPM sits in a bordered box as tall as Play with no underline, and the unlocked lock shows an open shackle',
+        Math.abs(tempoBox.getBoundingClientRect().height - $('#play').getBoundingClientRect().height) < 0.5 && parseFloat(tempoStyle.borderTopWidth) === 1 && parseFloat(inputStyle.borderBottomWidth) === 0
+        && ($('#lock').classList.contains('unlocked') ? shackle(true) === 'none' && shackle(false) !== 'none' : shackle(true) !== 'none' && shackle(false) === 'none'));
+    }
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
     $('#note-select').click();
     check('Pressed Select matches the Play/Stop accent with contrasting text',

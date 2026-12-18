@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=25c5836">
+  <link rel="stylesheet" href="./style.css?v=6694a53">
 </head>
 <body>
   <header class="topbar">
@@ -52,8 +52,8 @@
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=25c5836" width="24" height="24" alt="" aria-hidden="true"></button>
-          <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=6694a53" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
         </div>
       </div>
       <p class="scroll-hint">Swipe across for all steps and bar controls.</p>
@@ -154,6 +154,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=25c5836"></script>
+  <script type="module" src="./app.js?v=6694a53"></script>
 </body>
 </html>
