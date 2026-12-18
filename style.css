@@ -60,10 +60,10 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .lock input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; outline: 1px solid #aeb6a1; outline-offset: 1px; border-radius: 2px; }
 .scroll-hint { display: none; }
 .sequencer-scroll { overflow-x: auto; margin: 0 24px; scrollbar-width: thin; }
-.sequencer { --lane-w: max(480px, calc(100cqw - 420px)); width: calc(var(--lane-w) * var(--zoom, 1) + 420px); padding-bottom: 2px; }
+.sequencer { --lane-w: max(480px, calc(100cqw - 460px)); width: calc(var(--lane-w) * var(--zoom, 1) + 460px); padding-bottom: 2px; }
 .sequencer-scroll { container-type: inline-size; }
 .ruler, .track { display: flex; align-items: center; }
-.ruler > :first-child, .track > :first-child { flex: 0 0 176px; width: 176px; padding-right: 24px; position: sticky; left: 0; z-index: 6; background: var(--paper); }
+.ruler > :first-child, .track > :first-child { flex: 0 0 216px; width: 216px; padding-right: 24px; position: sticky; left: 0; z-index: 6; background: var(--paper); }
 .ruler > :nth-child(2), .track > :nth-child(2) { flex: 0 0 calc(var(--lane-w) * var(--zoom, 1)); width: calc(var(--lane-w) * var(--zoom, 1)); min-width: 0; }
 .ruler > :last-child, .track > :last-child { flex: 0 0 244px; width: 244px; padding-left: 24px; position: sticky; right: 0; z-index: 6; background: var(--paper); }
 .ruler { padding: 0 0 12px; color: var(--muted); font-size: 9px; align-items: end; }
@@ -80,7 +80,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .voice-note:empty { display: none; }
 .track-controls { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; flex-shrink: 0; gap: 4px; }
 .track-controls button { width: 24px; min-width: 24px; height: 24px; padding: 0; font: 9px var(--mono); }
-.track-sends { grid-column: 1 / -1; display: flex; justify-content: flex-start; gap: 4.8px; }
+.track-sends { grid-column: 1 / -1; display: flex; justify-content: flex-start; gap: 24.8px; }
 .send-control { width: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 9px var(--mono); }
 .send-dial, .send-dial:hover { position: relative; width: 44px; height: 44px; min-width: 44px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(from 225deg, var(--dial, var(--orange)) calc(var(--amount, 0) * 2.7deg), #c6ccbf 0 270deg, transparent 0); touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
 .send-dial:focus-visible { outline-color: var(--orange); }
