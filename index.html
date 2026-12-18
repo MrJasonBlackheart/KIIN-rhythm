@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=6306838">
+  <link rel="stylesheet" href="./style.css?v=8c81529">
 </head>
 <body>
   <header class="topbar">
@@ -35,7 +35,7 @@
     <section class="instrument" aria-label="Drum machine">
       <div id="midi-learn-help" class="midi-learn-help" hidden><strong id="midi-input-status" role="status">No MIDI input connected.</strong> Choose an overlay, then move a MIDI knob or press a key. X unmaps; click again to relearn. Absolute CC + notes only.</div>
       <div class="transport">
-        <button id="play" class="play" aria-label="Play" aria-keyshortcuts="Space" title="Play / Stop (Space)"><span aria-hidden="true">&#9654;</span></button>
+        <button id="play" class="play" aria-label="Play" aria-keyshortcuts="Space" title="Play / Stop (Space)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></button>
         <button id="record" class="record" type="button" aria-label="Record" aria-pressed="false" title="Arm recording: pad hits and dial moves are recorded while the transport plays"><span aria-hidden="true">&#9679;</span></button>
         <label class="tempo"><input id="tempo" type="number" min="40" max="240" step="1" value="108" aria-label="Tempo in beats per minute"><span>BPM</span></label>
                 <label class="kit-control">GLOBAL KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
@@ -52,7 +52,7 @@
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=6306838" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=8c81529" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
         </div>
       </div>
@@ -154,6 +154,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=6306838"></script>
+  <script type="module" src="./app.js?v=8c81529"></script>
 </body>
 </html>

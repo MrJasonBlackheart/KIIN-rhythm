@@ -367,6 +367,9 @@ export async function runUiTests(frame) {
       squares[0].click();
       check('Bar grid is restored for later checks', (await snapshot()).tracks[1].bars === startBars);
     }
+    check('The per-row bar status readout is not visible and the transport buttons match the randomize size',
+      [...doc.querySelectorAll('.row-position')].every(element => element.getBoundingClientRect().width <= 1)
+      && ['#play', '#record'].every(selector => $(selector).getBoundingClientRect().width === $('#randomize').getBoundingClientRect().width && $(selector).getBoundingClientRect().height === $('#randomize').getBoundingClientRect().height));
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
     $('#note-select').click();
     check('Pressed Select matches the Play/Stop accent with contrasting text',
@@ -851,7 +854,7 @@ export async function runUiTests(frame) {
     change('#grid', 16);
     check('Choosing a grid snaps back to fit-to-width', laneWidths().every(width => width === fitWidth) && zoomScroller.scrollLeft === 0, laneWidths());
     check('Lock lengths is an icon toggle reflecting the project state; play and record are icon-only and equal in size',
-      $('#lock').getAttribute('aria-pressed') === String((await snapshot()).locked) && $('#lock').textContent.trim() === '' && $('#play').textContent.trim().length === 1 && $('#record').textContent.trim().length === 1
+      $('#lock').getAttribute('aria-pressed') === String((await snapshot()).locked) && $('#lock').textContent.trim() === '' && $('#play').textContent.trim() === '' && !!$('#play svg') && $('#record').textContent.trim().length === 1
       && $('#play').getBoundingClientRect().width === $('#record').getBoundingClientRect().width && $('#play').getBoundingClientRect().height === $('#record').getBoundingClientRect().height, [$('#lock').getAttribute('aria-pressed'), $('#lock').textContent, $('#play').textContent, $('#record').textContent, $('#play').getBoundingClientRect().width, $('#record').getBoundingClientRect().width, $('#play').getBoundingClientRect().height, $('#record').getBoundingClientRect().height]);
     const composeTab = $('#tab-compose'), effectsTab = $('#tab-effects');
     composeTab.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
