@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js';
-import { midiMessages } from './files.js';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js';
+import { DEFAULT_EFFECTS, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=b2fe09e';
+import { midiMessages } from './files.js?v=b2fe09e';
+import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=b2fe09e';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {

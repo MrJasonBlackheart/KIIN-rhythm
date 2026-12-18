@@ -1,9 +1,9 @@
-import { createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js';
-import { MidiOutput } from './midi.js';
-import { MidiLearn } from './midi-learn.js';
-import { MidiClockSync } from './midi-clock.js';
-import { download, encodeMidi, encodeWav } from './files.js';
+import { createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=b2fe09e';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=b2fe09e';
+import { MidiOutput } from './midi.js?v=b2fe09e';
+import { MidiLearn } from './midi-learn.js?v=b2fe09e';
+import { MidiClockSync } from './midi-clock.js?v=b2fe09e';
+import { download, encodeMidi, encodeWav } from './files.js?v=b2fe09e';
 
 let state = createState();
 const $ = selector => document.querySelector(selector);
