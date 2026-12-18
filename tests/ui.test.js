@@ -450,7 +450,7 @@ export async function runUiTests(frame) {
     const allStyled = await snapshot();
     $('#note-select').click();
     for (let index = 0; index < editBars.length; index++) barButton(index).click();
-    check('Row bar selection respects each independent edit bar', (await snapshot()).tracks.every(track => track.selectedSteps.length === 16 && track.selectedSteps.every(step => Math.floor(step / 16) === track.editBar)));
+    check('Row bar selection respects each independent view bar', (await snapshot()).tracks.every(track => track.selectedSteps.length === 16 && track.selectedSteps.every(step => Math.floor(step / 16) === track.editBar)));
     for (const chip of doc.querySelectorAll('.bar-chip:not([hidden])')) if (chip.getAttribute('aria-pressed') !== 'true') chip.click();
     check('Row bar controls select all active bars without broadening inactive targets', (await snapshot()).tracks.every(track => track.selectedSteps.length === track.bars * 16));
     for (const chip of doc.querySelectorAll('.bar-chip[aria-pressed="true"]')) chip.click();
@@ -844,6 +844,7 @@ export async function runUiTests(frame) {
     change('#style', 'Default');
     check('Default style blanks the pattern; the dice still draws notes and keeps Default selected',
       !(await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4)) && ($('#randomize').click(), (await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4))) && $('#style').value === 'Default');
+    change('#style', 'Default');
   } catch (error) {
     if (!results.some(result => !result.passed)) results.push({ name: 'UI workflow', passed: false, error: error.message });
   } finally {

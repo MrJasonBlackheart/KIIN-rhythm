@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=0ed139e">
+  <link rel="stylesheet" href="./style.css?v=544c6f0">
 </head>
 <body>
   <header class="topbar">
@@ -52,14 +52,14 @@
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=0ed139e" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=544c6f0" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
         </div>
       </div>
       <p class="scroll-hint">Swipe across for all steps and bar controls.</p>
       <div class="sequencer-scroll" role="region" aria-label="Percussion steps and bar controls; scroll horizontally on small screens" tabindex="0">
         <div class="sequencer">
-          <div class="ruler"><span class="column-label">PERCUSSION</span><div class="beat-labels" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><div class="bar-labels"><span>LOOP LENGTH</span><span>EDIT BAR</span></div></div>
+          <div class="ruler"><span class="column-label">PERCUSSION</span><div class="beat-labels" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><div class="bar-labels"><span>LOOP LENGTH</span><span>VIEW BAR</span></div></div>
           <div id="tracks"></div>
           <div class="track-footer"><button id="add-track" type="button" aria-haspopup="dialog" aria-controls="new-track-dialog">+ New Track</button></div>
         </div>
@@ -87,7 +87,7 @@
         </div>
         <details class="controller-editor"><summary>Timed MIDI controllers &amp; pitch bend</summary>
           <p>Sent to MIDI outputs and MIDI files only, not the internal drum sounds. CC 0-119 and 14-bit pitch bend are supported; no SysEx, MPE, or MIDI input recording.</p>
-          <label for="controllers">EVENTS IN THIS EDIT BAR</label><select id="controllers" size="3" aria-label="MIDI controller events"></select>
+          <label for="controllers">EVENTS IN THIS VIEW BAR</label><select id="controllers" size="3" aria-label="MIDI controller events"></select>
           <div class="note-fields">
             <label>TYPE<select id="controller-kind"><option value="cc">Control change</option><option value="bend">Pitch bend</option></select></label>
             <label>BAR<input id="controller-bar" type="number" min="1" max="16" value="1"></label>
@@ -154,6 +154,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=0ed139e"></script>
+  <script type="module" src="./app.js?v=544c6f0"></script>
 </body>
 </html>

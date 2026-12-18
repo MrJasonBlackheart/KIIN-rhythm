@@ -1,9 +1,9 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=0ed139e';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=0ed139e';
-import { MidiOutput } from './midi.js?v=0ed139e';
-import { MidiLearn } from './midi-learn.js?v=0ed139e';
-import { MidiClockSync } from './midi-clock.js?v=0ed139e';
-import { download, encodeMidi, encodeWav } from './files.js?v=0ed139e';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=544c6f0';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=544c6f0';
+import { MidiOutput } from './midi.js?v=544c6f0';
+import { MidiLearn } from './midi-learn.js?v=544c6f0';
+import { MidiClockSync } from './midi-clock.js?v=544c6f0';
+import { download, encodeMidi, encodeWav } from './files.js?v=544c6f0';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -201,7 +201,7 @@ function buildRow(index) {
   row.className = 'track';
   row.dataset.track = String(index);
   row.setAttribute('aria-label', `${voice.name} sequencer`);
-  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} edit bar" class="edit-bar"></select><span class="row-position"></span></div>`;
+  row.innerHTML = `<div><div class="voice-title"><button class="voice-name" aria-haspopup="dialog" aria-controls="track-popover" aria-expanded="false">${escapeHtml(voice.name)}</button></div><div class="track-controls"><button class="track-mute" aria-label="Mute ${escapeHtml(voice.name)}" title="Mute ${escapeHtml(voice.name)}" aria-pressed="false">M</button><button class="track-solo" aria-label="Solo ${escapeHtml(voice.name)}" title="Solo ${escapeHtml(voice.name)}" aria-pressed="false">S</button></div><span class="voice-note"></span></div><div class="step-lane"><div class="time-lane"><div class="steps" role="group" aria-label="${escapeHtml(voice.name)} timing grid"></div><div class="note-layer"></div><svg class="auto-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" hidden></svg><div class="playhead" aria-hidden="true" hidden></div></div><div class="row-bars" role="group" aria-label="${escapeHtml(voice.name)} bars for randomization"></div></div><div class="bar-controls"><select aria-label="${escapeHtml(voice.name)} loop length in bars" class="length"></select><select aria-label="${escapeHtml(voice.name)} view bar" class="edit-bar"></select><span class="row-position"></span></div>`;
   action(row.querySelector('.voice-name'), 'click', () => openTrackMenu(index));
   for (const [selector, field] of [['.track-mute', 'muted'], ['.track-solo', 'soloed']]) {
     action(row.querySelector(selector), 'click', () => {
@@ -1189,7 +1189,9 @@ action('#play', 'click', async () => {
     const started = await engine.start();
     starting = false;
     updateTransport();
-    if (started) notify('Playing. Sound edits may take up to 100 ms; MIDI controllers are sent only to connected MIDI routes.');
+    const empty = !state.tracks.some(track => track.notes.some(note => note.time < track.bars * 4));
+    if (started && empty) notify('No notes yet. Tap the grid to add notes, or press the dice to generate a pattern.');
+    else if (started) notify('Playing. Sound edits may take up to 100 ms; MIDI controllers are sent only to connected MIDI routes.');
   } catch (error) { starting = false; engine.stop(); updateTransport(); throw error; }
 });
 action('#tempo', 'change', () => {
