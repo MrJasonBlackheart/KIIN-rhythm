@@ -90,7 +90,7 @@ export async function runUiTests(frame) {
         && solo.right <= right + 0.1;
     });
     check('All eight names are 14px with mute left of solo, centered on the name', instrumentLayout());
-    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .continues-left .note-body')).every(button => {
+    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .note-body')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
     });
