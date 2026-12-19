@@ -1,12 +1,12 @@
-import { TH_PATTERNS } from './triphop.js?v=e4ad47f';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=e4ad47f';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=e4ad47f';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=e4ad47f';
-import { MidiOutput } from './midi.js?v=e4ad47f';
-import { MidiLearn } from './midi-learn.js?v=e4ad47f';
-import { MidiClockSync } from './midi-clock.js?v=e4ad47f';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=e4ad47f';
-import { download, encodeMidi, encodeWav } from './files.js?v=e4ad47f';
+import { TH_PATTERNS } from './triphop.js?v=f6563cd';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=f6563cd';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=f6563cd';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=f6563cd';
+import { MidiOutput } from './midi.js?v=f6563cd';
+import { MidiLearn } from './midi-learn.js?v=f6563cd';
+import { MidiClockSync } from './midi-clock.js?v=f6563cd';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=f6563cd';
+import { download, encodeMidi, encodeWav } from './files.js?v=f6563cd';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);

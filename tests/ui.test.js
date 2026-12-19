@@ -424,9 +424,10 @@ export async function runUiTests(frame) {
     }
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
     await toggleKeep();
-    check('Pressed Select matches the Play/Stop accent with contrasting text',
-      win.getComputedStyle($('#note-select')).backgroundColor === orangeRgb
-      && win.getComputedStyle($('#note-select')).color === win.getComputedStyle($('#settings')).color);
+    check('Pressed Select fills the pointer solid ink and the box stays outline-only',
+      win.getComputedStyle($('#note-select svg path:last-child')).fill === win.getComputedStyle($('#note-select')).color
+      && win.getComputedStyle($('#note-select svg path:first-child')).fill === 'none'
+      && win.getComputedStyle($('#note-select')).backgroundColor !== orangeRgb);
     cells(0)[0].click(); cells(0)[1].click();
     check('Nonempty selection has a trailing accessible X with a touch target, not a standalone clear label',
       !$('#selection-summary').hidden && $('#target-summary').textContent === '2 selected / 1 row'
