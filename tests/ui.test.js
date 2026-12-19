@@ -105,7 +105,7 @@ export async function runUiTests(frame) {
       && icon.getAttribute('src').endsWith('.svg') && icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24
       && icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24
       && $('#randomize').getBoundingClientRect().width >= 44 && $('#randomize').getBoundingClientRect().height >= 44);
-    check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['(Empty)', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
+    check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['(None)', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
     {
       // The app starts blank; later checks need the original starter groove.
       const { createState } = await import('../core.js');

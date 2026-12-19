@@ -297,7 +297,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 #settings[aria-expanded="true"] { background: #d7dad0; }
 
 .record { width: 44px; height: 44px; padding: 0; font-size: 16px; }
-.play, .record, .randomize, .lock-toggle, #undo { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; }
+.play, .record, .randomize, .lock-toggle, #note-select, #undo { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; }
 .play, .record { display: inline-grid; place-items: center; }
 .view-tabs { display: flex; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
 .view-tab { min-height: 36px; padding: 6px 18px; border: 1px solid #7a8371; border-radius: var(--button-radius); font: 12px var(--mono); color: var(--ink); background: transparent; }
@@ -358,3 +358,5 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 #master::-moz-range-track, #swing::-moz-range-track, #humanize::-moz-range-track { height: 4px; border-radius: 2px; background: #b5baad; }
 #master::-moz-range-thumb, #swing::-moz-range-thumb, #humanize::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
 #master::-moz-range-thumb { background: var(--orange); }
+#note-select { margin-block: -6px; }
+.transport > label:has(#swing) { margin-left: 24px; }

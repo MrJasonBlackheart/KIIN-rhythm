@@ -1,11 +1,11 @@
-import { TH_PATTERNS } from './triphop.js?v=b0a6cda';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=b0a6cda';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=b0a6cda';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=b0a6cda';
-import { MidiOutput } from './midi.js?v=b0a6cda';
-import { MidiLearn } from './midi-learn.js?v=b0a6cda';
-import { MidiClockSync } from './midi-clock.js?v=b0a6cda';
-import { download, encodeMidi, encodeWav } from './files.js?v=b0a6cda';
+import { TH_PATTERNS } from './triphop.js?v=4210e1c';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=4210e1c';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=4210e1c';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=4210e1c';
+import { MidiOutput } from './midi.js?v=4210e1c';
+import { MidiLearn } from './midi-learn.js?v=4210e1c';
+import { MidiClockSync } from './midi-clock.js?v=4210e1c';
+import { download, encodeMidi, encodeWav } from './files.js?v=4210e1c';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -211,7 +211,7 @@ const noteTime = (track, note) => {
   const cycle = rows[state.tracks.findIndex(item => item.id === track.id)]?.cycle || 0;
   return renderedNoteTime(state, track, note, cycle) - cycle * track.bars * 4;
 };
-for (const style of STYLES) $('#style').add(new Option(style === 'Default' ? '(Empty)' : style, style));
+for (const style of STYLES) $('#style').add(new Option(style === 'Default' ? '(None)' : style, style));
 for (const pattern of TH_PATTERNS) $('#th-pattern').add(new Option(pattern.name, pattern.id));
 // Remembers which Trip Hop pattern was loaded and what it looked like, so any later edit reads as "Custom".
 let loadedPattern = null;
