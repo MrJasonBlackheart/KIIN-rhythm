@@ -346,7 +346,7 @@ export async function runUiTests(frame) {
     check('Selection lives in the sequencer, and empty selection hides the entire summary while leaving the randomizer enabled',
       !$('#target-panel') && Boolean($('.sequence-heading #note-select')) && !$('#randomize').disabled
       && $('#selection-summary').hidden && win.getComputedStyle($('#selection-summary')).display === 'none');
-    const setView = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelector(`.bar-square[data-bar="${bar}"]`).click();
+    const setView = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelector(`.bar-square[data-bar="${bar}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true }));
     const viewedBar = index => Number([...doc.querySelectorAll('.track')][index].querySelector('.bar-square.viewed').dataset.bar);
     const cells = index => [...doc.querySelectorAll('.track')][index].querySelectorAll('.step');
     const barButton = index => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-chip')[viewedBar(index)];
@@ -579,7 +579,7 @@ export async function runUiTests(frame) {
         captures === captureCount && same((await snapshot()).tracks.map(track => track.selectedSteps), retainedDrag)
         && win.getComputedStyle(cells(0)[0]).touchAction === 'auto' && cells(0)[0].classList.contains('selected'));
       $('#select-none').click(); $('#note-select').click();
-      const chip = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-chip')[bar];
+      const chip = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-square')[bar];
       pointer('pointerdown', chip(0, 0), point(chip(0, 0)));
       pointer('pointermove', surface, point(chip(0, 2)));
       pointer('pointermove', surface, point(chip(1, 1)));
@@ -596,9 +596,14 @@ export async function runUiTests(frame) {
       pointer('pointerdown', chip(0, 0), point(chip(0, 0)));
       pointer('pointermove', surface, point(chip(0, 2)));
       pointer('pointerup', win, point(chip(0, 2)));
-      check('Bar paint also erases whole bars without revisiting toggles', !(await snapshot()).tracks[0].selectedSteps.length && chip(1, 1).getAttribute('aria-pressed') === 'true');
+      check('Bar paint also erases whole bars without revisiting toggles', !(await snapshot()).tracks[0].selectedSteps.length && chip(1, 1).dataset.selected === 'true');
       setView(1, 1); $('#note-select').click();
       check('Dragged bar targets persist through bar navigation and mode toggles', [...cells(1)].every(cell => cell.classList.contains('selected')) && win.getComputedStyle($('.row-bars')).display === 'none');
+    $('#note-select').click();
+    const squareRow = [...doc.querySelectorAll('.track')][2], square = squareRow.querySelector('.bar-square[data-bar="0"]');
+    square.click();
+    check('In Select mode the bar squares select their bar and no bar strip is shown', square.dataset.selected !== 'false' && win.getComputedStyle(squareRow.querySelector('.row-bars')).display === 'none' && squareRow.querySelectorAll('.step.selected').length > 0);
+    square.click(); $('#note-select').click();
       $('#select-none').click(); setView(1, 0);
       check('Selection gestures and clear never edit notes', same((await snapshot()).tracks.map(track => track.notes), dragNotes));
     } finally {

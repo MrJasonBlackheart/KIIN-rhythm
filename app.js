@@ -1,11 +1,11 @@
-import { TH_PATTERNS } from './triphop.js?v=2103931';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=2103931';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=2103931';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=2103931';
-import { MidiOutput } from './midi.js?v=2103931';
-import { MidiLearn } from './midi-learn.js?v=2103931';
-import { MidiClockSync } from './midi-clock.js?v=2103931';
-import { download, encodeMidi, encodeWav } from './files.js?v=2103931';
+import { TH_PATTERNS } from './triphop.js?v=b0a6cda';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=b0a6cda';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=b0a6cda';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=b0a6cda';
+import { MidiOutput } from './midi.js?v=b0a6cda';
+import { MidiLearn } from './midi-learn.js?v=b0a6cda';
+import { MidiClockSync } from './midi-clock.js?v=b0a6cda';
+import { download, encodeMidi, encodeWav } from './files.js?v=b0a6cda';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -60,7 +60,8 @@ function refreshBarSquares(index) {
     square.setAttribute('aria-label', label);
     square.setAttribute('aria-pressed', String(inLoop));
     if (viewed) square.setAttribute('aria-current', 'true'); else square.removeAttribute('aria-current');
-    square.title = inLoop ? `Bar ${bar + 1}: click to view${bar ? `, ${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}-click to end the loop before it` : ''}` : `Bar ${bar + 1}: click to extend the loop to this bar`;
+    if (selecting && inLoop) square.title = `Bar ${bar + 1}: click to select its notes, Option/Alt-click to view it`;
+    else square.title = inLoop ? `Bar ${bar + 1}: click to view${bar ? `, ${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}-click to end the loop before it` : ''}` : `Bar ${bar + 1}: click to extend the loop to this bar`;
   });
 }
 function showPosition(tick) {
@@ -251,6 +252,7 @@ function buildRow(index) {
     action(square, 'click', event => {
       const track = state.tracks[index];
       cancelNoteHold(); closeNoteMenu(false);
+      if (selecting && !event.altKey) { if (bar < track.bars) { selectBar(state, bar, index); refreshTargets(); } return; }
       if (bar >= track.bars) {
         setLength(state, index, bar + 1);
         if (state.locked) engine.rewind();
@@ -496,6 +498,7 @@ function refreshTargets(updateSummary = true) {
       chip.disabled = bar >= track.bars;
       chip.setAttribute('aria-pressed', pressed(selectedInBar(track, bar, selectionUnits(state)), selectionUnits(state)));
       chip.classList.toggle('viewed', bar === track.editBar);
+      rows[index].barSquares[bar].dataset.selected = chip.getAttribute('aria-pressed');
     });
     rows[index].mute.setAttribute('aria-pressed', String(track.muted));
     rows[index].solo.setAttribute('aria-pressed', String(track.soloed));
@@ -607,7 +610,7 @@ function renderNotes(index) {
 
 const selectionSurface = $('#tracks');
 function selectionTarget(element, x) {
-  let button = element?.closest('.note-body, .step, .bar-chip');
+  let button = element?.closest('.note-body, .step, .bar-chip, .bar-square');
   if (!button || !selectionSurface.contains(button) || button.disabled) return null;
   const index = Number(button.closest('.track').dataset.track);
   const track = state.tracks[index];
@@ -615,8 +618,10 @@ function selectionTarget(element, x) {
     const bounds = rows[index].timeline.getBoundingClientRect();
     button = rows[index].steps[Math.max(0, Math.min(state.grid - 1, Math.floor((x - bounds.left) / bounds.width * state.grid)))];
   }
+  const isBar = button.classList.contains('bar-chip') || button.classList.contains('bar-square');
   const kind = button.classList.contains('note-body') ? 'note' : button.classList.contains('step') ? 'step' : 'bar';
-  const bar = button.classList.contains('bar-chip') ? Number(button.dataset.bar) : track.editBar;
+  const bar = isBar ? Number(button.dataset.bar) : track.editBar;
+  if (isBar && bar >= track.bars) return null;
   const positions = kind === 'note' ? [button.dataset.noteId] : kind === 'step' ? cellPositions(index, Number(button.dataset.step))
     : Array.from({ length: selectionUnits(state) }, (_, step) => bar * selectionUnits(state) + step);
   return { button, index, kind, positions };

@@ -78,11 +78,11 @@ export async function runTimelineTests(frame) {
       Math.abs(block.left - lane.left - 0.137 / 4 * lane.width) < 0.05 && Math.abs(block.width - 0.625 / 4 * lane.width) < 0.05);
     check('Cross-bar note marks its outgoing continuation', body('carry').parentElement.classList.contains('continues-right'));
     check('Notes running past the visible bar show no arrow glyph', ['::before', '::after'].every(pseudo => ['none', 'normal'].includes(win.getComputedStyle(body('carry').parentElement, pseudo).content)));
-    row(0).querySelector(`.bar-square[data-bar="${1}"]`).click();
+    row(0).querySelector(`.bar-square[data-bar="${1}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true }));
     const carried = body('carry').parentElement.getBoundingClientRect();
     check('Next bar renders the same note identity and truthful remaining duration',
       body('carry').parentElement.classList.contains('continues-left') && Math.abs(carried.width - lane.width / 4) < 0.05);
-    row(0).querySelector(`.bar-square[data-bar="${0}"]`).click(); change('#grid', 32);
+    row(0).querySelector(`.bar-square[data-bar="${0}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true })); change('#grid', 32);
     drag(body('grid-a'), 0.5);
     let edited = (await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a');
     check('Dragging the note body snaps to the selected 32nd grid and preserves duration', near(edited.time, 0.625) && near(edited.duration, 0.625) && captured === null);
@@ -132,7 +132,7 @@ export async function runTimelineTests(frame) {
     check('Short-note duration sliders retain useful fine-range travel', Number($('#note-duration').max) === 16);
     $('#close-note').click();
     for (const id of ['grid-a', 'grid-b', 'other-pitch', 'snare-a', 'snare-b']) body(id).click();
-    row(0).querySelector(`.bar-square[data-bar="${1}"]`).click(); body('grid-c').click();
+    row(0).querySelector(`.bar-square[data-bar="${1}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true })); body('grid-c').click();
     const beforeTie = await snapshot();
     check('Selection retains four notes across bars and tracks', beforeTie.tracks[0].selectedNotes.length === 4);
     check('Retained fine selection explicitly identifies its 32nd-note target units', $('#target-summary').textContent.includes('1/32 positions') && $('#randomize').title.includes('1/32 positions'));
@@ -209,7 +209,7 @@ export async function runTimelineTests(frame) {
     drag(body('grid-a').parentElement.querySelector('.resize-start'), -0.5);
     check('Dragging left beyond the source limit retains the visible end and does not erase a retained long gate',
       same((await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a'), beforeLimit.tracks[0].notes.find(note => note.id === 'grid-a')));
-    row(0).querySelector(`.bar-square[data-bar="${1}"]`).click();
+    row(0).querySelector(`.bar-square[data-bar="${1}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true }));
     check('Expired sounds do not leave long-gate note blocks in subsequent bars', !body('grid-a'));
     const groove = structuredClone(fixture);
     for (const track of groove.tracks) { track.notes = []; track.controllers = []; track.selectedSteps = []; track.selectedNotes = []; }
@@ -243,12 +243,12 @@ export async function runTimelineTests(frame) {
     for (const [swing, humanize] of [[0, 25], [0, 67], [0, 100], [60, 0], [60, 100], [0, 0]]) {
       slider('#swing', swing); slider('#humanize', humanize);
       for (const bar of [0, 1]) {
-        row(0).querySelector(`.bar-square[data-bar="${bar}"]`).click();
+        row(0).querySelector(`.bar-square[data-bar="${bar}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true }));
         check(`Swing ${swing}/Humanize ${humanize}, bar ${bar + 1}, exactly matches scheduled starts and clipped sound bounds`,
           await scheduledGeometry() && same((await snapshot()).tracks[0].notes, groove.tracks[0].notes));
       }
     }
-    row(0).querySelector(`.bar-square[data-bar="${0}"]`).click(); slider('#swing', 60); slider('#humanize', 100);
+    row(0).querySelector(`.bar-square[data-bar="${0}"]`).dispatchEvent(new win.MouseEvent('click', { bubbles: true, altKey: true })); slider('#swing', 60); slider('#humanize', 100);
     const stable = body('groove-middle').dataset.renderedTime;
     change('#grid', 64); change('#grid', 16);
     check('Groove rerenders stay deterministic without cumulative jitter or writing manual note times',

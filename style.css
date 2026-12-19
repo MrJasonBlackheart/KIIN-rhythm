@@ -54,10 +54,10 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .pattern-tools #select-none { min-width: 44px; min-height: 44px; padding: 0; border: 0; font-size: 12px; background: transparent; }
 .pattern-tools #select-none:hover { background: #d7dad0; }
 #note-select[aria-pressed="true"] { background: var(--orange); color: var(--ink); border-color: var(--orange); }
-#tracks.selecting .step, #tracks.selecting .bar-chip, #tracks.selecting .note-body { cursor: crosshair; touch-action: none; }
+#tracks.selecting .step, #tracks.selecting .bar-chip, #tracks.selecting .bar-square, #tracks.selecting .note-body { cursor: crosshair; touch-action: none; }
 .selection-drag { user-select: none; -webkit-user-select: none; }
 .lock { display: flex; gap: 8px; align-items: center; font-size: 11px; cursor: pointer; }
-.lock input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; border-radius: 2px; appearance: none; -webkit-appearance: none; border: 0; background: var(--paper); display: grid; place-content: center; }
+.lock input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; border-radius: 4px; appearance: none; -webkit-appearance: none; border: 1px solid var(--ink); background: var(--paper); display: grid; place-content: center; }
 .lock input::before { content: ""; width: 9px; height: 9px; transform: scale(0); background: #fff; clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%); }
 .lock input:checked { background: var(--ink); }
 .lock input:checked::before { transform: scale(1); }
@@ -96,7 +96,8 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .track-solo[aria-pressed="true"] { background: #d3b9a2; border-color: #8c7564; }
 .inaudible .voice-name { color: var(--muted); }
 .row-bars { display: none; }
-.selecting .row-bars { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 5px; margin-top: 6px; }
+.bar-square[data-selected="true"] { background: var(--orange); }
+.bar-square[data-selected="mixed"] { background: color-mix(in srgb, var(--orange) 45%, #d3d6cc); }
 .bar-chip { min-height: 24px; padding: 2px 0; font: 9px var(--mono); }
 .bar-chip.viewed { text-decoration: underline; text-underline-offset: 3px; }
 .time-lane { position: relative; height: 88px; margin: 0; }
@@ -344,3 +345,16 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 .fill-bar[hidden] { display: none; }
 .pointer-button { display: inline-grid; place-items: center; }
 .using-mouse :focus, .using-mouse :focus-visible { outline: none !important; }
+
+.groove-controls input[type=range], .master-control input { outline: none; border: 0; box-shadow: none; background: transparent; }
+.transport .groove-label, .transport > label:has(#swing), .transport > label:has(#humanize) { display: grid; grid-template-columns: 1fr auto; gap: 6px 15px; width: 120px; min-width: 120px; font: 10px var(--mono); }
+.transport > label:has(#swing) input, .transport > label:has(#humanize) input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--ink); }
+.transport > label:has(#swing) output, .transport > label:has(#humanize) output { color: #a63e23; }
+.groove-controls { gap: 8px; }
+#master, #swing, #humanize { -webkit-appearance: none; appearance: none; height: 16px; background: transparent; outline: none; }
+#master::-webkit-slider-runnable-track, #swing::-webkit-slider-runnable-track, #humanize::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #b5baad; }
+#master::-webkit-slider-thumb, #swing::-webkit-slider-thumb, #humanize::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--ink); box-shadow: none; }
+#master::-webkit-slider-thumb { background: var(--orange); }
+#master::-moz-range-track, #swing::-moz-range-track, #humanize::-moz-range-track { height: 4px; border-radius: 2px; background: #b5baad; }
+#master::-moz-range-thumb, #swing::-moz-range-thumb, #humanize::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
+#master::-moz-range-thumb { background: var(--orange); }

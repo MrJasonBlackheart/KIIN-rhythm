@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=2103931">
+  <link rel="stylesheet" href="./style.css?v=b0a6cda">
 </head>
 <body>
   <header class="topbar">
@@ -41,6 +41,9 @@
                 <label class="kit-control">KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
         <label class="kit-control style-control">GENRE<select id="style" aria-label="Randomization genre" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
         <label id="th-pattern-control" class="kit-control style-control" hidden>PATTERN<select id="th-pattern" aria-label="Trip Hop pattern" title="Load one of the six Trip Hop patterns with its tempo and swing. The dice then varies them."></select></label>
+        <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
+        <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
+        <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=b0a6cda" width="24" height="24" alt="" aria-hidden="true"></button>
         <label class="kit-control master-control">VOLUME<input id="master" type="range" min="0" max="100" value="100" aria-label="Master volume"></label>
       </div>
       <div id="fill-bar" class="fill-bar" hidden role="group" aria-label="Fills: trigger one to play over the pattern from the next bar">
@@ -56,11 +59,9 @@
       </div>
       <div id="panel-compose" class="view-panel" role="tabpanel" aria-labelledby="tab-compose">
       <div class="sequence-heading">
-        <div class="pattern-tools"><button id="note-select" class="pointer-button" aria-pressed="false" aria-label="Select" aria-controls="tracks"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 3l12 10.5h-6.2l3.4 6.7-2.6 1.3-3.4-6.8L6 18.5z" fill="currentColor"/></svg></button><label class="grid-control">Grid <select id="grid" aria-label="Timing grid"><option value="4">1/4</option><option value="8">1/8</option><option value="16" selected>1/16</option>        <option value="32">1/32</option><option value="64">1/64</option></select></label><label class="lock"><input id="snap" type="checkbox" checked> Snap to grid</label><span id="selection-summary" class="selection-summary" hidden><span id="target-summary" role="status" aria-live="polite"></span><button id="select-none" type="button" aria-label="Clear selection" title="Clear selection">X</button></span></div>
+        <div class="pattern-tools"><label class="grid-control">Grid <select id="grid" aria-label="Timing grid"><option value="4">1/4</option><option value="8">1/8</option><option value="16" selected>1/16</option>        <option value="32">1/32</option><option value="64">1/64</option></select></label><label class="lock"><input id="snap" type="checkbox" checked> Snap to grid</label><span id="selection-summary" class="selection-summary" hidden><span id="target-summary" role="status" aria-live="polite"></span><button id="select-none" type="button" aria-label="Clear selection" title="Clear selection">X</button></span></div>
         <div class="groove-controls">
-          <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
-          <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=2103931" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="note-select" class="pointer-button" aria-pressed="false" aria-label="Select" aria-controls="tracks"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 3l12 10.5h-6.2l3.4 6.7-2.6 1.3-3.4-6.8L6 18.5z" fill="currentColor"/></svg></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
         </div>
       </div>
@@ -191,6 +192,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=2103931"></script>
+  <script type="module" src="./app.js?v=b0a6cda"></script>
 </body>
 </html>
