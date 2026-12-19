@@ -428,3 +428,9 @@ input[type="range"] { touch-action: pan-y; }
 /* BPM: value right-aligned, then the BPM label 16px to its right. */
 .tempo { justify-content: flex-end; gap: 16px; }
 .tempo input { text-align: right; }
+
+/* MIDI mapping overlays are see-through tints; mapped controls get a solid outline and no text labels. */
+.midi-map-host .midi-map-arm { background: rgba(245, 110, 60, .28); border: 1px dashed var(--orange); }
+.midi-map-host .midi-map-arm.mapped { border-style: solid; border-width: 2px; }
+.midi-map-host .midi-map-arm[aria-pressed="true"] { background: rgba(245, 110, 60, .5); outline: 2px solid var(--ink); outline-offset: 1px; }
+#midi-last { color: #a63e23; }

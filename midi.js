@@ -1,4 +1,4 @@
-import { isTrackAudible } from './core.js?v=36f5a97';
+import { isTrackAudible } from './core.js?v=8bf15d8';
 
 export class MidiOutput {
   constructor(onChange, onError) {
@@ -32,7 +32,7 @@ export class MidiOutput {
 
   async connect() {
     if (!isSecureContext) throw new Error('Web MIDI needs HTTPS or localhost.');
-    if (!navigator.requestMIDIAccess) throw new Error('Web MIDI is unavailable in this browser. Use MIDI file export or a supporting desktop browser.');
+    if (!navigator.requestMIDIAccess) throw new Error('This browser does not support Web MIDI (Safari does not). Use Chrome, Edge or Opera on desktop; MIDI file export still works.');
     const access = await navigator.requestMIDIAccess({ sysex: false });
     this.flush();
     if (this.access) this.access.onstatechange = null;

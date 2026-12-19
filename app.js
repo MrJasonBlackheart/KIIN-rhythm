@@ -1,13 +1,13 @@
-import { TH_PATTERNS } from './triphop.js?v=36f5a97';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=36f5a97';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=36f5a97';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=36f5a97';
-import { MidiOutput } from './midi.js?v=36f5a97';
-import { loadKitSamples } from './kits.js?v=36f5a97';
-import { MidiLearn } from './midi-learn.js?v=36f5a97';
-import { MidiClockSync } from './midi-clock.js?v=36f5a97';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=36f5a97';
-import { download, encodeMidi, encodeWav } from './files.js?v=36f5a97';
+import { TH_PATTERNS } from './triphop.js?v=8bf15d8';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=8bf15d8';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=8bf15d8';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=8bf15d8';
+import { MidiOutput } from './midi.js?v=8bf15d8';
+import { loadKitSamples } from './kits.js?v=8bf15d8';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=8bf15d8';
+import { MidiClockSync } from './midi-clock.js?v=8bf15d8';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=8bf15d8';
+import { download, encodeMidi, encodeWav } from './files.js?v=8bf15d8';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -112,7 +112,9 @@ const midiLearn = new MidiLearn({
   },
   onError: error => notify(error.message, true),
   shouldIgnore: (input, data, timestamp) => fileBusy || midi.isOwnEcho(input, data, timestamp),
+  onActivity: (input, data) => { lastMidiMessage = `${input.name || 'MIDI input'}: ${describeMessage(data)}`; $('#midi-last').textContent = lastMidiMessage; },
 });
+let lastMidiMessage = '', midiProblem = '';
 const clock = new MidiClockSync({
   getTempo: () => state.tempo,
   onTempo: tempo => { engine.changeTempo(tempo); $('#tempo').value = state.tempo; refreshTargets(); refreshNoteMenu(); },
@@ -189,8 +191,12 @@ function refreshMidiMapping() {
   document.body.classList.toggle('midi-learning', midiLearn.learning);
   $('#midi-learn').setAttribute('aria-pressed', String(midiLearn.learning));
   $('#midi-learn-help').hidden = !midiLearn.learning;
-  const status = midiLearn.inputs.size ? `${midiLearn.inputs.size} MIDI input${midiLearn.inputs.size === 1 ? '' : 's'} connected.` : 'No MIDI input connected.';
+  const names = [...midiLearn.inputs.values()].map(input => input.name || input.id);
+  const status = names.length ? `${names.length} MIDI input${names.length === 1 ? '' : 's'} connected: ${names.join(', ')}.`
+    : midiProblem || (midi.access ? 'No MIDI input connected. Plug in a controller; it is picked up automatically.' : 'MIDI is not connected yet.');
   if ($('#midi-input-status').textContent !== status) $('#midi-input-status').textContent = status;
+  $('#midi-last').textContent = names.length ? lastMidiMessage || 'Last message: none yet. Move a knob or press a key.' : '';
+  if ($('#midi-info') && midi.access) refreshRoutes();
   for (const [target, control] of mappingControls) {
     const binding = midiLearn.bindings.find(binding => binding.target === target);
     const armed = midiLearn.armed === target, raw = midiLearn.values.get(target);
@@ -205,7 +211,8 @@ function refreshMidiMapping() {
     control.overlay.setAttribute('aria-label', `${control.label}: ${armed ? 'Move a MIDI control to learn. ' : ''}${description}. Click to ${binding ? 'relearn' : 'map'}.`);
     control.overlay.title = control.overlay.getAttribute('aria-label');
     control.source.textContent = '';
-    control.value.textContent = binding ? String(binding.number) : '';
+    control.value.textContent = '';
+    control.overlay.classList.toggle('mapped', Boolean(binding));
   }
 }
 const noteLength = (track, note) => soundLengths(state, track, engine.samples.get(track.id), rows[state.tracks.findIndex(item => item.id === track.id)]?.cycle || 0)(note);
@@ -1211,10 +1218,10 @@ function routes(select, value) {
 function refreshRoutes() {
   routes($('#midi-output'), state.midiOutput);
   $('#midi-info').textContent = midi.access
-    ? `MIDI permission granted. ${midi.outputs.length} connected output(s). Routing changes and Stop send note-off/panic cleanup.`
+    ? `MIDI permission granted. ${midiLearn.inputs.size} input(s)${midiLearn.inputs.size ? ` (${[...midiLearn.inputs.values()].map(input => input.name).join(', ')})` : ''}, ${midi.outputs.length} connected output(s). Routing changes and Stop send note-off/panic cleanup.`
     : !isSecureContext ? 'Live MIDI requires HTTPS or localhost. File export still works.'
       : navigator.requestMIDIAccess ? 'Live MIDI is not connected. Click Connect MIDI to request browser permission; audio and exports work without it.'
-        : 'Web MIDI is unavailable in this browser. MIDI file export works; try a supporting desktop browser for live ports.';
+        : 'This browser does not support Web MIDI (Safari does not). Use Chrome, Edge or Opera on desktop for live MIDI; MIDI file export still works.';
 }
 function controllerKind() {
   const bend = $('#controller-kind').value === 'bend';
@@ -1589,9 +1596,14 @@ action('#midi-learn', 'click', async () => {
   $('#midi-learn').disabled = true;
   try {
     engine.ensureContext().resume().catch(error => notify(`Audio could not be unlocked for MIDI transport: ${error.message}`, true));
+    midiProblem = '';
     await connectMidi();
     notify(midiLearn.inputs.size ? 'Choose an overlay, then move a MIDI knob or press a key.' : 'MIDI permission granted, but no input is connected. Attach a MIDI controller to learn controls.', !midiLearn.inputs.size);
-  } catch (error) { refreshRoutes(); throw new Error(`MIDI input connection failed (${error.name}): ${error.message}`); }
+  } catch (error) {
+    midiProblem = error.name === 'SecurityError' || error.name === 'NotAllowedError' ? 'MIDI permission was denied. Allow MIDI for this site in the browser address bar, then press Learn again.' : error.message;
+    refreshRoutes();
+    throw new Error(`MIDI input connection failed (${error.name}): ${error.message}`);
+  }
   finally { $('#midi-learn').disabled = false; refreshMidiMapping(); }
 });
 action('#midi-output', 'change', event => { changeMidiRoute(() => { state.midiOutput = event.target.value; }); notify('Collective MIDI destination changed; old notes were released.'); });

@@ -7,8 +7,8 @@ const validDefinition = item => item && typeof item.target === 'string' && item.
 // Absolute 7-bit CC and note input only. Attaching a midimessage listener
 // implicitly opens a Web MIDI input; permission and output ownership stay outside.
 export class MidiLearn {
-  constructor({ onValue = () => {}, onChange = () => {}, onError = () => {}, shouldIgnore = () => false } = {}) {
-    Object.assign(this, { onValue, onChange, onError, shouldIgnore });
+  constructor({ onValue = () => {}, onChange = () => {}, onError = () => {}, shouldIgnore = () => false, onActivity = () => {} } = {}) {
+    Object.assign(this, { onValue, onChange, onError, shouldIgnore, onActivity });
     this.bindings = [];
     this.learning = false;
     this.armed = null;
@@ -122,6 +122,8 @@ export class MidiLearn {
       };
       try {
         input.addEventListener('midimessage', handler);
+        // Some browsers leave a listener-only port closed until it is opened explicitly.
+        try { input.open?.()?.catch?.(() => {}); } catch { /* the listener still works on implicitly opened ports */ }
         this.inputs.set(id, input);
         this._handlers.set(id, handler);
         changed = true;
@@ -134,16 +136,18 @@ export class MidiLearn {
 
   _receive(input, event) {
     const data = event.data;
-    if (!data || data.length !== 3 || !Array.from(data).every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return;
+    if (!data || !data.length || !Array.from(data).every(byte => Number.isInteger(byte) && byte >= 0 && byte <= 255)) return;
     const [status, number, value] = data;
-    const kind = status & 0xf0;
-    if (![0x80, 0x90, 0xb0].includes(kind) || number > 127 || value > 127) return;
+    if (status >= 0xf8) return; // clock, active sensing and other real-time bytes never carry a control
     try {
       if (this.shouldIgnore(input, data, event.timeStamp)) return;
     } catch (error) {
       this.onError(error);
       return;
     }
+    this.onActivity(input, data);
+    const kind = status & 0xf0;
+    if (data.length !== 3 || ![0x80, 0x90, 0xb0].includes(kind) || number > 127 || value > 127) return;
     const type = kind === 0xb0 ? 'cc' : 'note';
     const raw = kind === 0x80 ? 0 : value;
     const source = { inputId: input.id, channel: (status & 0x0f) + 1, type, number };
@@ -169,5 +173,19 @@ export class MidiLearn {
     this.values.set(binding.target, raw);
     this.onValue(binding.target, raw, { type, rising, learned: Boolean(learned) });
     this.onChange({ reason: 'value', target: binding.target });
+  }
+}
+
+// Human-readable summary of a raw MIDI message for the live "last message" display.
+export function describeMessage(data) {
+  const [status = 0, a = 0, b = 0] = data, channel = (status & 0x0f) + 1;
+  switch (status & 0xf0) {
+    case 0x80: return `note off ${a} ch ${channel}`;
+    case 0x90: return b === 0 ? `note off ${a} ch ${channel}` : `note on ${a} velocity ${b} ch ${channel}`;
+    case 0xb0: return `CC ${a} = ${b} ch ${channel}`;
+    case 0xe0: return `pitch bend ch ${channel} (not mappable)`;
+    case 0xc0: return `program change ${a} ch ${channel} (not mappable)`;
+    case 0xa0: case 0xd0: return `pressure ch ${channel} (not mappable)`;
+    default: return `message 0x${status.toString(16)} (not mappable)`;
   }
 }
