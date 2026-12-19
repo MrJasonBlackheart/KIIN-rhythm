@@ -1,5 +1,6 @@
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=bb00925';
-export { STYLES } from './patterns.js?v=bb00925';
+import { TH_PATTERNS, ROLES } from './triphop.js?v=ddd6af5';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=ddd6af5';
+export { STYLES } from './patterns.js?v=ddd6af5';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -316,6 +317,28 @@ export function randomize(state, random = Math.random) {
     track.notes = notes;
     track.selectedNotes = notes.filter(note => track.selectedSteps.includes(noteStep(note, units))).map(note => note.id);
   }
+  return [...new Set(phrase.notices || [])];
+}
+
+// Writes a Trip Hop pattern to every active bar of the matching tracks and applies its tempo and swing.
+export function applyTripHopPattern(state, id) {
+  const pattern = TH_PATTERNS.find(item => item.id === id);
+  if (!pattern) throw new Error('Choose one of the six Trip Hop patterns.');
+  const tracks = new Map(state.tracks.filter(track => !isExtraTrack(track)).map(track => [track.id, track]));
+  for (const track of tracks.values()) track.notes = [];
+  for (const [role, velocities] of Object.entries(pattern.tracks)) {
+    const track = tracks.get(ROLES[role].voice);
+    if (!track) continue;
+    for (let bar = 0; bar < track.bars; bar++) velocities.forEach((velocity, step) => {
+      if (!velocity) return;
+      const base = voiceOf(track).pitch, note = makeNote(track, bar * 4 + step / 4, { velocity, pitch: base + ROLES[role].pitch });
+      track.notes.push(note);
+    });
+    track.selectedSteps = []; track.selectedNotes = [];
+  }
+  state.tempo = pattern.bpm;
+  state.swing = Math.round((pattern.swing - 0.5) * 100);
+  return pattern;
 }
 
 function noiseFor(seed, key) {

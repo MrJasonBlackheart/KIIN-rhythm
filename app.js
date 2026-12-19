@@ -1,9 +1,10 @@
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=bb00925';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=bb00925';
-import { MidiOutput } from './midi.js?v=bb00925';
-import { MidiLearn } from './midi-learn.js?v=bb00925';
-import { MidiClockSync } from './midi-clock.js?v=bb00925';
-import { download, encodeMidi, encodeWav } from './files.js?v=bb00925';
+import { TH_PATTERNS } from './triphop.js?v=ddd6af5';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=ddd6af5';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=ddd6af5';
+import { MidiOutput } from './midi.js?v=ddd6af5';
+import { MidiLearn } from './midi-learn.js?v=ddd6af5';
+import { MidiClockSync } from './midi-clock.js?v=ddd6af5';
+import { download, encodeMidi, encodeWav } from './files.js?v=ddd6af5';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -207,6 +208,8 @@ const noteTime = (track, note) => {
   return renderedNoteTime(state, track, note, cycle) - cycle * track.bars * 4;
 };
 for (const style of STYLES) $('#style').add(new Option(style, style));
+$('#th-pattern').add(new Option('Choose pattern', ''));
+for (const pattern of TH_PATTERNS) $('#th-pattern').add(new Option(`${pattern.id} ${pattern.name} (${pattern.bpm} BPM)`, pattern.id));
 
 const escapeHtml = text => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 function buildRow(index) {
@@ -1190,6 +1193,7 @@ function refresh() {
   $('#master').value = state.master;
   $('#global-kit').value = state.kit;
   $('#style').value = state.style;
+  $('#th-pattern-control').hidden = state.style !== 'Trip Hop';
   for (const name of ['swing', 'humanize']) { $(`#${name}`).value = state[name]; $(`#${name}-value`).textContent = `${state[name]}%`; }
   $('#export-bars').value = state.exportBars;
   $('#lock').setAttribute('aria-pressed', String(state.locked));
@@ -1232,14 +1236,26 @@ function randomizePattern(style, shownStyle = style) {
   const count = selectionCount(state), previousStyle = state.style;
   const tracks = new Set(state.tracks.filter(track => !count || track.selectedSteps.length).map(track => track.id));
   state.style = style;
-  try { randomize(state); }
+  let notices = [];
+  try { notices = randomize(state); }
   catch (error) { state.style = previousStyle; refresh(); throw error; }
   state.style = shownStyle;
   const updated = engine.refreshPattern(tracks);
   refresh();
   if (!updated) return;
   notify(count ? `${state.style}: randomized ${count} selected steps. Unselected notes are unchanged.` : `${state.style}: randomized all active bars on all eight rows.`);
+  if (notices.length) notify(`${state.style}: ${notices.join(' ')} (adjusted to keep the groove in genre)`);
 }
+action('#th-pattern', 'change', event => {
+  if (!event.target.value) return;
+  cancelNoteHold(); closeNoteMenu(false);
+  const pattern = applyTripHopPattern(state, event.target.value);
+  event.target.value = '';
+  engine.changeTempo(state.tempo);
+  engine.refreshPattern(new Set(state.tracks.map(track => track.id)));
+  refresh();
+  notify(`${pattern.id} ${pattern.name}: ${pattern.bpm} BPM, swing ${pattern.swing}. Press the dice for variations built on it.`);
+});
 action('#style', 'change', event => randomizePattern(event.target.value));
 for (const name of ['swing', 'humanize']) action(`#${name}`, 'input', event => {
   finishNoteGesture(null, true);

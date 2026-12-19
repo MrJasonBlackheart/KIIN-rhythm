@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=bb00925">
+  <link rel="stylesheet" href="./style.css?v=ddd6af5">
 </head>
 <body>
   <header class="topbar">
@@ -40,6 +40,7 @@
         <label class="tempo"><input id="tempo" type="number" min="40" max="240" step="1" value="108" aria-label="Tempo in beats per minute"><span>BPM</span></label>
                 <label class="kit-control">GLOBAL KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
         <label class="kit-control style-control">STYLE<select id="style" aria-label="Randomization style" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
+        <label id="th-pattern-control" class="kit-control style-control" hidden>PATTERN<select id="th-pattern" aria-label="Trip Hop pattern" title="Load one of the six Trip Hop patterns with its tempo and swing. The dice then varies them."></select></label>
         <label class="kit-control master-control">VOLUME<input id="master" type="range" min="0" max="100" value="100" aria-label="Master volume"></label>
       </div>
       <div class="view-tabs" role="tablist" aria-label="Views">
@@ -52,7 +53,7 @@
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=bb00925" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=ddd6af5" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
         </div>
       </div>
@@ -143,6 +144,7 @@
   <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-heading">
     <div class="note-popover-heading"><h2 id="guide-heading">Guide</h2><button id="close-guide" aria-label="Close guide">X</button></div>
     <p><strong>Sync.</strong> Set SYNC to MIDI clock, allow MIDI access, and pick the input carrying another app's clock (24 PPQN). Tempo follows it, Start/Continue/Stop control Play, and the BPM box is locked while synced. Browsers cannot join Ableton Link directly; use a bridge app that outputs Link as MIDI clock.</p>
+    <p><strong>Trip Hop.</strong> Choose the Trip Hop style, then pick one of six patterns (TH-01 to TH-06) to load it with its tempo and swing. The dice then seed from one of those six patterns and apply one or two genre-safe edits; any edit that would break the genre rules (step 1 kick, backbeat, ghost and hat limits) is repaired to the nearest valid value and reported.</p>
     <p><strong>Tracks.</strong> Use New Track under the last row to add up to 16 rows, each with a base sound (kit voice, pitch and randomize style) and its own name, MIDI channel, mutes, sends, loop length and uploaded sound. Added tracks have an &times; button to remove them; the eight built-in rows stay.</p>
     <p><strong>Record and mix.</strong> Each row has a Volume dial and the top bar has a master VOLUME slider. Arm Rec (every track records), press Play, then play a MIDI pad mapped to a row (in Map MIDI controls mode, select the row's name and press the pad) to record notes quantized to the grid; velocity sets level. While recording, moving Volume, Reverb or Delay records a line across that row that plays back. Clear recorded parameter changes is in the track popup when a row has any. Undo and Redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) cover edits, tracks and recordings.</p>
     <p><strong>Play.</strong> Press Play or Space to start and stop. Space keeps its normal behavior while editing controls. Set the tempo beside Play.</p>
@@ -154,6 +156,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=bb00925"></script>
+  <script type="module" src="./app.js?v=ddd6af5"></script>
 </body>
 </html>

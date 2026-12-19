@@ -1,3 +1,4 @@
+import { generateTripHopBar, toVoiceBar } from './triphop.js?v=ddd6af5';
 export const STYLES = ['Default', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free'];
 
 const beats = [0, 4, 8, 12];
@@ -129,22 +130,13 @@ export function generateStyleBar(style, bar, phrase, random) {
       add('low-tom', [alternate ? 10 : 14], 0.2, 52, 74);
       if (fill) add('clap', [14, 15], 0.4, 60, 86);
       break;
-    case 'Trip Hop':
-      add('kick', [0], 1, 97, 113);
-      add('kick', [8], 0.65, 78, 102);
-      add('kick', alternate ? [7, 11] : [3, 15], 0.3, 63, 88);
-      add('snare', [4], 1, 100, 116);
-      add('rim', [12], 1, 85, 103);
-      add('snare', [12], 0.25, 74, 95);
-      add('snare', [11, 15], 0.23, 24, 43);
-      add('closed-hat', offbeats, 0.8, 37, 56);
-      add('closed-hat', beats, 0.25, 28, 49);
-      add('closed-hat', [3, 7, 15], 0.12, 25, 44);
-      add('open-hat', [6, 14], 0.17, 52, 73);
-      add('low-tom', [9, 13], 0.15, 40, 63);
-      add('shaker', [3, 11], 0.2, 27, 46);
-      if (fill) add('snare', [13, 14, 15], 0.3, 30, 56);
+    case 'Trip Hop': {
+      // Seeded from one of the six spec patterns with 1-2 genre-safe edits; fills are never baked in.
+      const generated = generateTripHopBar(random, phrase);
+      phrase.notices = [...(phrase.notices || []), ...generated.notices];
+      for (const [voice, velocities] of Object.entries(toVoiceBar(generated.pattern))) pattern[voice] = velocities;
       break;
+    }
     case 'Dub': {
       const steppers = phrase.variant === 3;
       add('kick', steppers ? beats : [8], 1, steppers ? 92 : 103, steppers ? 103 : 119);

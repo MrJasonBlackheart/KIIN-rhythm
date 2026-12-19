@@ -115,3 +115,7 @@ With Node installed, `npm test` runs core checks and `npm run check` checks appl
 ## Bars
 
 Each row shows a 2 × 8 grid of 16 bar squares in place of the loop-length and view-bar menus. Dark squares are in the loop, light gray ones are not, the black outline is the viewed bar, and an orange underline is the bar currently playing. Click a gray square to extend the loop up to and including it (the loop is always the first N bars); click a dark square to view it; Cmd/Ctrl-click a dark square to end the loop before it (never below one bar). With Lock lengths on, loop changes apply to every row. Hidden notes are kept.
+
+## Trip Hop patterns
+
+`triphop.js` holds the six Trip Hop patterns (TH-01..06), the spec's validation rules (`validate`, `clampToValid`, `applyOp`) and the seeded generator used by the Trip Hop dice. The PATTERN menu (shown for the Trip Hop style) loads a pattern with its tempo and swing. Fills, per-note and per-track controls are planned next.

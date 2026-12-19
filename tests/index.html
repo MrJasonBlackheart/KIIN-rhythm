@@ -11,9 +11,10 @@
   import { runInterfaceTests } from './interface.test.js';
   import { runMidiLearnTests } from './midi-learn.test.js';
   import { runMidiClockTests } from './midi-clock.test.js';
+  import { runTripHopTests } from './triphop.test.js';
   import { encodeWav, encodeMidi } from '../files.js';
   import { MidiOutput } from '../midi.js';
-  const results = [...runTests(), ...runMidiLearnTests(), ...runMidiClockTests()];
+  const results = [...runTests(), ...runMidiLearnTests(), ...runMidiClockTests(), ...runTripHopTests()];
   const assert = (value, message) => { if (!value) throw new Error(message); };
   async function test(name, fn) { try { await fn(); results.push({ name, passed: true }); } catch (error) { results.push({ name, passed: false, error: error.message }); } }
   const renderedVoices = new Map();
