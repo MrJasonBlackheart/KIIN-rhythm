@@ -1,10 +1,11 @@
-import { TH_PATTERNS } from './triphop.js?v=0e279e3';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=0e279e3';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=0e279e3';
-import { MidiOutput } from './midi.js?v=0e279e3';
-import { MidiLearn } from './midi-learn.js?v=0e279e3';
-import { MidiClockSync } from './midi-clock.js?v=0e279e3';
-import { download, encodeMidi, encodeWav } from './files.js?v=0e279e3';
+import { TH_PATTERNS } from './triphop.js?v=2c8c669';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=2c8c669';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=2c8c669';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=2c8c669';
+import { MidiOutput } from './midi.js?v=2c8c669';
+import { MidiLearn } from './midi-learn.js?v=2c8c669';
+import { MidiClockSync } from './midi-clock.js?v=2c8c669';
+import { download, encodeMidi, encodeWav } from './files.js?v=2c8c669';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -64,6 +65,7 @@ function refreshBarSquares(index) {
 }
 function showPosition(tick) {
   currentTick = tick;
+  updateFillStatus();
   let changed = false;
   state.tracks.forEach((track, index) => {
     const cycle = tick === null ? 0 : Math.floor(tick / (track.bars * STEPS));
@@ -88,6 +90,7 @@ function updateTransport() {
 const midi = new MidiOutput(() => { refreshRoutes(); refreshSync(); if (pageActive) { midiLearn.attach(midi.access); clock.attach(midi.access); } }, error => notify(error.message, true));
 const engine = new DrumEngine(state, showPosition, error => { starting = false; updateTransport(); notify(error.message, true); }, midi);
 const mappingControls = new Map();
+const fillUi = { sig: '', editId: 'FL-01', status: '' };
 const midiLearn = new MidiLearn({
   onValue: (target, raw, meta) => {
     const control = mappingControls.get(target);
@@ -1242,6 +1245,7 @@ function refresh() {
   showPosition(currentTick);
   updateTransport();
   refreshNoteMenu();
+  renderFillBar();
 }
 
 action('#play', 'click', async () => {
@@ -1706,7 +1710,7 @@ function commitHistory() {
 async function restoreSnapshot(snapshot) {
   const next = structuredClone(snapshot), old = new Map(state.tracks.map(track => [track.id, track]));
   next.midiOutput = state.midiOutput; next.exportBars = state.exportBars;
-  const ids = next.tracks.map(track => track.id), valid = new Set(midiTargets(ids));
+  const ids = next.tracks.map(track => track.id), valid = new Set(midiTargets(ids, fillLibrary(next).map(fill => fill.id)));
   next.midiBindings = state.midiBindings.filter(binding => valid.has(binding.target));
   for (const track of next.tracks) {
     const before = old.get(track.id);
@@ -1756,6 +1760,137 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   $(event.shiftKey ? '#redo' : '#undo').click();
 });
+
+const ROLE_LABELS = { kick: 'Kick', snare: 'Snare', rim: 'Rim', clap: 'Clap', hat_c: 'Closed hat', hat_o: 'Open hat', shaker: 'Shaker', conga_lo: 'Conga lo', conga_hi: 'Conga hi', tom_hi: 'Tom hi', tom_mid: 'Tom mid', tom_lo: 'Tom lo', tom_floor: 'Tom floor', crash_rev: 'Reverse swell' };
+const FILL_CYCLE = [0, 100, 64, 32, 120];
+const findFill = id => fillLibrary(state).find(fill => fill.id === id);
+const editedFill = () => findFill(fillUi.editId) || findFill('FL-01');
+
+function renderFillBar() {
+  const library = fillLibrary(state);
+  const sig = JSON.stringify([library.map(fill => [fill.id, fill.name]), state.autoFill]);
+  if (sig !== fillUi.sig) {
+    fillUi.sig = sig;
+    for (const target of [...mappingControls.keys()]) if (target.startsWith('fill:')) mappingControls.delete(target);
+    const holder = $('#fill-buttons'); holder.replaceChildren();
+    for (const fill of library) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'fill-button'; button.dataset.fill = fill.id;
+      button.textContent = fill.builtin ? fill.id : fill.name;
+      button.title = `${fill.name}: plays over the pattern from the next bar`;
+      button.setAttribute('aria-label', `Fill ${fill.name}: play at the next bar`);
+      button.setAttribute('aria-pressed', 'false');
+      action(button, 'click', () => triggerFill(fill.id));
+      holder.append(button);
+      addMidiMapping(`fill:${fill.id}`, button, `Fill ${fill.name}`);
+    }
+    const pick = $('#auto-fill-id'); pick.replaceChildren(...library.map(fill => new Option(`${fill.builtin ? `${fill.id} ` : ''}${fill.name}`, fill.id)));
+    pick.value = state.autoFill.fillId; $('#auto-fill-every').value = String(state.autoFill.every);
+    refreshMidiMapping();
+    fillUi.status = '';
+  }
+  updateFillStatus();
+}
+function updateFillStatus() {
+  const { queued, playing } = engine.fillStatus();
+  const key = [...queued, '|', ...playing].join();
+  if (key === fillUi.status) return;
+  fillUi.status = key;
+  for (const button of document.querySelectorAll('.fill-button')) {
+    const id = button.dataset.fill;
+    button.classList.toggle('queued', queued.has(id)); button.classList.toggle('playing', playing.has(id));
+    button.setAttribute('aria-pressed', String(queued.has(id) || playing.has(id)));
+  }
+}
+function triggerFill(id) {
+  const fill = findFill(id);
+  if (!fill) throw new Error('That fill no longer exists.');
+  const added = ensureFillTracks(state, fill);
+  if (added.length) { buildAllRows(); refresh(); engine.updateAudibility(); }
+  const missing = [...new Set(fill.hits.map(hit => hit.role))].filter(role => role === 'crash_rev' && !state.tracks.some(track => track.voice === 'rev-swell'));
+  const start = engine.queueFill(structuredClone(fill));
+  updateFillStatus();
+  const when = engine.running ? `at bar ${start / 4 + 1}` : 'when you press Play';
+  notify(`${fill.name} queued ${when}.${added.length ? ` Added ${added.join(', ')} track${added.length > 1 ? 's' : ''}.` : ''}${missing.length ? ' The reverse swell was skipped: no free track.' : ''}`);
+}
+action('#auto-fill-every', 'change', event => { state.autoFill.every = Number(event.target.value); engine.refreshPattern(new Set(state.tracks.map(track => track.id))); notify(state.autoFill.every ? `Auto-fill: ${findFill(state.autoFill.fillId).name} on the last bar of every ${state.autoFill.every}.` : 'Auto-fill off.'); });
+action('#auto-fill-id', 'change', event => { state.autoFill.fillId = event.target.value; engine.refreshPattern(new Set(state.tracks.map(track => track.id))); });
+
+function renderFillEditor() {
+  const library = fillLibrary(state), fill = editedFill(), locked = Boolean(fill.builtin);
+  fillUi.editId = fill.id;
+  $('#fill-pick').replaceChildren(...library.map(item => new Option(`${item.builtin ? `${item.id} ` : ''}${item.name}`, item.id)));
+  $('#fill-pick').value = fill.id;
+  $('#fill-name').value = fill.name; $('#fill-name').disabled = locked;
+  for (const [id, value] of [['#fill-from', fill.from], ['#fill-to', fill.to]]) {
+    const select = $(id);
+    if (!select.options.length) for (let step = 1; step <= 16; step++) select.add(new Option(String(step), String(step)));
+    select.value = String(value); select.disabled = locked;
+  }
+  $('#fill-delete').disabled = locked;
+  $('#fill-new').disabled = state.fills.length >= FILL_LIMITS.user; $('#fill-duplicate').disabled = state.fills.length >= FILL_LIMITS.user;
+  const grid = $('#fill-grid'); grid.replaceChildren();
+  for (const role of FILL_ROLES) {
+    const clear = document.createElement('button');
+    clear.type = 'button'; clear.className = 'fill-clear'; clear.textContent = 'Clear'; clear.disabled = locked;
+    clear.setAttribute('aria-pressed', String(fill.clear.includes(role)));
+    clear.setAttribute('aria-label', `Clear the pattern's ${ROLE_LABELS[role]} inside the fill`);
+    action(clear, 'click', () => editFill(item => { item.clear = item.clear.includes(role) ? item.clear.filter(name => name !== role) : [...item.clear, role]; }));
+    const name = document.createElement('span'); name.className = 'fill-role'; name.textContent = ROLE_LABELS[role];
+    grid.append(name, clear);
+    for (let step = 1; step <= 16; step++) {
+      const hit = fill.hits.find(item => item.role === role && item.step === step);
+      const cell = document.createElement('button');
+      cell.type = 'button'; cell.className = 'fill-cell'; cell.dataset.role = role; cell.dataset.step = String(step);
+      cell.disabled = locked || step < fill.from || step > fill.to;
+      cell.dataset.vel = hit ? String(hit.vel) : '';
+      cell.style.setProperty('--vel', hit ? hit.vel / 127 : 0);
+      cell.setAttribute('aria-label', `${ROLE_LABELS[role]} step ${step}: ${hit ? `velocity ${hit.vel}` : 'empty'}`);
+      action(cell, 'click', () => editFill(item => {
+        const index = item.hits.findIndex(entry => entry.role === role && entry.step === step);
+        const current = index < 0 ? 0 : item.hits[index].vel, at = FILL_CYCLE.reduce((best, level, i) => Math.abs(level - current) < Math.abs(FILL_CYCLE[best] - current) ? i : best, 0);
+        const next = FILL_CYCLE[(at + 1) % FILL_CYCLE.length];
+        if (index >= 0) item.hits.splice(index, 1);
+        if (next) item.hits.push({ role, step, vel: next });
+      }));
+      grid.append(cell);
+    }
+  }
+}
+function editFill(change) {
+  const fill = state.fills.find(item => item.id === fillUi.editId);
+  if (!fill) throw new Error('Duplicate a built-in fill to edit it.');
+  change(fill);
+  fill.hits = fill.hits.filter(hit => hit.step >= fill.from && hit.step <= fill.to);
+  renderFillBar(); renderFillEditor();
+}
+function newFill(source) {
+  if (state.fills.length >= FILL_LIMITS.user) throw new Error(`A project can keep at most ${FILL_LIMITS.user} custom fills.`);
+  let n = 1;
+  while (findFill(`UF-${n}`)) n++;
+  const fill = source ? { ...structuredClone({ ...source, builtin: undefined }), id: `UF-${n}`, name: `${source.name} copy`.slice(0, FILL_LIMITS.name) } : { id: `UF-${n}`, name: `My fill ${n}`, from: 13, to: 16, clear: [], hits: [] };
+  delete fill.builtin;
+  state.fills.push(fill); fillUi.editId = fill.id;
+  renderFillBar(); renderFillEditor();
+}
+action('#edit-fills', 'click', () => { renderFillEditor(); $('#fill-dialog').showModal(); });
+action('#close-fills', 'click', () => { $('#fill-dialog').close(); $('#edit-fills').focus({ preventScroll: true }); });
+action('#fill-pick', 'change', event => { fillUi.editId = event.target.value; renderFillEditor(); });
+action('#fill-new', 'click', () => newFill(null));
+action('#fill-duplicate', 'click', () => newFill(editedFill()));
+action('#fill-delete', 'click', () => {
+  const fill = state.fills.find(item => item.id === fillUi.editId);
+  if (!fill) throw new Error('Built-in fills cannot be deleted.');
+  if (midiLearn.bindings.some(binding => binding.target === `fill:${fill.id}`)) midiLearn.unmap(`fill:${fill.id}`);
+  state.fills = state.fills.filter(item => item !== fill);
+  if (state.autoFill.fillId === fill.id) { state.autoFill.fillId = 'FL-01'; state.autoFill.every = 0; }
+  fillUi.editId = 'FL-01'; renderFillBar(); renderFillEditor();
+  notify(`${fill.name} deleted.`);
+});
+action('#fill-name', 'change', event => editFill(item => { const name = event.target.value.replace(/\s+/g, ' ').trim().slice(0, FILL_LIMITS.name); if (name) item.name = name; }));
+action('#fill-from', 'change', event => editFill(item => { item.from = Number(event.target.value); item.to = Math.max(item.to, item.from); }));
+action('#fill-to', 'change', event => editFill(item => { item.to = Number(event.target.value); item.from = Math.min(item.from, item.to); }));
+
 refreshMidiMapping();
 refresh();
 $('#master').value = state.master;

@@ -1,4 +1,4 @@
-import { generateTripHopBar, toVoiceBar } from './triphop.js?v=0e279e3';
+import { generateTripHopBar, toVoiceBar } from './triphop.js?v=2c8c669';
 export const STYLES = ['Default', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free'];
 
 const beats = [0, 4, 8, 12];

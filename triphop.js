@@ -47,6 +47,16 @@ export const TH_FILLS = [
   { id: 'FL-06', name: 'Open-Hat Breath', scope: [13, 16], clear: ['hat_c', 'hat_o', 'kick'], add: { hat_c: { 13: 78 }, hat_o: { 15: 78 }, kick: { 16: 80 } } },
 ];
 
+// Library fills: a step window (1-16), roles cleared inside it and hits added. Built-ins are never stored in projects.
+export function builtinFills() {
+  return TH_FILLS.map(fill => {
+    const hits = Object.entries(fill.add).flatMap(([role, byStep]) => Object.entries(byStep).map(([step, vel]) => ({ role, step: Number(step), vel })));
+    for (const send of fill.sends || []) for (const hit of hits) if (hit.role === 'snare' && hit.step === send.step) hit[send.target] = send.value;
+    return { id: fill.id, name: fill.name, from: fill.scope[0], to: fill.scope[1], clear: [...fill.clear], hits, builtin: true };
+  });
+}
+export const FILL_LIMITS = { name: 24, hits: 64, user: 24 };
+
 const HAT_TEMPLATES = {
   quarter: { 0: 70, 4: 62, 8: 68, 12: 60 },
   eighth: { 0: 90, 2: 58, 4: 82, 6: 58, 8: 88, 10: 58, 12: 82, 14: 58 },

@@ -125,3 +125,10 @@ Each row shows a 2 × 8 grid of 16 bar squares in place of the loop-length and v
 - Note popover: probability 0–100% (seeded, repeatable), micro-timing −30..+30 ms, flam (grace note 24 ms before at 55% velocity). Dragging a note shows its millisecond offset from the nearest grid step; with Snap on, offsets within ±30 ms are stored as micro-timing.
 - Track popup: tune −12..+12 st, decay 20–150%, swing amount 0–100% (scales global swing) and laid-back offset in ms. Trip Hop applies per-voice offsets.
 - Project format v9 (v2–8 load with neutral defaults). MIDI export includes micro/offset/flam but not tune/decay.
+
+## Fills (Trip Hop phase 1, C)
+
+- A **FILLS** bar above the views has one button per fill: the six built-ins FL-01..FL-06 plus your own. Pressing one queues it to play over the pattern from the **next bar** (orange = queued, green = playing); while stopped it is armed for the first bar. Fills are rendered on top of the pattern and never written into its bars. Each button is MIDI-mappable.
+- **Edit fills** opens the fill editor: step range (1-16), which parts the fill clears, and a hit grid (click cycles accent/medium/ghost/off). Built-ins are read-only; Duplicate to edit. Fills are saved in the project (v9, additive `fills` and `autoFill` fields).
+- Fills needing extra lanes (toms for FL-02, a Reverse swell for FL-04) add tracks automatically within the 16-track limit. Congas still share the Low tom voice.
+- The downbeat after a fill gets +5 kick velocity. Optional auto-fill (off by default) plays a chosen fill on the last bar of every 4 or 8; it is also included in MIDI/WAV export.

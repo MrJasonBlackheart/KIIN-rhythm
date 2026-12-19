@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS } from './triphop.js?v=0e279e3';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=0e279e3';
-export { STYLES } from './patterns.js?v=0e279e3';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=2c8c669';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=2c8c669';
+export { STYLES } from './patterns.js?v=2c8c669';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -57,12 +57,14 @@ export const VOICES = [
   { id: 'low-tom', name: 'Low tom', note: 'Low-end color', pitch: 45, duration: 1.5, hits: [11] },
   { id: 'rim', name: 'Rim', note: 'A dry accent', pitch: 37, duration: 0.25, hits: [2, 10] },
   { id: 'shaker', name: 'Shaker', note: 'Soft texture', pitch: 70, duration: 0.375, hits: [3, 7, 11, 15] },
+  { id: 'rev-swell', name: 'Reverse swell', note: 'Rising wash', pitch: 60, duration: 1, hits: [], extraOnly: true },
 ];
 export const MAX_TRACKS = 16;
 export const MAX_EXTRA_NAME = 24;
 const trackTargets = id => ['reverb', 'delay', 'volume', 'pan', 'mute', 'solo', 'pad'].map(control => `track:${id}:${control}`);
-export const midiTargets = ids => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'master', 'play', ...ids.flatMap(trackTargets)];
+export const midiTargets = (ids, fillIds = builtinFills().map(fill => fill.id)) => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'master', 'play', ...ids.flatMap(trackTargets), ...fillIds.map(id => `fill:${id}`)];
 export const MIDI_TARGETS = midiTargets(VOICES.map(voice => voice.id));
+export const fillLibrary = state => [...builtinFills(), ...(state.fills || [])];
 // Added tracks carry a base `voice` (sound, pitch, random patterns) and a `name`; built-in rows use their own id.
 export const voiceOf = track => VOICES.find(voice => voice.id === (track.voice || track.id));
 export const trackName = track => track.name || voiceOf(track).name;
@@ -85,7 +87,8 @@ export function createState(random = Math.random, { blank = false } = {}) {
     tempo: 108, locked: true, kit: '808', style: 'Default', swing: 0, humanize: 0, seed: 78213,
     snap: true, grid: 16, selectionResolution: 16, midiOutput: '', exportBars: 16, master: 100,
     effects: { ...DEFAULT_EFFECTS }, midiBindings: [],
-    tracks: VOICES.map((voice, index) => {
+    fills: [], autoFill: { every: 0, fillId: 'FL-01' },
+    tracks: VOICES.filter(voice => !voice.extraOnly).map((voice, index) => {
       const track = {
         id: voice.id, bars: 1, editBar: 0, selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
         channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, pan: 50, ...TRACK_DEFAULTS, automation: {}, notes: [], controllers: [],
@@ -375,8 +378,8 @@ export function renderedNoteTime(state, track, note, cycle) {
 }
 
 // The same deterministic rendering feeds live sound, MIDI, and offline exports.
-export function eventsInRange(state, from, to, tracks = state.tracks) {
-  const events = [];
+export function eventsInRange(state, from, to, tracks = state.tracks, manualFills = []) {
+  let events = [];
   for (const track of tracks) {
     const loop = track.bars * 4;
     for (let cycle = Math.max(0, Math.floor(from / loop)); cycle <= Math.floor(to / loop); cycle++) {
@@ -404,7 +407,67 @@ export function eventsInRange(state, from, to, tracks = state.tracks) {
       }
     }
   }
+  const instances = [...manualFills, ...autoFillInstances(state, from, to, manualFills)];
+  if (instances.length) events = applyFills(state, events, instances, tracks, from, to);
   return events.sort((a, b) => a.time - b.time || (a.kind === 'note' ? 1 : -1));
+}
+
+// Fills are rendered on top of the pattern and never written into note arrays.
+export function fillTrack(state, role) {
+  const { voice, lane } = ROLES[role];
+  return (lane && state.tracks.find(track => track.voice === voice && track.name === lane)) || state.tracks.find(track => track.id === voice) || null;
+}
+
+// Adds the lanes a fill needs (toms, reverse swell) when the 16-track limit allows. Returns the new track names.
+export function ensureFillTracks(state, fill) {
+  const added = [];
+  for (const role of new Set(fill.hits.map(hit => hit.role))) {
+    const { voice, lane } = ROLES[role];
+    if (!lane || state.tracks.some(track => track.voice === voice && track.name === lane)) continue;
+    if (state.tracks.length >= MAX_TRACKS) continue;
+    added.push(addTrack(state, voice, lane).name);
+  }
+  return added;
+}
+
+export function autoFillInstances(state, from, to, manual = []) {
+  const every = state.autoFill?.every;
+  if (!every) return [];
+  const fill = fillLibrary(state).find(item => item.id === state.autoFill.fillId);
+  if (!fill) return [];
+  const instances = [];
+  for (let bar = Math.max(0, Math.floor(from / 4) - 1); bar <= Math.floor(to / 4); bar++) {
+    if ((bar + 1) % every === 0 && !manual.some(item => item.start === bar * 4)) instances.push({ fill, start: bar * 4 });
+  }
+  return instances;
+}
+
+function applyFills(state, events, instances, tracks, from, to) {
+  const included = new Set(tracks.map(track => track.id));
+  const kick = fillTrack(state, 'kick');
+  for (const { fill, start } of instances) {
+    const begin = start + (fill.from - 1) / 4, end = start + fill.to / 4;
+    const cleared = new Set(fill.clear.map(role => fillTrack(state, role)?.id).filter(Boolean));
+    events = events.filter(event => !(event.kind === 'note' && cleared.has(event.trackId) && event.time >= begin && event.time < end));
+    // A fill leads into the next downbeat with a slightly stronger kick.
+    if (kick) for (const event of events) if (event.kind === 'note' && event.trackId === kick.id && !event.token.endsWith(':flam') && event.time >= start + 4 && event.time < start + 4.125) event.velocity = clamp(event.velocity + 5, 1, 127);
+    for (const hit of fill.hits) {
+      const track = fillTrack(state, hit.role);
+      if (!track || !included.has(track.id)) continue;
+      const loop = track.bars * 4, cycle = Math.floor(start / loop), key = `fill:${fill.id}:${start}:${hit.role}:${hit.step}`;
+      const note = { id: key, time: start - cycle * loop + (hit.step - 1) / 4, micro: 0 };
+      const time = renderedNoteTime(state, track, note, cycle);
+      if (time < from || time >= to) continue;
+      const voice = voiceOf(track);
+      const velocity = zoneSafe(hit.vel, Math.round(hit.vel + (noiseFor(state.seed + 1, key) * 2 - 1) * state.humanize / 10));
+      events.push({
+        id: key, time, pitch: voice.pitch + ROLES[hit.role].pitch, velocity, duration: voice.duration, trackId: track.id, kind: 'note', token: key,
+        level: taper(trackParam(track, 'volume', time)), pan: (trackParam(track, 'pan', time) - 50) / 50,
+        ...(hit.reverb !== undefined ? { reverb: hit.reverb } : {}), ...(hit.delay !== undefined ? { delay: hit.delay } : {}),
+      });
+    }
+  }
+  return events;
 }
 
 export function validateProject(value) {
@@ -415,7 +478,28 @@ export function validateProject(value) {
   const state = value.state;
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
   if (!Array.isArray(state.tracks) || state.tracks.length < 1 || state.tracks.length > MAX_TRACKS) fail(`between 1 and ${MAX_TRACKS} tracks are required.`);
-  const trackIds = state.tracks.map(track => track?.id), validTargets = new Set(midiTargets(trackIds.filter(id => typeof id === 'string')));
+  const rawFills = state.fills === undefined ? [] : state.fills;
+  if (!Array.isArray(rawFills) || rawFills.length > FILL_LIMITS.user) fail('invalid fills.');
+  const fillIds = new Set(builtinFills().map(fill => fill.id));
+  const fills = rawFills.map(fill => {
+    if (!fill || !/^UF-\d{1,4}$/.test(fill.id) || fillIds.has(fill.id) || !string(fill.name, FILL_LIMITS.name) || !fill.name.trim()
+      || !number(fill.from, 1, 16, true) || !number(fill.to, fill.from, 16, true)
+      || !Array.isArray(fill.clear) || new Set(fill.clear).size !== fill.clear.length || !fill.clear.every(role => FILL_ROLES.includes(role))
+      || !Array.isArray(fill.hits) || fill.hits.length > FILL_LIMITS.hits) fail('invalid fill.');
+    fillIds.add(fill.id);
+    const seen = new Set();
+    const hits = fill.hits.map(hit => {
+      if (!hit || !FILL_ROLES.includes(hit.role) || !number(hit.step, fill.from, fill.to, true) || !number(hit.vel, 1, 127, true)
+        || (hit.reverb !== undefined && !number(hit.reverb, 0, 100)) || (hit.delay !== undefined && !number(hit.delay, 0, 100)) || seen.has(`${hit.role}:${hit.step}`)) fail('invalid fill hit.');
+      seen.add(`${hit.role}:${hit.step}`);
+      return { role: hit.role, step: hit.step, vel: hit.vel, ...(hit.reverb !== undefined ? { reverb: hit.reverb } : {}), ...(hit.delay !== undefined ? { delay: hit.delay } : {}) };
+    });
+    return { id: fill.id, name: fill.name, from: fill.from, to: fill.to, clear: [...fill.clear], hits };
+  });
+  const rawAuto = state.autoFill === undefined ? { every: 0, fillId: 'FL-01' } : state.autoFill;
+  if (!rawAuto || ![0, 4, 8].includes(rawAuto.every) || !fillIds.has(rawAuto.fillId)) fail('invalid auto-fill.');
+  const autoFill = { every: rawAuto.every, fillId: rawAuto.fillId };
+  const trackIds = state.tracks.map(track => track?.id), validTargets = new Set(midiTargets(trackIds.filter(id => typeof id === 'string'), [...fillIds]));
   if (!Array.isArray(bindings) || bindings.length > validTargets.size) fail('invalid MIDI mappings.');
   const targets = new Set(), sources = new Set();
   const midiBindings = bindings.map(item => {
@@ -510,7 +594,7 @@ export function validateProject(value) {
     return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, ...tweak, automation, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
-  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };
+  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, fills, autoFill, tracks };
 }
 
 export function projectJSON(state) {

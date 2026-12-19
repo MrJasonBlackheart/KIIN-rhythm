@@ -318,3 +318,22 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 .note-flam { display: flex; gap: 8px; align-items: center; margin: 8px 0; font: 10px var(--mono); }
 .drag-readout { position: fixed; z-index: 60; padding: 3px 8px; border-radius: 6px; background: #1f2421; color: #fff; font: 600 12px var(--mono); pointer-events: none; transform: translate(12px, -34px); }
 .drag-readout[hidden] { display: none; }
+
+/* Fills */
+.fill-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 24px; border-bottom: 1px solid var(--line); }
+.fill-title { font: 12px var(--mono); color: var(--muted); letter-spacing: .08em; }
+.fill-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.midi-map-host .fill-button, .fill-button { min-height: 32px; padding: 4px 10px; font: 12px var(--mono); }
+.fill-button.queued { background: var(--orange); border-color: var(--orange); color: var(--ink); }
+.fill-button.playing { background: var(--green); border-color: var(--green); color: #fff; }
+.fill-dialog { max-width: min(980px, 96vw); }
+.fill-toolbar, .fill-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-block: 10px; }
+.fill-toolbar button, #close-fills { min-height: 32px; padding: 4px 12px; }
+.fill-help { font-size: 13px; color: var(--muted); margin: 8px 0; }
+.fill-grid { display: grid; grid-template-columns: 7rem 3.5rem repeat(16, minmax(1.4rem, 1fr)); gap: 3px; align-items: center; overflow-x: auto; }
+.fill-role { font: 12px var(--mono); }
+.fill-clear { min-height: 26px; padding: 0 6px; font: 11px var(--mono); }
+.fill-clear[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.fill-cell { min-width: 1.4rem; height: 26px; padding: 0; border-radius: var(--bar-radius); background: #fff; }
+.fill-cell[data-vel]:not([data-vel=""]) { background: color-mix(in srgb, var(--orange) calc(var(--vel) * 100%), #fff); border-color: var(--orange); }
+.fill-cell:disabled { opacity: .3; }

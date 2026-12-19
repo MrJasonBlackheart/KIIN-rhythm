@@ -1,5 +1,5 @@
 import { TH_PATTERNS, TH_FILLS, validate, applyOp, clampToValid, generateTripHopBar, toVoiceBar } from '../triphop.js';
-import { createState, applyTripHopPattern, randomize, voiceOf, makeNote, eventsInRange, renderedNoteTime, validateProject, projectJSON } from '../core.js';
+import { createState, applyTripHopPattern, randomize, voiceOf, makeNote, eventsInRange, renderedNoteTime, validateProject, projectJSON, fillLibrary, ensureFillTracks, fillTrack, addTrack } from '../core.js';
 
 export function runTripHopTests() {
   const results = [];
@@ -88,6 +88,48 @@ export function runTripHopTests() {
     const bad = JSON.parse(projectJSON(state)); bad.state.tracks[0].notes[0].micro = 50;
     let threw = false; try { validateProject(bad); } catch { threw = true; }
     assert(threw, 'Out-of-range micro-timing accepted');
+  });
+  const barEvents = (state, fills, from = 0, to = 12) => eventsInRange(state, from, to, state.tracks, fills).filter(event => event.kind === 'note');
+  test('A fill clears its parts only inside its window and adds hits without touching note arrays', () => {
+    const state = createState(seeded(1), { blank: true });
+    applyTripHopPattern(state, 'TH-01');
+    const before = JSON.stringify(state.tracks);
+    const fill = fillLibrary(state).find(item => item.id === 'FL-01');
+    const plain = barEvents(state, []), filled = barEvents(state, [{ fill, start: 0 }]);
+    assert(JSON.stringify(state.tracks) === before, 'Fill was baked into the pattern');
+    const snare = event => event.trackId === 'snare';
+    assert(filled.filter(snare).filter(event => event.time < 3).length === plain.filter(snare).filter(event => event.time < 3).length, 'Notes before the window changed');
+    assert(filled.filter(snare).filter(event => event.time >= 3 && event.time < 4).length === 4, 'Snare drag hits missing');
+    assert(plain.filter(snare).filter(event => event.time >= 4).length === filled.filter(snare).filter(event => event.time >= 4).length, 'Later bars changed');
+  });
+  test('The bar after a fill gets +5 kick velocity on its downbeat and auto-fill repeats deterministically', () => {
+    const state = createState(seeded(1), { blank: true });
+    applyTripHopPattern(state, 'TH-01');
+    const fill = fillLibrary(state).find(item => item.id === 'FL-03');
+    const kickAt = (events, time) => events.find(event => event.trackId === 'kick' && Math.abs(event.time - time) < 0.1)?.velocity;
+    const plain = barEvents(state, []), filled = barEvents(state, [{ fill, start: 0 }]);
+    assert(kickAt(filled, 4) === Math.min(127, kickAt(plain, 4) + 5), 'Downbeat boost missing');
+    state.autoFill = { every: 4, fillId: 'FL-03' };
+    const auto = eventsInRange(state, 0, 20), again = eventsInRange(state, 0, 20);
+    assert(JSON.stringify(auto) === JSON.stringify(again) && auto.some(event => event.token.startsWith('fill:FL-03:12:')), 'Auto-fill missing on the 4th bar');
+    assert(!auto.some(event => event.token.startsWith('fill:FL-03:0:') || event.token.startsWith('fill:FL-03:4:')), 'Auto-fill fired early');
+  });
+  test('Fills needing lanes create tom and reverse-swell tracks within the limit, and user fills validate and round-trip', () => {
+    const state = createState(seeded(1), { blank: true });
+    const library = fillLibrary(state);
+    assert(!state.tracks.some(track => track.voice === 'rev-swell'), 'Reverse swell must not be a default track');
+    const added = ensureFillTracks(state, library.find(item => item.id === 'FL-02')).concat(ensureFillTracks(state, library.find(item => item.id === 'FL-04')));
+    assert(added.length === 5 && fillTrack(state, 'tom_floor')?.name === 'Tom floor' && fillTrack(state, 'crash_rev')?.voice === 'rev-swell', `Lanes ${added}`);
+    assert(ensureFillTracks(state, library.find(item => item.id === 'FL-02')).length === 0, 'Lanes duplicated');
+    state.fills.push({ id: 'UF-1', name: 'Mine', from: 15, to: 16, clear: ['kick'], hits: [{ role: 'snare', step: 16, vel: 90, reverb: 50 }] });
+    state.autoFill = { every: 8, fillId: 'UF-1' };
+    const loaded = validateProject(JSON.parse(projectJSON(state)));
+    assert(JSON.stringify(loaded.fills) === JSON.stringify(state.fills) && loaded.autoFill.every === 8, 'Fills lost');
+    const bad = JSON.parse(projectJSON(state)); bad.state.fills[0].hits[0].step = 3;
+    let threw = false; try { validateProject(bad); } catch { threw = true; }
+    assert(threw, 'Hit outside the fill window accepted');
+    const old = JSON.parse(projectJSON(createState(seeded(1), { blank: true }))); delete old.state.fills; delete old.state.autoFill; old.version = 8;
+    assert(validateProject(old).fills.length === 0, 'Old projects must load without fills');
   });
   return results;
 }

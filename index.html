@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=0e279e3">
+  <link rel="stylesheet" href="./style.css?v=2c8c669">
 </head>
 <body>
   <header class="topbar">
@@ -43,6 +43,13 @@
         <label id="th-pattern-control" class="kit-control style-control" hidden>PATTERN<select id="th-pattern" aria-label="Trip Hop pattern" title="Load one of the six Trip Hop patterns with its tempo and swing. The dice then varies them."></select></label>
         <label class="kit-control master-control">VOLUME<input id="master" type="range" min="0" max="100" value="100" aria-label="Master volume"></label>
       </div>
+      <div id="fill-bar" class="fill-bar" role="group" aria-label="Fills: trigger one to play over the pattern from the next bar">
+        <span class="fill-title">FILLS</span>
+        <span id="fill-buttons" class="fill-buttons"></span>
+        <label class="kit-control">AUTO-FILL<select id="auto-fill-every" aria-label="Auto-fill every"><option value="0">Off</option><option value="4">Every 4 bars</option><option value="8">Every 8 bars</option></select></label>
+        <label class="kit-control"><span class="visually-hidden">Auto-fill</span><select id="auto-fill-id" aria-label="Auto-fill choice"></select></label>
+        <button id="edit-fills" type="button" aria-haspopup="dialog" aria-controls="fill-dialog">Edit fills</button>
+      </div>
       <div class="view-tabs" role="tablist" aria-label="Views">
         <button id="tab-compose" class="view-tab" role="tab" type="button" aria-selected="true" aria-controls="panel-compose">Compose</button>
         <button id="tab-effects" class="view-tab" role="tab" type="button" aria-selected="false" aria-controls="panel-effects" tabindex="-1">Effects</button>
@@ -53,7 +60,7 @@
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=0e279e3" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=2c8c669" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
         </div>
       </div>
@@ -136,6 +143,21 @@
     <div class="note-nudges"><button id="note-earlier" type="button">Earlier 5 ms</button><button id="note-later" type="button">Later 5 ms</button></div>
     <button id="delete-note" type="button">Delete this note</button>
   </div>
+  <dialog id="fill-dialog" class="guide-dialog fill-dialog" aria-labelledby="fill-dialog-heading">
+    <div class="note-popover-heading"><strong id="fill-dialog-heading">Fills</strong><button id="close-fills" type="button" aria-label="Close fills editor">Close</button></div>
+    <p class="fill-help">Fills play over the pattern from the next bar and are never written into its bars. The built-in six are read-only: duplicate one to edit.</p>
+    <div class="fill-toolbar">
+      <label>FILL<select id="fill-pick" aria-label="Fill to edit"></select></label>
+      <button id="fill-new" type="button">New</button><button id="fill-duplicate" type="button">Duplicate</button><button id="fill-delete" type="button">Delete</button>
+    </div>
+    <div class="fill-fields">
+      <label>NAME<input id="fill-name" type="text" maxlength="24" autocomplete="off"></label>
+      <label>FROM STEP<select id="fill-from" aria-label="First step the fill covers"></select></label>
+      <label>TO STEP<select id="fill-to" aria-label="Last step the fill covers"></select></label>
+    </div>
+    <p class="fill-help">Clear removes the pattern's notes for that part inside the step range. Click a cell to add or cycle a hit (ghost, soft, medium, accent, off).</p>
+    <div id="fill-grid" class="fill-grid" role="group" aria-label="Fill steps"></div>
+  </dialog>
   <dialog id="new-track-dialog" class="guide-dialog new-track-dialog" aria-labelledby="new-track-heading">
     <form id="new-track-form" method="dialog">
       <div class="note-popover-heading"><strong id="new-track-heading">New track</strong></div>
@@ -156,6 +178,7 @@
   <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-heading">
     <div class="note-popover-heading"><h2 id="guide-heading">Guide</h2><button id="close-guide" aria-label="Close guide">X</button></div>
     <p><strong>Sync.</strong> Set SYNC to MIDI clock, allow MIDI access, and pick the input carrying another app's clock (24 PPQN). Tempo follows it, Start/Continue/Stop control Play, and the BPM box is locked while synced. Browsers cannot join Ableton Link directly; use a bridge app that outputs Link as MIDI clock.</p>
+    <p><strong>Fills.</strong> The FILLS bar triggers a fill over the pattern from the next bar; Edit fills lets you build your own. Fills are never written into the pattern's bars.</p>
     <p><strong>Trip Hop.</strong> Choose the Trip Hop style, then pick one of six patterns (TH-01 to TH-06) to load it with its tempo and swing. The dice then seed from one of those six patterns and apply one or two genre-safe edits; any edit that would break the genre rules (step 1 kick, backbeat, ghost and hat limits) is repaired to the nearest valid value and reported.</p>
     <p><strong>Tracks.</strong> Use New Track under the last row to add up to 16 rows, each with a base sound (kit voice, pitch and randomize style) and its own name, MIDI channel, mutes, sends, loop length and uploaded sound. Added tracks have an &times; button to remove them; the eight built-in rows stay.</p>
     <p><strong>Record and mix.</strong> Each row has a Volume dial and the top bar has a master VOLUME slider. Arm Rec (every track records), press Play, then play a MIDI pad mapped to a row (in Map MIDI controls mode, select the row's name and press the pad) to record notes quantized to the grid; velocity sets level. While recording, moving Volume, Reverb or Delay records a line across that row that plays back. Clear recorded parameter changes is in the track popup when a row has any. Undo and Redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) cover edits, tracks and recordings.</p>
@@ -168,6 +191,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=0e279e3"></script>
+  <script type="module" src="./app.js?v=2c8c669"></script>
 </body>
 </html>

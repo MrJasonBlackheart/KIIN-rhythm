@@ -113,7 +113,7 @@ export async function runInterfaceTests(frame) {
       && $('#midi-learn').getAttribute('aria-pressed') === 'false');
     win.dispatchEvent(new win.Event('pageshow'));
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
-    check('Learn overlays cover only 63 supported controls and request no SysEx', doc.querySelectorAll('.midi-map-arm:not([hidden])').length === 63
+    check('Learn overlays cover only 69 supported controls and request no SysEx', doc.querySelectorAll('.midi-map-arm:not([hidden])').length === 69
       && !$('#save-project').closest('.midi-map-host') && !$('#randomize').closest('.midi-map-host') && requests.length === 1 && requests[0].sysex === false);
     const beforeArm = (await snapshot()).state;
     overlay('swing').click();

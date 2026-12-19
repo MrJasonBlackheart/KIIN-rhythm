@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=0e279e3';
-import { midiMessages } from './files.js?v=0e279e3';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=0e279e3';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=2c8c669';
+import { midiMessages } from './files.js?v=2c8c669';
+import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=2c8c669';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -244,6 +244,23 @@ export class DrumEngine {
     this.pendingOffs = [];
     this.scheduled = new Map();
     this.scheduledTracks = new Map();
+    this.fills = [];
+    this.armedFills = [];
+  }
+
+  // Queues a fill over the pattern from the next bar. While stopped it is armed for the first bar.
+  queueFill(fill) {
+    if (!this.running) { this.armedFills.push(fill); return 0; }
+    const start = Math.ceil(this.fromBeat / 4 - 1e-9) * 4;
+    this.fills.push({ fill, start });
+    return start;
+  }
+
+  // Fill ids that are waiting for the next bar or playing right now, by heard beat.
+  fillStatus() {
+    const beat = this.heardBeat, queued = new Set(this.armedFills.map(fill => fill.id)), playing = new Set();
+    for (const { fill, start } of this.fills) (beat < start ? queued : beat < start + 4 ? playing : new Set()).add(fill.id);
+    return { queued, playing };
   }
 
   ensureContext() {
@@ -318,6 +335,7 @@ export class DrumEngine {
     this.clearSound();
     this.anchorBeat = 0;
     this.fromBeat = 0;
+    this.fills = this.armedFills.splice(0).map(fill => ({ fill, start: 0 }));
     this.anchorTime = (this.context?.currentTime || 0) + 0.045;
     this.onPosition(null);
     if (this.running) this.schedule();
@@ -397,7 +415,7 @@ export class DrumEngine {
       const from = Math.max(this.fromBeat, currentBeat - LATE_GRACE_SECONDS / secondsPerBeat, 0);
       if (endBeat <= from) return;
       const tracks = this.state.tracks.filter(track => isTrackAudible(this.state, track));
-      const events = eventsInRange(this.state, from, endBeat, tracks).filter(event => !this.scheduled.has(event.token));
+      const events = eventsInRange(this.state, from, endBeat, tracks, this.fills).filter(event => !this.scheduled.has(event.token));
       const notes = events.filter(event => event.kind === 'note');
       this.effects ||= createEffects(this.context, this.master, this.state.effects);
       if (notes.length > 256 || this.sources.size + notes.length * 3 > 4096) throw new Error('Playback stopped: this passage is too dense for safe live audio. Reduce overlapping notes or sound durations; your project is unchanged.');
@@ -429,6 +447,7 @@ export class DrumEngine {
         this.midi?.send(this.state, message, performance.now() + Math.max(0, time - now) * 1000);
       }
       this.fromBeat = endBeat;
+      this.fills = this.fills.filter(item => item.start + 8 > currentBeat);
     } catch (error) {
       this.stop();
       this.onError(error);

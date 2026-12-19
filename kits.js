@@ -3,12 +3,12 @@ const pcm = new Map();
 const buffers = new WeakMap();
 const tau = Math.PI * 2;
 const lengths = {
-  '707': [0.42, 0.34, 0.32, 0.10, 0.62, 0.58, 0.11, 0.16],
-  '808': [1.45, 0.50, 0.45, 0.10, 0.85, 1.0, 0.12, 0.13],
-  '909': [0.80, 0.50, 0.40, 0.14, 0.80, 0.72, 0.11, 0.18],
+  '707': [0.42, 0.34, 0.32, 0.10, 0.62, 0.58, 0.11, 0.16, 1.2],
+  '808': [1.45, 0.50, 0.45, 0.10, 0.85, 1.0, 0.12, 0.13, 1.2],
+  '909': [0.80, 0.50, 0.40, 0.14, 0.80, 0.72, 0.11, 0.18, 1.2],
 };
-const voices = ['kick', 'snare', 'clap', 'closed-hat', 'open-hat', 'low-tom', 'rim', 'shaker'];
-const levels = [0.92, 0.62, 0.48, 0.24, 0.28, 0.68, 0.36, 0.20];
+const voices = ['kick', 'snare', 'clap', 'closed-hat', 'open-hat', 'low-tom', 'rim', 'shaker', 'rev-swell'];
+const levels = [0.92, 0.62, 0.48, 0.24, 0.28, 0.68, 0.36, 0.20, 0.34];
 const decay = (time, duration) => time < 0 ? 0 : Math.exp(-time / duration);
 
 function filter(type, frequency, q, rate) {
@@ -93,11 +93,14 @@ function synthesize(kit, voice) {
       const envelope = kit === '808' ? decay(t, 0.017) : kit === '707' ? decay(t, 0.020) + 0.22 * decay(t - 0.025, 0.010)
         : (1 - decay(t, 0.0015)) * (decay(t, 0.022) + 0.3 * decay(t - 0.034, 0.016));
       value = bright * envelope;
+    } else if (voice === 'rev-swell') {
+      const rise = (t / lengths[kit][index]) ** 2.5;
+      value = (filtered * 0.5 + bright * 0.8) * rise;
     }
     data[i] = dc(value) * Math.min(1, (data.length - 1 - i) / (rate * 0.005));
   }
   const bits = kit === '707' ? 127 : kit === '909' && hat ? 31 : 0;
-  const envelopeDecay = kit === '707' ? [0.09, 0.075, 0.07, 0.02, 0.15, 0.11, 0.015, 0.025][index]
+  const envelopeDecay = kit === '707' ? [0.09, 0.075, 0.07, 0.02, 0.15, 0.11, 0.015, 0.025, 50][index]
     : hat ? (voice === 'closed-hat' ? 0.027 : 0.16) : 1;
   let carrierPeak = 0;
   for (let i = 0; i < data.length; i++) carrierPeak = Math.max(carrierPeak, Math.abs(data[i] / (bits ? decay(i / rate, envelopeDecay) : 1)));
