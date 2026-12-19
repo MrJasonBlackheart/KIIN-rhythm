@@ -364,3 +364,7 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 #randomize, #note-select, #lock { border-color: transparent; }
 .lock-toggle[aria-pressed="true"] { background: transparent; color: var(--ink); border-color: transparent; }
 .lock-toggle[aria-pressed="true"] rect { fill: currentColor; }
+
+.view-tabs { padding-bottom: 0; align-items: flex-end; gap: 20px; }
+.view-tab { border: 0; border-bottom: 4px solid transparent; border-radius: 0; background: transparent; min-height: 40px; padding: 6px 4px; margin-bottom: -1px; }
+.view-tab[aria-selected="true"] { background: transparent; color: var(--ink); border-bottom-color: var(--orange); }
