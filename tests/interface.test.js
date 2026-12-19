@@ -88,8 +88,8 @@ export async function runInterfaceTests(frame) {
     frame.style.width = '1280px'; frame.style.height = '900px'; win.scrollTo(0, 0); await settle();
     Object.defineProperty(win.navigator, 'requestMIDIAccess', { configurable: true, value: async () => { throw new win.DOMException('Permission denied', 'NotAllowedError'); } });
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
-    check('MIDI icon lives in the settings menu; denied input permission is explicit, never a fake connection',
-      $('#midi-learn').closest('#settings-menu') && $('#message').classList.contains('error')
+    check('MIDI icon sits left of the cog in the top bar; denied input permission is explicit, never a fake connection',
+      $('#midi-learn').nextElementSibling === $('#settings') && !$('#midi-learn').closest('#settings-menu') && $('#message').classList.contains('error')
       && $('#message').textContent.includes('NotAllowedError') && $('#midi-input-status').textContent.includes('No MIDI input'));
     $('#midi-learn').click();
     class Port extends win.EventTarget {

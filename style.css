@@ -399,3 +399,8 @@ input[type="range"] { touch-action: pan-y; }
 /* BARS label starts at the first bar square: column 238.8px minus the 8x19.8px + 7x4.84px grid. */
 .ruler > .bar-labels { display: block; padding-left: calc(238.8px - (8 * 19.8px + 7 * 4.84px)); }
 #th-pattern-control[hidden] { display: none; }
+
+#undo[hidden], #redo[hidden] { display: none; }
+#midi-learn { min-width: 44px; min-height: 44px; border-color: transparent; background: transparent; }
+@media (hover: hover) { #midi-learn:hover { background: #d7dad0; } }
+#midi-learn[aria-pressed="true"] { background: var(--orange); }
