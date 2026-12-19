@@ -275,7 +275,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .record { color: #a33a1a; }
 .record.armed { background: var(--orange); border-color: var(--orange); color: var(--ink); animation: rec-pulse 1s steps(2, jump-none) infinite; }
 @keyframes rec-pulse { 50% { opacity: .65; } }
-.master-control { margin-left: auto; }
+.master-control { margin-left: 0; }
 .master-control input { width: 110px; accent-color: var(--orange); }
 .auto-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
 .auto-lines[hidden] { display: none; }
@@ -359,4 +359,8 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 #master::-moz-range-thumb, #swing::-moz-range-thumb, #humanize::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
 #master::-moz-range-thumb { background: var(--orange); }
 #note-select { margin-block: -6px; }
-.transport > label:has(#swing) { margin-left: 24px; }
+.transport > label:has(#swing) { margin-left: auto; }
+.pattern-tools { margin-left: -4px; }
+#randomize, #note-select, #lock { border-color: transparent; }
+.lock-toggle[aria-pressed="true"] { background: transparent; color: var(--ink); border-color: transparent; }
+.lock-toggle[aria-pressed="true"] rect { fill: currentColor; }

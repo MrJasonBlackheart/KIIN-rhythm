@@ -58,6 +58,14 @@ export async function runUiTests(frame) {
     const download = downloads.at(-1);
     return (await (await win.fetch(download.url)).json()).state;
   };
+  // Turning Select off now clears the selection, so tests that need a retained selection reload it from a saved project.
+  const toggleKeep = async () => {
+    if ($('#note-select').getAttribute('aria-pressed') !== 'true') { $('#note-select').click(); return; }
+    const saved = await snapshot();
+    $('#note-select').click();
+    upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: saved })], 'keep.json', { type: 'application/json' }));
+    await wait(() => !$('#project-file').disabled);
+  };
   const upload = (selector, file) => {
     const transfer = new win.DataTransfer();
     transfer.items.add(file);
@@ -146,7 +154,7 @@ export async function runUiTests(frame) {
       check('Multi-note cells display maximum velocity without mutating musical data',
         shades[3] === shades[2] && cells[3].getAttribute('aria-label').includes('maximum velocity 127')
         && same((await snapshot()).tracks[0].notes, fixture.tracks[0].notes));
-      $('#note-select').click(); cells[0].click(); cells[2].click();
+      await toggleKeep(); cells[0].click(); cells[2].click();
       const accent = orangeRgb;
       check('Soft and loud selected notes use the transport orange inset without replacing velocity shading',
         [cells[0], cells[2]].every(cell => win.getComputedStyle(bodyForCell(cell)).boxShadow.includes(accent) && win.getComputedStyle(bodyForCell(cell)).boxShadow.includes('inset'))
@@ -155,12 +163,12 @@ export async function runUiTests(frame) {
       check('Selected playback retains the inset note selection and separate orange playback line',
         win.getComputedStyle(bodyForCell(cells[0])).boxShadow.includes(accent)
         && win.getComputedStyle($('.playhead')).backgroundColor === accent && lightness(cells[0]) === shades[0]);
-      cells[0].classList.remove('current'); $('#select-none').click(); $('#note-select').click();
+      cells[0].classList.remove('current'); $('#select-none').click(); await toggleKeep();
       contextMenu(cells[0]); input('#note-velocity', 127);
       check('A contextual velocity slider immediately updates the existing cell shading',
         lightness(cells[0]) === shades[2] && (await snapshot()).tracks[0].notes.find(note => note.id === 'velocity-low').velocity === 127);
       $('#close-note').click();
-      $('#note-select').click(); cells[0].click(); cells[0].focus(); cells[0].classList.add('current');
+      await toggleKeep(); cells[0].click(); cells[0].focus(); cells[0].classList.add('current');
       check('Selection, playhead and keyboard focus preserve base velocity shading',
         cells[0].classList.contains('selected') && doc.activeElement === cells[0]
         && lightness(cells[0]) === shades[2] && (win.getComputedStyle(cells[0]).boxShadow !== 'none' || win.getComputedStyle(cells[0], '::before').boxShadow !== 'none'));
@@ -173,7 +181,7 @@ export async function runUiTests(frame) {
           && (generatedVelocity === 127 ? generatedShade === shades[2] : generatedShade > shades[2])
           && (generatedVelocity < 64 ? generatedShade > shades[1] : generatedVelocity === 64 ? generatedShade === shades[1] : generatedShade < shades[1])
           : !cells[0].classList.contains('active') && generatedShade > shades[0]);
-      $('#note-select').click();
+      await toggleKeep();
       fixture.snap = true;
       fixture.tracks[0].bars = 2;
       fixture.tracks[0].selectedSteps = [0, 3];
@@ -184,7 +192,7 @@ export async function runUiTests(frame) {
       check('Command-click opens the same note menu without toggling notes or changing targets',
         !commandClick(cells[0]) && !$('#note-popover').hidden && same(await snapshot(), beforeContext));
       $('#close-note').click();
-      $('#note-select').click();
+      await toggleKeep();
       const surface = $('#tracks'), capture = surface.setPointerCapture;
       let captures = 0;
       surface.setPointerCapture = () => { captures++; };
@@ -205,7 +213,7 @@ export async function runUiTests(frame) {
         check('Command-click on an empty cell creates neither a note nor a selection, including in Select mode',
           $('#note-popover').hidden && same(await snapshot(), beforeContext));
       } finally { surface.setPointerCapture = capture; }
-      $('#note-select').click();
+      await toggleKeep();
       const prevented = !contextMenu(cells[0]);
       cells[0].dispatchEvent(new win.MouseEvent('click', { bubbles: true, button: 2 }));
       check('Right-click opens a labelled nonmodal dialog with three real sliders, never toggling notes or selection',
@@ -402,7 +410,7 @@ export async function runUiTests(frame) {
         Math.abs(fake.beat - 20) < 1e-9 && Math.abs(heard - (20 - 0.51 * 2)) < 1e-9 && Math.abs(fake.heardBeat - (20 - 4 * 2)) < 1e-9, { beat: fake.beat, heard });
     }
     const notesBeforeSelection = (await snapshot()).tracks.map(track => track.notes);
-    $('#note-select').click();
+    await toggleKeep();
     check('Pressed Select matches the Play/Stop accent with contrasting text',
       win.getComputedStyle($('#note-select')).backgroundColor === orangeRgb
       && win.getComputedStyle($('#note-select')).color === win.getComputedStyle($('#settings')).color);
@@ -421,7 +429,7 @@ export async function runUiTests(frame) {
     check('Selection mode takes precedence over Shift-click editing', cells(0)[3].classList.contains('selected') && $('#note-popover').hidden && same((await snapshot()).tracks.map(track => track.notes), notesBeforeSelection));
     cells(0)[3].click();
     setView(0, 1); cells(0)[2].click();
-    $('#note-select').click();
+    await toggleKeep();
     const retained = (await snapshot()).tracks[0].selectedSteps;
     check('Selection survives bar views and turning Note select off', same(retained, [0, 1, 18]) && cells(0)[2].classList.contains('selected') && $('#note-select').getAttribute('aria-pressed') === 'false');
     cells(0)[2].click();
@@ -429,10 +437,10 @@ export async function runUiTests(frame) {
     cells(0)[2].click();
     setView(0, 0);
     check('Returning to a bar restores its visible target marks', cells(0)[0].classList.contains('selected') && cells(0)[1].classList.contains('selected') && !cells(0)[2].classList.contains('selected'));
-    $('#note-select').click(); $('#note-select').click();
+    await toggleKeep(); await toggleKeep();
     check('Repeated mode toggles retain exactly the same selection', same((await snapshot()).tracks[0].selectedSteps, retained));
     const beforeClear = await snapshot();
-    $('#note-select').click();
+    await toggleKeep();
     $('#select-none').focus();
     $('#select-none').click();
     check('Trailing X clears targets, never notes or Select mode, and returns keyboard focus when hidden',
@@ -440,7 +448,7 @@ export async function runUiTests(frame) {
       && same((await snapshot()).tracks.map(track => track.notes), beforeClear.tracks.map(track => track.notes))
       && !$('.step.selected') && $('#note-select').getAttribute('aria-pressed') === 'true'
       && $('#selection-summary').hidden && doc.activeElement === $('#note-select'));
-    $('#note-select').click();
+    await toggleKeep();
     setView(0, 1); barButton(0).click();
     setView(0, 2); barButton(0).click();
     setView(1, 1); barButton(1).click();
@@ -448,7 +456,7 @@ export async function runUiTests(frame) {
     check('Selected bar buttons use the same orange and contrasting text as Play/Stop',
       win.getComputedStyle(barButton(0)).backgroundColor === orangeRgb
       && win.getComputedStyle(barButton(0)).color === win.getComputedStyle($('#settings')).color);
-    setView(1, 0); $('#note-select').click(); cells(1)[0].click(); $('#note-select').click();
+    setView(1, 0); await toggleKeep(); cells(1)[0].click(); await toggleKeep();
     check('Partial bars have distinct accessible selection state', barButton(1).getAttribute('aria-pressed') === 'mixed' && cells(1)[0].classList.contains('selected'));
     check('Partially selected bars retain the orange border with a distinct lighter fill',
       win.getComputedStyle(barButton(1)).borderTopColor === orangeRgb
@@ -507,13 +515,13 @@ export async function runUiTests(frame) {
         && same(track.notes.filter(note => note.time >= track.bars * 4), allRandomized.tracks[i].notes.filter(note => note.time >= track.bars * 4))));
     change('#style', 'Backbeat');
     const allStyled = await snapshot();
-    $('#note-select').click();
+    await toggleKeep();
     for (let index = 0; index < 8; index++) barButton(index).click();
     check('Row bar selection respects each independent view bar', (await snapshot()).tracks.every(track => track.selectedSteps.length === 16 && track.selectedSteps.every(step => Math.floor(step / 16) === track.editBar)));
     for (const chip of doc.querySelectorAll('.bar-chip:not([hidden])')) if (chip.getAttribute('aria-pressed') !== 'true') chip.click();
     check('Row bar controls select all active bars without broadening inactive targets', (await snapshot()).tracks.every(track => track.selectedSteps.length === track.bars * 16));
     for (const chip of doc.querySelectorAll('.bar-chip[aria-pressed="true"]')) chip.click();
-    $('#note-select').click();
+    await toggleKeep();
     check('Row bar controls clear selections without changing notes', (await snapshot()).tracks.every(track => !track.selectedSteps.length) && same((await snapshot()).tracks.map(track => track.notes), allStyled.tracks.map(track => track.notes)));
     const surface = $('#tracks');
     const capture = { set: surface.setPointerCapture, has: surface.hasPointerCapture, release: surface.releasePointerCapture };
@@ -527,7 +535,7 @@ export async function runUiTests(frame) {
     surface.releasePointerCapture = () => { captured = null; releases++; };
     try {
       frame.style.cssText = 'position:fixed;left:0;top:0;width:1100px;height:900px;border:0;z-index:100';
-      $('#note-select').click();
+      await toggleKeep();
       cells(0)[0].scrollIntoView({ block: 'start' });
       check('Pointer selection uses actual visible cell hit testing', doc.elementFromPoint(...Object.values(point(cells(0)[0]))) === cells(0)[0]);
       const dragNotes = (await snapshot()).tracks.map(track => track.notes);
@@ -572,13 +580,13 @@ export async function runUiTests(frame) {
       pointer('pointerdown', cells(0)[2], point(cells(0)[2]));
       pointer('pointerup', win, { clientX: -30, clientY: -30 });
       check('Release outside the sequencer releases capture and restores the normal cursor', captured === null && !doc.body.classList.contains('selection-drag'));
-      $('#note-select').click();
+      await toggleKeep();
       const captureCount = captures, retainedDrag = (await snapshot()).tracks.map(track => track.selectedSteps);
       pointer('pointerdown', cells(0)[3], point(cells(0)[3])); pointer('pointerup', win, point(cells(0)[3]));
       check('Mode-off gestures are not captured and retained selection remains visible',
         captures === captureCount && same((await snapshot()).tracks.map(track => track.selectedSteps), retainedDrag)
         && win.getComputedStyle(cells(0)[0]).touchAction === 'auto' && cells(0)[0].classList.contains('selected'));
-      $('#select-none').click(); $('#note-select').click();
+      $('#select-none').click(); await toggleKeep();
       const chip = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-square')[bar];
       pointer('pointerdown', chip(0, 0), point(chip(0, 0)));
       pointer('pointermove', surface, point(chip(0, 2)));
@@ -597,13 +605,14 @@ export async function runUiTests(frame) {
       pointer('pointermove', surface, point(chip(0, 2)));
       pointer('pointerup', win, point(chip(0, 2)));
       check('Bar paint also erases whole bars without revisiting toggles', !(await snapshot()).tracks[0].selectedSteps.length && chip(1, 1).dataset.selected === 'true');
-      setView(1, 1); $('#note-select').click();
+      setView(1, 1); await toggleKeep();
       check('Dragged bar targets persist through bar navigation and mode toggles', [...cells(1)].every(cell => cell.classList.contains('selected')) && win.getComputedStyle($('.row-bars')).display === 'none');
-    $('#note-select').click();
+    await toggleKeep();
     const squareRow = [...doc.querySelectorAll('.track')][2], square = squareRow.querySelector('.bar-square[data-bar="0"]');
     square.click();
     check('In Select mode the bar squares select their bar and no bar strip is shown', square.dataset.selected !== 'false' && win.getComputedStyle(squareRow.querySelector('.row-bars')).display === 'none' && squareRow.querySelectorAll('.step.selected').length > 0);
-    square.click(); $('#note-select').click();
+    $('#note-select').click();
+    check('Turning Select off clears the whole selection', !(await snapshot()).tracks.some(track => track.selectedSteps.length || track.selectedNotes.length));
       $('#select-none').click(); setView(1, 0);
       check('Selection gestures and clear never edit notes', same((await snapshot()).tracks.map(track => track.notes), dragNotes));
     } finally {
@@ -613,7 +622,7 @@ export async function runUiTests(frame) {
     }
     // Let queued resize/scroll dismissal settle before opening a fresh menu.
     await new Promise(resolve => setTimeout(resolve, 50));
-    $('#note-select').click(); cells(0)[0].click(); cells(0)[1].click(); $('#note-select').click();
+    await toggleKeep(); cells(0)[0].click(); cells(0)[1].click(); await toggleKeep();
     for (const [id, value] of [['#swing', 43], ['#humanize', 67]]) {
       $(id).value = String(value);
       $(id).dispatchEvent(new win.Event('input', { bubbles: true }));
