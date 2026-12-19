@@ -98,7 +98,7 @@ export async function runUiTests(frame) {
         && solo.right <= right + 0.1;
     });
     check('All eight names are 14px with mute left of solo, centered on the name', instrumentLayout());
-    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .note-body')).every(button => {
+    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .note-body, .view-tab')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
     });
@@ -293,7 +293,7 @@ export async function runUiTests(frame) {
       cells[1].dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
       check('Long press leaves scrolling enabled and suppresses native context plus the trailing synthetic click',
         scrollAllowed && !$('#note-popover').hidden && same(await snapshot(), touchBefore)
-        && win.getComputedStyle(cells[1]).touchAction === 'auto');
+        && win.getComputedStyle(cells[1]).touchAction === 'manipulation');
       $('#close-note').click();
       touch('pointerdown'); await wait(() => !$('#note-popover').hidden);
       touch('pointercancel', win);
@@ -585,7 +585,7 @@ export async function runUiTests(frame) {
       pointer('pointerdown', cells(0)[3], point(cells(0)[3])); pointer('pointerup', win, point(cells(0)[3]));
       check('Mode-off gestures are not captured and retained selection remains visible',
         captures === captureCount && same((await snapshot()).tracks.map(track => track.selectedSteps), retainedDrag)
-        && win.getComputedStyle(cells(0)[0]).touchAction === 'auto' && cells(0)[0].classList.contains('selected'));
+        && win.getComputedStyle(cells(0)[0]).touchAction === 'manipulation' && cells(0)[0].classList.contains('selected'));
       $('#select-none').click(); await toggleKeep();
       const chip = (index, bar) => [...doc.querySelectorAll('.track')][index].querySelectorAll('.bar-square')[bar];
       pointer('pointerdown', chip(0, 0), point(chip(0, 0)));

@@ -1,11 +1,12 @@
-import { TH_PATTERNS } from './triphop.js?v=189f275';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=189f275';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=189f275';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=189f275';
-import { MidiOutput } from './midi.js?v=189f275';
-import { MidiLearn } from './midi-learn.js?v=189f275';
-import { MidiClockSync } from './midi-clock.js?v=189f275';
-import { download, encodeMidi, encodeWav } from './files.js?v=189f275';
+import { TH_PATTERNS } from './triphop.js?v=d272311';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=d272311';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=d272311';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=d272311';
+import { MidiOutput } from './midi.js?v=d272311';
+import { MidiLearn } from './midi-learn.js?v=d272311';
+import { MidiClockSync } from './midi-clock.js?v=d272311';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=d272311';
+import { download, encodeMidi, encodeWav } from './files.js?v=d272311';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -249,8 +250,12 @@ function buildRow(index) {
     const square = document.createElement('button');
     square.type = 'button'; square.className = 'bar-square'; square.dataset.bar = String(bar);
     row.querySelector('.bar-grid').append(square);
+    let longPressed = false;
+    onLongPress(square, () => { square.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: selecting, metaKey: !selecting })); longPressed = true; });
+    square.addEventListener('pointerdown', () => { longPressed = false; });
     action(square, 'click', event => {
       const track = state.tracks[index];
+      if (event.isTrusted && longPressed) { longPressed = false; return; }
       cancelNoteHold(); closeNoteMenu(false);
       if (selecting && !event.altKey) { if (bar < track.bars) { selectBar(state, bar, index); refreshTargets(); } return; }
       if (bar >= track.bars) {
@@ -296,6 +301,7 @@ function buildRow(index) {
     label.append(caption, dial); sends.append(label);
     action(dial, 'pointerdown', event => beginEffectGesture(event, index, effect, dial));
     action(dial, 'dblclick', event => { event.preventDefault(); setTrackSend(index, effect, DIAL_DEFAULTS[effect]); });
+    onDoubleTap(dial, () => setTrackSend(index, effect, DIAL_DEFAULTS[effect]));
     action(dial, 'keydown', event => {
       const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[event.key];
       if (!direction && !['Home', 'End'].includes(event.key)) return;
@@ -1459,7 +1465,9 @@ for (const [name, field, min, max] of [['tune', 'tune', -12, 12], ['decay', 'dec
     engine.refreshPattern(new Set([track.id]));
     refreshVoiceControls(track);
   });
-  action(`#track-${name}`, 'dblclick', () => { const track = editedTrack(); track[field] = { tune: 0, decay: 100, swingAmt: 100, offset: 0 }[field]; engine.refreshPattern(new Set([track.id])); refreshVoiceControls(track); });
+  const resetField = () => { const track = editedTrack(); track[field] = { tune: 0, decay: 100, swingAmt: 100, offset: 0 }[field]; engine.refreshPattern(new Set([track.id])); refreshVoiceControls(track); };
+  action(`#track-${name}`, 'dblclick', resetField);
+  onDoubleTap($(`#track-${name}`), resetField);
 }
 action('#controllers', 'change', event => { controllerId = event.target.value; refreshControllerFields(); });
 action('#controller-kind', 'change', () => { controllerKind(); $('#controller-value').value = $('#controller-kind').value === 'bend' ? 0 : 64; });
@@ -1908,3 +1916,4 @@ refreshMidiMapping();
 refresh();
 $('#master').value = state.master;
 refreshHistoryButtons();
+unlockAudioOnFirstGesture(() => engine.ensureContext().resume().catch(() => {}));

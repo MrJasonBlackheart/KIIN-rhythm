@@ -367,4 +367,26 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 
 .view-tabs { padding-bottom: 0; align-items: flex-end; gap: 20px; }
 .view-tab { border: 0; border-bottom: 4px solid transparent; border-radius: 0; background: transparent; min-height: 40px; padding: 6px 4px; margin-bottom: -1px; }
-.view-tab[aria-selected="true"] { background: transparent; color: var(--ink); border-bottom-color: var(--orange); }
+.view-tab[aria-selected="true"] { background: transparent; color: var(--ink); border-bottom-color: var(--ink); }
+
+/* Touch / iPad */
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+button, select, label, input, .step, .note-body, .bar-square, .view-tab { touch-action: manipulation; }
+button, .step, .note-body, .bar-square, .send-dial { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+input[type="range"] { touch-action: pan-y; }
+#tracks.selecting .step, #tracks.selecting .note-body, #tracks.selecting .bar-square { touch-action: none; }
+.track-controls button::after, .bar-square::after { content: ""; position: absolute; }
+.track-controls button { position: relative; }
+.track-controls button::after { inset: -10px -3px; }
+.bar-square::after { inset: -5px -2px; }
+@media (pointer: coarse) {
+  .resize-handle { width: 22px; pointer-events: auto; }
+  .resize-handle::after { opacity: 1; left: 10px; }
+  .resize-start { left: -11px; } .resize-end { right: -11px; }
+  .pattern-tools button, .grid-control select, .kit-control select, .panel select, .panel input:not([type="checkbox"]), .panel button, .project-actions button, .button-row button, #snap { min-height: 44px; }
+  input[type="range"] { min-height: 44px; }
+}
+@media (hover: hover) {
+  .lock-toggle[aria-pressed="true"] { cursor: pointer; }
+  .lock-toggle[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--orange) 18%, transparent); color: var(--orange); }
+}

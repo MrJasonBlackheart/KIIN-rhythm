@@ -140,3 +140,10 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 ## Last-phase list
 
 - Redesign Fills placement and UX. The Fills bar (`#fill-bar`, fill editor dialog, auto-fill) is hidden for now; its code, data and project fields are intact.
+
+## Touch / iPad and native-port notes
+- All interaction uses Pointer Events. `input.js` holds DOM-only gesture helpers (`onLongPress`, `onDoubleTap`, `unlockAudioOnFirstGesture`); `audio.js`/`core.js` have no DOM dependency, so a native port can reuse the scheduling/pattern model and replace `input.js` and `app.js` rendering.
+- Long-press (500 ms) on a bar square = Cmd-click (shorten loop) or, in Select mode, Alt-click (view bar). Long-press on a note/cell opens the note editor; double-tap resets dials and track-popup sliders; pinch zooms the grid.
+- CSS: `touch-action: manipulation` on controls (no double-tap zoom), `none` on dials and, in Select mode, on steps/notes/bar squares; coarse pointers get always-active 22px resize handles and 44px min-height controls; small buttons/bar squares have enlarged invisible hit areas.
+- The first touch/click/key resumes the AudioContext. iOS note: the hardware silent switch still mutes Web Audio.
+- Native port: replace Web Audio with AVAudioEngine/AudioKit using the same `eventsInRange` renderer, Core MIDI for clock/learn, and share the v9 project JSON format.
