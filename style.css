@@ -388,7 +388,7 @@ input[type="range"] { touch-action: pan-y; }
 }
 @media (hover: hover) {
   .lock-toggle[aria-pressed="true"] { cursor: pointer; }
-  .lock-toggle[aria-pressed="true"]:hover { background: transparent; color: var(--ink); }
+  .lock-toggle:hover, .lock-toggle[aria-pressed="true"]:hover { background: #d7dad0; color: var(--ink); }
 }
 /* Zoomed lanes scroll beneath opaque, full-height side columns instead of showing under the bar squares. */
 .ruler > :first-child, .track > :first-child, .ruler > :last-child, .track > :last-child { align-self: stretch; }
