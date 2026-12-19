@@ -154,3 +154,11 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - CSS: `touch-action: manipulation` on controls (no double-tap zoom), `none` on dials and, in Select mode, on steps/notes/bar squares; coarse pointers get always-active 22px resize handles and 44px min-height controls; small buttons/bar squares have enlarged invisible hit areas.
 - The first touch/click/key resumes the AudioContext. iOS note: the hardware silent switch still mutes Web Audio.
 - Native port: replace Web Audio with AVAudioEngine/AudioKit using the same `eventsInRange` renderer, Core MIDI for clock/learn, and share the v9 project JSON format.
+
+## Phase 4 effects (Deep Grit increment B/C)
+
+- Samples in `kits/deep_grit/` are user-confirmed free to use.
+- Effects live in `state.effects` (additive; older projects load neutral): `reverbType` room|plate, `delayDark`, `tapeSat`, `tapeWow`, `crush`, `vinyl` (0..1), `limiter` (bool). Global effects are MIDI-learnable, not automatable.
+- Master chain (`createOutput` in audio.js): gain -> [tape sat] -> [wow] -> [crush] -> compressor -> [limiter + clip] -> out. Stages are wired only when active, so defaults equal the original chain. Offline render (WAV export) uses the same chain.
+- Best-guess values to tune by ear: plate IR (12 ms pre-delay, bright), dub darkness range (20 kHz to ~700 Hz), saturation drive 1-4, wow depth (8 ms base, 3.5 ms at 0.55 Hz + 0.3 ms at 6.3 Hz), crush 16 to 5 bits (no sample-rate reduction), vinyl levels (crackle 1.0, hiss 0.55, x0.8, squared curve), limiter (-1.5 dB, ratio 20, clip 0.97), kit levels from the pack's gain_db.
+- Pack `styles/trip_hop.json` patterns TH-01..06 (bpm, swing, every role's steps) are identical to `triphop.js`.

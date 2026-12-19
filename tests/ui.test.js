@@ -902,10 +902,41 @@ export async function runUiTests(frame) {
     const fxSaved = await snapshot();
     check('Effects section below the grid controls shared sound parameters',
       $('#effects').compareDocumentPosition($('.sequencer-scroll')) & win.Node.DOCUMENT_POSITION_PRECEDING
-      && same(fxSaved.effects, { reverbDecay: 2.4, delayTime: 0.38, delayFeedback: 0.57 }));
+      && same(fxSaved.effects, { reverbDecay: 2.4, delayTime: 0.38, delayFeedback: 0.57, reverbType: 'room', delayDark: 0, crush: 0, vinyl: 0, tapeSat: 0, tapeWow: 0, limiter: false }));
     upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: fxSaved })], 'effects.json', { type: 'application/json' }));
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     check('Save/Open preserves global, track and note effects alongside musical data', same(await snapshot(), fxSaved));
+    {
+      const legacy = JSON.parse(JSON.stringify(fxSaved));
+      legacy.effects = { reverbDecay: 2.4, delayTime: 0.38, delayFeedback: 0.57 };
+      upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: legacy })], 'legacy-effects.json', { type: 'application/json' }));
+      await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
+      check('Older projects without the new effects load neutral', same((await snapshot()).effects, fxSaved.effects));
+      change('#reverbType', 'plate'); input('#delayDark', 0.6); input('#tapeSat', 0.4); input('#tapeWow', 0.3); input('#crush', 0.5); input('#vinyl', 0.25);
+      $('#limiter').checked = true; $('#limiter').dispatchEvent(new win.Event('change', { bubbles: true }));
+      const wet = await snapshot();
+      check('Effects tab controls the plate reverb, dub delay, tape, bit crush, vinyl and limiter, with readouts',
+        same(wet.effects, { ...fxSaved.effects, reverbType: 'plate', delayDark: 0.6, tapeSat: 0.4, tapeWow: 0.3, crush: 0.5, vinyl: 0.25, limiter: true })
+        && $('#crush-value').textContent === '50%' && $('#vinyl-value').textContent === '25%' && $('#limiter').checked);
+      upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: wet })], 'wet-effects.json', { type: 'application/json' }));
+      await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
+      check('Save/Open round-trips the new effects and updates the controls', same(await snapshot(), wet) && $('#reverbType').value === 'plate' && $('#tapeSat').value === '0.4' && $('#limiter').checked);
+      const { createOutput } = await import('../audio.js');
+      const render = async (effects, amp = 1.8) => {
+        const context = new win.OfflineAudioContext(1, 9600, 48000), out = createOutput(context, 100, effects), osc = context.createOscillator(), level = context.createGain();
+        osc.frequency.value = 440; level.gain.value = amp; osc.connect(level); level.connect(out); osc.start();
+        const data = (await context.startRendering()).getChannelData(0), levels = new Set();
+        let peak = 0;
+        for (const value of data) { peak = Math.max(peak, Math.abs(value)); levels.add(Math.round(value * 1e5)); }
+        return { peak, levels: levels.size, silent: peak === 0 };
+      };
+      const plain = await render(fxSaved.effects), quiet = await render(fxSaved.effects, 0.02), crushed = await render({ ...fxSaved.effects, crush: 1 }, 0.02);
+      const limited = await render({ ...fxSaved.effects, limiter: true }), tape = await render({ ...fxSaved.effects, tapeSat: 1, tapeWow: 1, vinyl: 1 });
+      check('Master chain: neutral is untouched, crush quantizes, limiter clips below full scale, tape/vinyl render audio',
+        !plain.silent && crushed.levels < quiet.levels / 4 && limited.peak <= 0.971 && !tape.silent && tape.peak <= 4, { plain, crushed, limited, tape });
+      upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: fxSaved })], 'effects.json', { type: 'application/json' }));
+      await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
+    }
     const muted = () => $('.track .track-mute').getAttribute('aria-pressed') === 'true', muteButton = $('.track .track-mute'), ctrlZ = (target, shiftKey = false) => target.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, shiftKey, bubbles: true, cancelable: true }));
     check('Every track has volume, reverb and delay dials, plus a master slider and no per-row pad button; the track count label is gone',
       doc.querySelectorAll('.track').length === doc.querySelectorAll('.track [data-effect="volume"]').length && doc.querySelectorAll('.track .send-dial').length === doc.querySelectorAll('.track').length * 4

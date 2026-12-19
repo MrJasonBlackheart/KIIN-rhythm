@@ -1,12 +1,14 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=f6776a5';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=f6776a5';
-export { STYLES } from './patterns.js?v=f6776a5';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=f46f25d';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=f46f25d';
+export { STYLES } from './patterns.js?v=f46f25d';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
 export const GRIDS = [4, 8, 16, 32, 64];
 export const MAX_DURATION = 128;
-export const DEFAULT_EFFECTS = { reverbDecay: 1.5, delayTime: 0.25, delayFeedback: 0.35 };
+// The first three are the original effects. The rest are additive and neutral (off) so older projects sound unchanged.
+export const DEFAULT_EFFECTS = { reverbDecay: 1.5, delayTime: 0.25, delayFeedback: 0.35, reverbType: 'room', delayDark: 0, crush: 0, vinyl: 0, tapeSat: 0, tapeWow: 0, limiter: false };
+export const EFFECT_SLIDERS = ['delayDark', 'crush', 'vinyl', 'tapeSat', 'tapeWow'];
 export const AUTOMATION_PARAMS = ['volume', 'pan', 'reverb', 'delay'];
 export const MAX_AUTOMATION_POINTS = 512;
 export const taper = value => (value / 100) ** 2;
@@ -62,7 +64,7 @@ export const VOICES = [
 export const MAX_TRACKS = 16;
 export const MAX_EXTRA_NAME = 24;
 const trackTargets = id => ['reverb', 'delay', 'volume', 'pan', 'mute', 'solo', 'pad'].map(control => `track:${id}:${control}`);
-export const midiTargets = (ids, fillIds = builtinFills().map(fill => fill.id)) => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', 'master', 'play', ...ids.flatMap(trackTargets), ...fillIds.map(id => `fill:${id}`)];
+export const midiTargets = (ids, fillIds = builtinFills().map(fill => fill.id)) => ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', ...EFFECT_SLIDERS, 'master', 'play', ...ids.flatMap(trackTargets), ...fillIds.map(id => `fill:${id}`)];
 export const MIDI_TARGETS = midiTargets(VOICES.map(voice => voice.id));
 export const fillLibrary = state => [...builtinFills(), ...(state.fills || [])];
 // Added tracks carry a base `voice` (sound, pitch, random patterns) and a `name`; built-in rows use their own id.
@@ -510,8 +512,10 @@ export function validateProject(value) {
     targets.add(item.target); sources.add(source);
     return { target: item.target, inputId: item.inputId, channel: item.channel, type: item.type, number: item.number };
   });
-  const effects = state.effects === undefined && value.version < 5 ? DEFAULT_EFFECTS : state.effects;
-  if (!effects || !number(effects.reverbDecay, 0.1, 5) || !number(effects.delayTime, 0.05, 1) || !number(effects.delayFeedback, 0, 0.8)) fail('invalid effects settings.');
+  const stored = state.effects === undefined && value.version < 5 ? DEFAULT_EFFECTS : state.effects;
+  const effects = stored && typeof stored === 'object' ? { ...DEFAULT_EFFECTS, ...stored } : stored;
+  if (!effects || !number(effects.reverbDecay, 0.1, 5) || !number(effects.delayTime, 0.05, 1) || !number(effects.delayFeedback, 0, 0.8)
+    || !['room', 'plate'].includes(effects.reverbType) || typeof effects.limiter !== 'boolean' || !EFFECT_SLIDERS.every(name => number(effects[name], 0, 1))) fail('invalid effects settings.');
   const style = state.style === undefined ? 'Backbeat' : state.style;
   const master = state.master === undefined ? 100 : state.master;
   if (!number(master, 0, 100)) fail('invalid master volume.');
@@ -594,7 +598,7 @@ export function validateProject(value) {
     return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, ...tweak, automation, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
-  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, fills, autoFill, tracks };
+  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: Object.fromEntries(Object.keys(DEFAULT_EFFECTS).map(name => [name, effects[name]])), midiBindings, fills, autoFill, tracks };
 }
 
 export function projectJSON(state) {

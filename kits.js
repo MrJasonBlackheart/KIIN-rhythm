@@ -197,11 +197,42 @@ export function loadKitSamples(kit = 'grit') {
       const { rate, data } = decodeWav16(await response.arrayBuffer()), gain = 10 ** (track.gain_db / 20);
       loaded.set(`grit:${voice}`, { rate, data: data.map(value => value * gain) });
     }));
-    for (const [key, value] of loaded) pcm.set(key, value);
+    for (const kind of ['crackle', 'hiss']) {
+      const response = await fetch(kitUrl(`vinyl_${kind}_loop.wav`));
+      if (!response.ok) throw new Error(`Missing vinyl ${kind}`);
+      loaded.set(`vinyl:${kind}`, decodeWav16(await response.arrayBuffer()));
+    }
+    for (const kind of ['crackle', 'hiss']) vinylPCM.set(kind, loaded.get(`vinyl:${kind}`));
+    for (const [key, value] of loaded) if (key.startsWith('grit:')) pcm.set(key, value);
     sampleVersion++;
     return true;
   })().catch(() => { gritLoad = undefined; return false; });
   return gritLoad;
+}
+// Vinyl loops (real pack samples once loaded, otherwise a synthesized hiss with sparse clicks).
+const vinylPCM = new Map();
+function syntheticVinyl(kind) {
+  const rate = 22050, data = new Float32Array(rate * 3);
+  let seed = kind === 'hiss' ? 5 : 11;
+  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1; };
+  const smooth = filter('lowpass', 6000, 0.7, rate);
+  for (let i = 0; i < data.length; i++) {
+    const hiss = smooth(random()) * 0.08;
+    data[i] = kind === 'hiss' ? hiss : (Math.abs(random()) > 0.9993 ? random() * 0.8 : 0) + hiss * 0.2;
+  }
+  return { rate, data };
+}
+export function getVinylBuffer(context, kind) {
+  const key = `vinyl:${kind}:${sampleVersion}`;
+  if (!buffers.has(context)) buffers.set(context, new Map());
+  const cache = buffers.get(context);
+  if (!cache.has(key)) {
+    if (!vinylPCM.has(kind)) vinylPCM.set(kind, syntheticVinyl(kind));
+    const { rate, data } = vinylPCM.get(kind), buffer = context.createBuffer(1, data.length, rate);
+    buffer.copyToChannel(data, 0);
+    cache.set(key, buffer);
+  }
+  return cache.get(key);
 }
 export const kitAssetUrl = kitUrl;
 

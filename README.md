@@ -82,6 +82,8 @@ Below the sequencer, **Effects** sets reverb decay (0.1-5 seconds), delay time (
 
 The internal engine uses seeded stereo convolution reverb and a bounded feedback delay, with per-track returns so mute/solo and Stop can clear the appropriate tails. The same routing is used for WAV/stem rendering. Effect tails are bounded by the chosen export length; MIDI export contains the unchanged note gates/controllers, not these internal audio effects.
 
+**Phase 4 effects** (all neutral/off by default, saved in the project, undoable, MIDI-learnable, included in WAV export): reverb type Room/Plate, dub-delay darkness (filter inside the feedback loop), tape saturation, tape wow/flutter, bit crush (bit depth only), vinyl crackle/hiss (looped samples from the Deep Grit pack) and a master limiter. Master chain: master gain, tape saturation, wow, crush, bus compressor, limiter (compressor plus a +/-0.97 clip; not a true lookahead brickwall).
+
 ## Output and portability
 
 The **MIDI icon immediately left of Save project** toggles mapping overlays. Select an overlay, then move an absolute 7-bit CC knob/slider or press a MIDI key. Its overlay shows the input/channel, CC or note number and incoming raw value (0-127), not just the scaled app setting. Select it again to relearn; **X** unmaps without resetting the app value. A physical control maps to one app target: reusing it explicitly reassigns the previous binding. Bindings keep working with overlays hidden. Tempo, Swing, Humanize, the three shared effects parameters, all track sends, Play/Stop and M/S are supported; file dialogs and destructive pattern actions are not. Action bindings trigger once per rising press/CC threshold, never when first learned or released.

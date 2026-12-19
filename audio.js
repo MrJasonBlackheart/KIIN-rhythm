@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=f6776a5';
-import { midiMessages } from './files.js?v=f6776a5';
-import { getKitBuffer, getKitDuration, prepareKits, loadKitSamples } from './kits.js?v=f6776a5';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=f46f25d';
+import { midiMessages } from './files.js?v=f46f25d';
+import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples } from './kits.js?v=f46f25d';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -42,25 +42,43 @@ export function soundLengths(state, track, sample, cycle = 0) {
 }
 
 export function createEffects(context, output, settings = DEFAULT_EFFECTS) {
-  let config = { ...settings }, impulse;
+  let config = { ...DEFAULT_EFFECTS, ...settings }, impulse;
   const tracks = new Map();
   const room = () => {
     if (impulse) return impulse;
     impulse = context.createBuffer(2, Math.ceil(context.sampleRate * config.reverbDecay), context.sampleRate);
-    let seed = 62913;
+    const plate = config.reverbType === 'plate', pre = Math.round(context.sampleRate * 0.012);
+    let seed = plate ? 40961 : 62913;
     for (let channel = 0; channel < 2; channel++) {
       const data = impulse.getChannelData(channel);
+      let previous = 0;
       for (let i = 0; i < data.length; i++) {
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-        data[i] = (seed / 2147483648 - 1) * Math.exp(-7 * i / data.length) * (1 - i / data.length);
+        const noise = seed / 2147483648 - 1;
+        if (!plate) { data[i] = noise * Math.exp(-7 * i / data.length) * (1 - i / data.length); continue; }
+        // A plate is dense and bright from the start: a short pre-delay, instant build-up and a tilted, steady decay.
+        const t = i - pre, shaped = noise - 0.55 * previous;
+        previous = noise;
+        data[i] = t < 0 ? 0 : shaped * Math.exp(-6 * t / data.length) * (1 - Math.exp(-t / (context.sampleRate * 0.003))) * 0.7;
       }
     }
     return impulse;
   };
+  // Dub delay: repeats darken as they recirculate. At 0 the feedback loop is the original, unfiltered one.
+  const wireDelay = bus => {
+    const dark = config.delayDark > 0;
+    if (bus.dark !== dark) {
+      bus.feedback.disconnect(); bus.tone.disconnect();
+      if (dark) { bus.feedback.connect(bus.tone); bus.tone.connect(bus.delay); }
+      else bus.feedback.connect(bus.delay);
+      bus.dark = dark;
+    }
+    bus.tone.frequency.setTargetAtTime(20000 * 0.035 ** config.delayDark, context.currentTime, 0.02);
+  };
   const clearTrack = id => {
     const bus = tracks.get(id);
     if (!bus) return;
-    for (const node of Object.values(bus)) node.disconnect();
+    for (const node of Object.values(bus)) node?.disconnect?.();
     bus.reverb.buffer = null;
     tracks.delete(id);
   };
@@ -73,9 +91,11 @@ export function createEffects(context, output, settings = DEFAULT_EFFECTS) {
         const feedback = context.createGain(), reverbOut = context.createGain(), delayOut = context.createGain();
         reverb.buffer = room(); delay.delayTime.value = config.delayTime; feedback.gain.value = config.delayFeedback;
         reverbOut.gain.value = 0.5; delayOut.gain.value = 0.5;
+        const tone = context.createBiquadFilter(); tone.type = 'lowpass';
         reverb.connect(reverbOut); reverbOut.connect(output);
-        delay.connect(feedback); feedback.connect(delay); delay.connect(delayOut); delayOut.connect(output);
-        tracks.set(track.id, { reverb, delay, feedback, reverbOut, delayOut });
+        delay.connect(feedback); delay.connect(delayOut); delayOut.connect(output);
+        tracks.set(track.id, { reverb, delay, feedback, reverbOut, delayOut, tone, dark: undefined });
+        wireDelay(tracks.get(track.id));
       }
       const bus = tracks.get(track.id), sends = [];
       for (const [amount, input] of [[reverb, bus.reverb], [delay, bus.delay]]) if (amount) {
@@ -85,13 +105,14 @@ export function createEffects(context, output, settings = DEFAULT_EFFECTS) {
       return sends;
     },
     update(settings) {
-      const newRoom = settings.reverbDecay !== config.reverbDecay;
+      const newRoom = settings.reverbDecay !== config.reverbDecay || settings.reverbType !== config.reverbType;
       if (newRoom) impulse = undefined;
-      config = { ...settings };
+      config = { ...DEFAULT_EFFECTS, ...settings };
       for (const bus of tracks.values()) {
         if (newRoom) bus.reverb.buffer = room();
         bus.delay.delayTime.setTargetAtTime(config.delayTime, context.currentTime, 0.02);
         bus.feedback.gain.setTargetAtTime(config.delayFeedback, context.currentTime, 0.02);
+        wireDelay(bus);
       }
     },
     clearTrack,
@@ -110,18 +131,89 @@ export function createNoise(context) {
   return buffer;
 }
 
-export function createOutput(context, master = 100) {
+// Master bus: master gain -> [tape saturation] -> [tape wow] -> [bit crush] -> bus compressor -> [limiter] -> out.
+// Bracketed stages are only wired in while their amount is above zero, so default settings are the original chain.
+export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS) {
   const gain = context.createGain();
   gain.gain.value = 0.65 * taper(master);
+  const mix = context.createGain();
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -9;
   compressor.knee.value = 6;
   compressor.ratio.value = 3;
   compressor.attack.value = 0.003;
   compressor.release.value = 0.12;
-  gain.connect(compressor);
-  compressor.connect(context.destination);
+  mix.connect(compressor);
+  const limiter = context.createDynamicsCompressor();
+  limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.06;
+  const clip = context.createWaveShaper();
+  clip.curve = Float32Array.from({ length: 3 }, (_, i) => (i - 1) * 0.97);
+  const saturation = context.createWaveShaper(), crusher = context.createWaveShaper();
+  let wow, vinyl, active = null, tail = null, config = { ...settings };
+  const wiring = () => {
+    const stages = [];
+    if (config.tapeSat > 0) stages.push(saturation);
+    if (config.tapeWow > 0) { wow ||= createWow(context); stages.push(wow.delay); }
+    if (config.crush > 0) stages.push(crusher);
+    return stages;
+  };
+  const update = next => {
+    const before = config.tapeSat, beforeCrush = config.crush;
+    config = { ...DEFAULT_EFFECTS, ...next };
+    const stages = wiring(), key = stages.map(stage => stage === saturation ? 's' : stage === crusher ? 'c' : 'w').join('') || '-';
+    if (config.tapeSat > 0 && (before !== config.tapeSat || active !== key)) {
+      const drive = 1 + config.tapeSat * 3;
+      saturation.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh(drive * (i / 1024 - 1)) / Math.sqrt(drive));
+      saturation.oversample = '2x';
+    }
+    if (config.crush > 0 && (beforeCrush !== config.crush || active !== key)) {
+      const steps = 2 ** (16 - config.crush * 11) / 2;
+      crusher.curve = Float32Array.from({ length: 65537 }, (_, i) => Math.round((i / 32768 - 1) * steps) / steps);
+    }
+    if (config.tapeWow > 0) wow.set(config.tapeWow);
+    if (active !== key) {
+      gain.disconnect(); for (const stage of [saturation, crusher, wow?.delay]) stage?.disconnect();
+      let node = gain;
+      for (const stage of stages) { node.connect(stage); node = stage; }
+      node.connect(mix);
+      active = key;
+    }
+    const tailKey = config.limiter ? 'limit' : 'plain';
+    if (tail !== tailKey) {
+      compressor.disconnect(); limiter.disconnect(); clip.disconnect();
+      if (config.limiter) { compressor.connect(limiter); limiter.connect(clip); clip.connect(context.destination); }
+      else compressor.connect(context.destination);
+      tail = tailKey;
+    }
+    // Vinyl runs as two looped samples (crackle + hiss) that are stopped, not just muted, when the amount is zero.
+    if (config.vinyl > 0 && !vinyl) {
+      vinyl = [['crackle', 1], ['hiss', 0.55]].map(([kind, level]) => {
+        const source = context.createBufferSource(), level_ = context.createGain();
+        source.buffer = getVinylBuffer(context, kind); source.loop = true;
+        source.connect(level_); level_.connect(gain); source.start();
+        return { source, level: level_, scale: level };
+      });
+    } else if (config.vinyl <= 0 && vinyl) {
+      for (const { source, level } of vinyl) { source.stop(); source.disconnect(); level.disconnect(); }
+      vinyl = undefined;
+    }
+    if (vinyl) for (const { level, scale } of vinyl) level.gain.setTargetAtTime(config.vinyl ** 2 * scale * 0.8, context.currentTime, 0.03);
+  };
+  update(config);
+  gain.fx = { update };
   return gain;
+}
+
+function createWow(context) {
+  const delay = context.createDelay(0.05);
+  delay.delayTime.value = 0.008;
+  const slow = context.createOscillator(), flutter = context.createOscillator();
+  const slowDepth = context.createGain(), flutterDepth = context.createGain();
+  slow.frequency.value = 0.55; flutter.frequency.value = 6.3;
+  slow.connect(slowDepth); flutter.connect(flutterDepth);
+  slowDepth.connect(delay.delayTime); flutterDepth.connect(delay.delayTime);
+  slow.start(); flutter.start();
+  return { delay, set: amount => { slowDepth.gain.value = amount * 0.0035; flutterDepth.gain.value = amount * 0.0003; } };
 }
 
 const hatGroups = new WeakMap();
@@ -268,7 +360,7 @@ export class DrumEngine {
     if (!AudioContext) throw new Error('This browser does not support Web Audio. Try a current browser.');
     if (!this.context) {
       this.context = new AudioContext();
-      this.master = createOutput(this.context, this.state.master);
+      this.master = createOutput(this.context, this.state.master, this.state.effects);
       this.noise = createNoise(this.context);
       this.context.onstatechange = () => {
         if (this.running && this.context.state !== 'running') {
@@ -295,6 +387,11 @@ export class DrumEngine {
     this.timer = setInterval(() => this.schedule(), 25);
     this.animate();
     return true;
+  }
+
+  updateEffects() {
+    this.effects?.update(this.state.effects);
+    this.master?.fx.update(this.state.effects);
   }
 
   setMaster() {
@@ -500,7 +597,7 @@ export class DrumEngine {
     if (events.filter(event => event.kind === 'note').length > 16000) throw new Error('Audio export exceeds 16,000 note starts. Choose fewer bars or export one stem at a time.');
     const duration = bars * 4 * 60 / this.state.tempo;
     const context = new OfflineAudioContext(2, Math.ceil(duration * 44100), 44100);
-    const output = createOutput(context, this.state.master);
+    const output = createOutput(context, this.state.master, this.state.effects);
     const noise = createNoise(context);
     const effects = createEffects(context, output, this.state.effects);
     // Offline has the complete timeline; avoid retaining/revisiting every historical hat hit.

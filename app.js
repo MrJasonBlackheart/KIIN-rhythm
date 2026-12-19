@@ -1,13 +1,13 @@
-import { TH_PATTERNS } from './triphop.js?v=f6776a5';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=f6776a5';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=f6776a5';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=f6776a5';
-import { MidiOutput } from './midi.js?v=f6776a5';
-import { loadKitSamples } from './kits.js?v=f6776a5';
-import { MidiLearn } from './midi-learn.js?v=f6776a5';
-import { MidiClockSync } from './midi-clock.js?v=f6776a5';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=f6776a5';
-import { download, encodeMidi, encodeWav } from './files.js?v=f6776a5';
+import { TH_PATTERNS } from './triphop.js?v=f46f25d';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=f46f25d';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=f46f25d';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=f46f25d';
+import { MidiOutput } from './midi.js?v=f46f25d';
+import { loadKitSamples } from './kits.js?v=f46f25d';
+import { MidiLearn } from './midi-learn.js?v=f46f25d';
+import { MidiClockSync } from './midi-clock.js?v=f46f25d';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=f46f25d';
+import { download, encodeMidi, encodeWav } from './files.js?v=f46f25d';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -1273,6 +1273,9 @@ function refresh() {
   $('#lock').classList.toggle('unlocked', !state.locked);
   $('#grid').value = state.grid;
   $('#snap').checked = state.snap;
+  for (const name of EFFECT_SLIDERS) { $(`#${name}`).value = state.effects[name]; $(`#${name}-value`).textContent = `${Math.round(state.effects[name] * 100)}%`; }
+  $('#reverbType').value = state.effects.reverbType; $('#limiter').checked = state.effects.limiter;
+  engine.updateEffects();
   for (const name of ['reverbDecay', 'delayTime', 'delayFeedback']) {
     $(`#${name}`).value = state.effects[name];
     $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;
@@ -1425,8 +1428,15 @@ for (const tab of tabs) {
 for (const [name, min, max] of [['reverbDecay', 0.1, 5], ['delayTime', 0.05, 1], ['delayFeedback', 0, 0.8]]) action(`#${name}`, 'input', () => {
   state.effects[name] = number(`#${name}`, min, max);
   $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;
-  engine.effects?.update(state.effects);
+  engine.updateEffects();
 });
+for (const name of EFFECT_SLIDERS) action(`#${name}`, 'input', () => {
+  state.effects[name] = number(`#${name}`, 0, 1);
+  $(`#${name}-value`).textContent = `${Math.round(state.effects[name] * 100)}%`;
+  engine.updateEffects();
+});
+action('#reverbType', 'change', event => { state.effects.reverbType = event.target.value; engine.updateEffects(); });
+action('#limiter', 'change', event => { state.effects.limiter = event.target.checked; engine.updateEffects(); });
 const settingsMenu = $('#settings-menu'), settingsButton = $('#settings');
 function setSettings(open, restoreFocus = false) {
   settingsMenu.hidden = !open; settingsButton.setAttribute('aria-expanded', String(open));
@@ -1633,7 +1643,7 @@ window.addEventListener('pagehide', () => {
   engine.destroy().catch(error => notify(`Could not release audio: ${error.message}`, true));
 });
 window.addEventListener('pageshow', () => { pageActive = true; midi.listen(); if (midi.access) { midiLearn.attach(midi.access); clock.attach(midi.access); } refreshMidiMapping(); updateTransport(); });
-for (const name of ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback']) {
+for (const name of ['tempo', 'swing', 'humanize', 'reverbDecay', 'delayTime', 'delayFeedback', ...EFFECT_SLIDERS]) {
   const element = $(`#${name}`);
   addMidiMapping(name, element, name === 'tempo' ? 'Tempo' : element.closest('label').firstChild.textContent.trim(), raw => {
     const min = Number(element.min), max = Number(element.max), step = Number(element.step) || 1;
