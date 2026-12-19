@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=2c8c669">
+  <link rel="stylesheet" href="./style.css?v=2103931">
 </head>
 <body>
   <header class="topbar">
@@ -38,12 +38,12 @@
         <button id="play" class="play" aria-label="Play" aria-keyshortcuts="Space" title="Play / Stop (Space)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></button>
         <button id="record" class="record" type="button" aria-label="Record" aria-pressed="false" title="Arm recording: pad hits and dial moves are recorded while the transport plays"><span aria-hidden="true">&#9679;</span></button>
         <label class="tempo"><input id="tempo" type="number" min="40" max="240" step="1" value="108" aria-label="Tempo in beats per minute"><span>BPM</span></label>
-                <label class="kit-control">GLOBAL KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
-        <label class="kit-control style-control">STYLE<select id="style" aria-label="Randomization style" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
+                <label class="kit-control">KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
+        <label class="kit-control style-control">GENRE<select id="style" aria-label="Randomization genre" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
         <label id="th-pattern-control" class="kit-control style-control" hidden>PATTERN<select id="th-pattern" aria-label="Trip Hop pattern" title="Load one of the six Trip Hop patterns with its tempo and swing. The dice then varies them."></select></label>
         <label class="kit-control master-control">VOLUME<input id="master" type="range" min="0" max="100" value="100" aria-label="Master volume"></label>
       </div>
-      <div id="fill-bar" class="fill-bar" role="group" aria-label="Fills: trigger one to play over the pattern from the next bar">
+      <div id="fill-bar" class="fill-bar" hidden role="group" aria-label="Fills: trigger one to play over the pattern from the next bar">
         <span class="fill-title">FILLS</span>
         <span id="fill-buttons" class="fill-buttons"></span>
         <label class="kit-control">AUTO-FILL<select id="auto-fill-every" aria-label="Auto-fill every"><option value="0">Off</option><option value="4">Every 4 bars</option><option value="8">Every 8 bars</option></select></label>
@@ -51,23 +51,23 @@
         <button id="edit-fills" type="button" aria-haspopup="dialog" aria-controls="fill-dialog">Edit fills</button>
       </div>
       <div class="view-tabs" role="tablist" aria-label="Views">
-        <button id="tab-compose" class="view-tab" role="tab" type="button" aria-selected="true" aria-controls="panel-compose">Compose</button>
+        <button id="tab-compose" class="view-tab" role="tab" type="button" aria-selected="true" aria-controls="panel-compose">Pattern</button>
         <button id="tab-effects" class="view-tab" role="tab" type="button" aria-selected="false" aria-controls="panel-effects" tabindex="-1">Effects</button>
       </div>
       <div id="panel-compose" class="view-panel" role="tabpanel" aria-labelledby="tab-compose">
       <div class="sequence-heading">
-        <div class="pattern-tools"><button id="note-select" aria-pressed="false" aria-controls="tracks">Select</button><button id="tie" disabled aria-describedby="tie-help">Tie</button><span id="tie-help" class="visually-hidden"></span><label class="grid-control">Grid <select id="grid" aria-label="Timing grid"><option value="4">1/4</option><option value="8">1/8</option><option value="16" selected>1/16</option>        <option value="32">1/32</option><option value="64">1/64</option></select></label><label class="lock"><input id="snap" type="checkbox" checked> Snap to grid</label><span id="selection-summary" class="selection-summary" hidden><span id="target-summary" role="status" aria-live="polite"></span><button id="select-none" type="button" aria-label="Clear selection" title="Clear selection">X</button></span></div>
+        <div class="pattern-tools"><button id="note-select" class="pointer-button" aria-pressed="false" aria-label="Select" aria-controls="tracks"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 3l12 10.5h-6.2l3.4 6.7-2.6 1.3-3.4-6.8L6 18.5z" fill="currentColor"/></svg></button><label class="grid-control">Grid <select id="grid" aria-label="Timing grid"><option value="4">1/4</option><option value="8">1/8</option><option value="16" selected>1/16</option>        <option value="32">1/32</option><option value="64">1/64</option></select></label><label class="lock"><input id="snap" type="checkbox" checked> Snap to grid</label><span id="selection-summary" class="selection-summary" hidden><span id="target-summary" role="status" aria-live="polite"></span><button id="select-none" type="button" aria-label="Clear selection" title="Clear selection">X</button></span></div>
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=2c8c669" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=2103931" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
         </div>
       </div>
       <p class="scroll-hint">Swipe across for all steps and bar controls.</p>
-      <div class="sequencer-scroll" role="region" aria-label="Percussion steps and bar controls; scroll horizontally on small screens" tabindex="0">
+      <div class="sequencer-scroll" role="region" aria-label="Instrument steps and bar controls; scroll horizontally on small screens" tabindex="0">
         <div class="sequencer">
-          <div class="ruler"><span class="column-label">PERCUSSION</span><div class="beat-labels" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><div class="bar-labels"><span>BARS</span></div></div>
+          <div class="ruler"><span class="column-label">INSTRUMENT</span><div class="beat-labels" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div><div class="bar-labels"><span>BARS</span></div></div>
           <div id="tracks"></div>
           <div class="track-footer"><button id="add-track" type="button" aria-haspopup="dialog" aria-controls="new-track-dialog">+ New Track</button></div>
         </div>
@@ -179,18 +179,18 @@
     <div class="note-popover-heading"><h2 id="guide-heading">Guide</h2><button id="close-guide" aria-label="Close guide">X</button></div>
     <p><strong>Sync.</strong> Set SYNC to MIDI clock, allow MIDI access, and pick the input carrying another app's clock (24 PPQN). Tempo follows it, Start/Continue/Stop control Play, and the BPM box is locked while synced. Browsers cannot join Ableton Link directly; use a bridge app that outputs Link as MIDI clock.</p>
     <p><strong>Fills.</strong> The FILLS bar triggers a fill over the pattern from the next bar; Edit fills lets you build your own. Fills are never written into the pattern's bars.</p>
-    <p><strong>Trip Hop.</strong> Choose the Trip Hop style, then pick one of six patterns (TH-01 to TH-06) to load it with its tempo and swing. The dice then seed from one of those six patterns and apply one or two genre-safe edits; any edit that would break the genre rules (step 1 kick, backbeat, ghost and hat limits) is repaired to the nearest valid value and reported.</p>
+    <p><strong>Trip Hop.</strong> Choose the Trip Hop genre, then pick one of six patterns to load it with its tempo and swing. The dice then seed from one of those six patterns and apply one or two genre-safe edits; any edit that would break the genre rules (step 1 kick, backbeat, ghost and hat limits) is repaired to the nearest valid value and reported.</p>
     <p><strong>Tracks.</strong> Use New Track under the last row to add up to 16 rows, each with a base sound (kit voice, pitch and randomize style) and its own name, MIDI channel, mutes, sends, loop length and uploaded sound. Added tracks have an &times; button to remove them; the eight built-in rows stay.</p>
     <p><strong>Record and mix.</strong> Each row has a Volume dial and the top bar has a master VOLUME slider. Arm Rec (every track records), press Play, then play a MIDI pad mapped to a row (in Map MIDI controls mode, select the row's name and press the pad) to record notes quantized to the grid; velocity sets level. While recording, moving Volume, Reverb or Delay records a line across that row that plays back. Clear recorded parameter changes is in the track popup when a row has any. Undo and Redo (Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) cover edits, tracks and recordings.</p>
     <p><strong>Play.</strong> Press Play or Space to start and stop. Space keeps its normal behavior while editing controls. Set the tempo beside Play.</p>
-    <p><strong>Build a rhythm.</strong> The app starts blank (Default style). Click the grid to add notes, or press the dice to generate a pattern; click a note to remove it. Each row loops independently for 1-16 bars. Lock lengths changes all rows together.</p>
+    <p><strong>Build a rhythm.</strong> The app starts blank ((Empty) genre). Click the grid to add notes, or press the dice to generate a pattern; click a note to remove it. Each row loops independently for 1-16 bars. Lock lengths changes all rows together.</p>
     <p><strong>Move and resize.</strong> Choose a grid from 1/4 to 1/64 and enable Snap to align musical moves and note edges. Swing and Humanize visibly shift notes to their actual playback timing without rewriting those musical positions. Drag a note to move it, or drag either edge to resize. Visible lengths stop at the sound's end; longer saved/MIDI gates are retained.</p>
     <p><strong>Edit a note.</strong> Right-click, Command-click or long-press a note for pitch, velocity and duration. Saved effect overrides show explicit Use track reset buttons. Shift+F10 also opens it from the keyboard. Escape closes popups. Earlier/Later nudges intentionally move off-grid.</p>
-    <p><strong>Select and vary.</strong> Select lets you drag across notes or time regions. Orange marks stay selected when Select is off. Style and the die affect selected regions, or every active bar if none are selected. X clears targets, not notes. Tie joins selected same-pitch notes on each track.</p>
+    <p><strong>Select and vary.</strong> Select lets you drag across notes or time regions. Orange marks stay selected when Select is off. Style and the die affect selected regions, or every active bar if none are selected. X clears targets, not notes. </p>
     <p><strong>Sounds and effects.</strong> Click an instrument name for kits, uploads and MIDI Out Channel. Each row has Volume, Pan, Reverb and Delay dials (double-click a dial to reset it); drag up/down or use arrow keys. The Effects section sets the shared reverb and delay sound. M mutes; S solos.</p>
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=2c8c669"></script>
+  <script type="module" src="./app.js?v=2103931"></script>
 </body>
 </html>

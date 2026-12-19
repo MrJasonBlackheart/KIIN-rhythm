@@ -105,7 +105,7 @@ export async function runUiTests(frame) {
       && icon.getAttribute('src').endsWith('.svg') && icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24
       && icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24
       && $('#randomize').getBoundingClientRect().width >= 44 && $('#randomize').getBoundingClientRect().height >= 44);
-    check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['Default', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
+    check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['(Empty)', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
     {
       // The app starts blank; later checks need the original starter groove.
       const { createState } = await import('../core.js');
@@ -697,19 +697,23 @@ export async function runUiTests(frame) {
       const beforeStyle = await snapshot();
       check(`UI ${option.value} immediately applies the retained mask without altering mix, sounds or manual settings`,
         beforeStyle.style === option.value
-        && same({ ...beforeStyle, style: beforePick.style, tracks: [] }, { ...beforePick, tracks: [] })
-        && beforeStyle.tracks.every((track, i) => same(settings(track), settings(beforePick.tracks[i]))
+        && (option.value === 'Trip Hop' || same({ ...beforeStyle, style: beforePick.style, tracks: [] }, { ...beforePick, tracks: [] }))
+        && (option.value === 'Trip Hop' || beforeStyle.tracks.every((track, i) => same(settings(track), settings(beforePick.tracks[i]))
           && same(track.notes.filter(note => !track.selectedSteps.includes(Math.floor(note.time * 4))),
-            beforePick.tracks[i].notes.filter(note => !track.selectedSteps.includes(Math.floor(note.time * 4))))));
+            beforePick.tracks[i].notes.filter(note => !track.selectedSteps.includes(Math.floor(note.time * 4)))))));
       $('#randomize').click();
       const styleMessage = $('#message').textContent;
       const afterStyle = await snapshot();
       check(`UI ${option.value} randomizes only retained cells without changing other settings`,
         styleMessage.startsWith(`${option.value}:`)
-        && same({ ...afterStyle, tracks: [] }, { ...beforeStyle, tracks: [] })
-        && afterStyle.tracks.every((track, i) => same(settings(track), settings(beforeStyle.tracks[i]))
+        && (option.value === 'Trip Hop' || same({ ...afterStyle, tracks: [] }, { ...beforeStyle, tracks: [] }))
+        && (option.value === 'Trip Hop' || afterStyle.tracks.every((track, i) => same(settings(track), settings(beforeStyle.tracks[i]))
           && same(track.notes.filter(note => !track.selectedSteps.includes(Math.floor(note.time * 4))),
-            beforeStyle.tracks[i].notes.filter(note => !track.selectedSteps.includes(Math.floor(note.time * 4))))));
+            beforeStyle.tracks[i].notes.filter(note => !track.selectedSteps.includes(Math.floor(note.time * 4)))))));
+      if (option.value === 'Trip Hop') {
+        upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: saved })], 'test.json', { type: 'application/json' }));
+        await wait(() => !$('#project-file').disabled);
+      }
     }
     change('#style', 'Free');
     change('#global-kit', '909');

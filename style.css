@@ -57,7 +57,10 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 #tracks.selecting .step, #tracks.selecting .bar-chip, #tracks.selecting .note-body { cursor: crosshair; touch-action: none; }
 .selection-drag { user-select: none; -webkit-user-select: none; }
 .lock { display: flex; gap: 8px; align-items: center; font-size: 11px; cursor: pointer; }
-.lock input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; outline: 1px solid #aeb6a1; outline-offset: 1px; border-radius: 2px; }
+.lock input { accent-color: var(--ink); width: 15px; height: 15px; margin: 0; border-radius: 2px; appearance: none; -webkit-appearance: none; border: 0; background: var(--paper); display: grid; place-content: center; }
+.lock input::before { content: ""; width: 9px; height: 9px; transform: scale(0); background: #fff; clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%); }
+.lock input:checked { background: var(--ink); }
+.lock input:checked::before { transform: scale(1); }
 .scroll-hint { display: none; }
 .sequencer-scroll { overflow-x: auto; margin: 0 24px; scrollbar-width: thin; }
 .sequencer { --lane-w: max(480px, calc(100cqw - 499.6px)); width: calc(var(--lane-w) * var(--zoom, 1) + 499.6px); padding-bottom: 2px; }
@@ -337,3 +340,7 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 .fill-cell { min-width: 1.4rem; height: 26px; padding: 0; border-radius: var(--bar-radius); background: #fff; }
 .fill-cell[data-vel]:not([data-vel=""]) { background: color-mix(in srgb, var(--orange) calc(var(--vel) * 100%), #fff); border-color: var(--orange); }
 .fill-cell:disabled { opacity: .3; }
+
+.fill-bar[hidden] { display: none; }
+.pointer-button { display: inline-grid; place-items: center; }
+.using-mouse :focus, .using-mouse :focus-visible { outline: none !important; }

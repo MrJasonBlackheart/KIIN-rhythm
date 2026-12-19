@@ -1,11 +1,11 @@
-import { TH_PATTERNS } from './triphop.js?v=2c8c669';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=2c8c669';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=2c8c669';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=2c8c669';
-import { MidiOutput } from './midi.js?v=2c8c669';
-import { MidiLearn } from './midi-learn.js?v=2c8c669';
-import { MidiClockSync } from './midi-clock.js?v=2c8c669';
-import { download, encodeMidi, encodeWav } from './files.js?v=2c8c669';
+import { TH_PATTERNS } from './triphop.js?v=2103931';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=2103931';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=2103931';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=2103931';
+import { MidiOutput } from './midi.js?v=2103931';
+import { MidiLearn } from './midi-learn.js?v=2103931';
+import { MidiClockSync } from './midi-clock.js?v=2103931';
+import { download, encodeMidi, encodeWav } from './files.js?v=2103931';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -210,9 +210,21 @@ const noteTime = (track, note) => {
   const cycle = rows[state.tracks.findIndex(item => item.id === track.id)]?.cycle || 0;
   return renderedNoteTime(state, track, note, cycle) - cycle * track.bars * 4;
 };
-for (const style of STYLES) $('#style').add(new Option(style, style));
-$('#th-pattern').add(new Option('Choose pattern', ''));
-for (const pattern of TH_PATTERNS) $('#th-pattern').add(new Option(`${pattern.id} ${pattern.name} (${pattern.bpm} BPM)`, pattern.id));
+for (const style of STYLES) $('#style').add(new Option(style === 'Default' ? '(Empty)' : style, style));
+for (const pattern of TH_PATTERNS) $('#th-pattern').add(new Option(pattern.name, pattern.id));
+// Remembers which Trip Hop pattern was loaded and what it looked like, so any later edit reads as "Custom".
+let loadedPattern = null;
+const patternFingerprint = () => JSON.stringify([state.tempo, state.swing, state.tracks.map(track => [track.bars, track.notes])]);
+function refreshPatternMenu() {
+  const menu = $('#th-pattern'), custom = [...menu.options].find(option => option.value === 'custom');
+  const matches = loadedPattern && loadedPattern.fingerprint === patternFingerprint();
+  if (matches) { custom?.remove(); menu.value = loadedPattern.id; return; }
+  if (!custom) menu.add(new Option('Custom', 'custom'));
+  menu.value = 'custom';
+}
+// Mouse users get no focus ring; keyboard use brings it back.
+addEventListener('pointerdown', () => document.documentElement.classList.add('using-mouse'), true);
+addEventListener('keydown', () => document.documentElement.classList.remove('using-mouse'), true);
 
 const escapeHtml = text => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 function buildRow(index) {
@@ -474,7 +486,7 @@ function rebuildGrid(index) {
 function refreshTargets(updateSummary = true) {
   const pressed = (count, total) => count === 0 ? 'false' : count === total ? 'true' : 'mixed';
   $('#note-select').setAttribute('aria-pressed', String(selecting));
-  $('#note-select').title = selecting ? 'Select notes for Tie, or time regions for randomization; notes stay unchanged' : 'Select notes or time regions; existing selection is kept';
+  $('#note-select').title = selecting ? 'Select notes or time regions for randomization; notes stay unchanged' : 'Select notes or time regions; existing selection is kept';
   $('#tracks').classList.toggle('selecting', selecting);
   state.tracks.forEach((track, index) => {
     refreshSteps(index);
@@ -492,10 +504,6 @@ function refreshTargets(updateSummary = true) {
   const count = selectionCount(state);
   const tracks = state.tracks.filter(track => track.selectedSteps.length).length;
   const summary = $('#selection-summary');
-  const groups = tieGroups(state);
-  $('#tie').disabled = !groups.length;
-  $('#tie-help').textContent = groups.length ? `Join ${groups.length} same-track, same-pitch groups. First velocities and randomization targets are kept.` : 'Select at least two same-pitch notes on a track to tie them (maximum span 128 beats).';
-  $('#tie').title = $('#tie-help').textContent;
   if (updateSummary || !count || summary.hidden) {
     summary.hidden = !count;
     $('#target-summary').textContent = count ? `${count} selected / ${tracks} ${tracks === 1 ? 'row' : 'rows'}${selectionUnits(state) > STEPS ? ` (1/${selectionUnits(state)} positions)` : ''}` : '';
@@ -1230,6 +1238,7 @@ function refresh() {
   $('#global-kit').value = state.kit;
   $('#style').value = state.style;
   $('#th-pattern-control').hidden = state.style !== 'Trip Hop';
+  refreshPatternMenu();
   for (const name of ['swing', 'humanize']) { $(`#${name}`).value = state[name]; $(`#${name}-value`).textContent = `${state[name]}%`; }
   $('#export-bars').value = state.exportBars;
   $('#lock').setAttribute('aria-pressed', String(state.locked));
@@ -1283,17 +1292,26 @@ function randomizePattern(style, shownStyle = style) {
   notify(count ? `${state.style}: randomized ${count} selected steps. Unselected notes are unchanged.` : `${state.style}: randomized all active bars on all eight rows.`);
   if (notices.length) notify(`${state.style}: ${notices.join(' ')} (adjusted to keep the groove in genre)`);
 }
-action('#th-pattern', 'change', event => {
-  if (!event.target.value) return;
+function loadPattern(id) {
   cancelNoteHold(); closeNoteMenu(false);
-  const pattern = applyTripHopPattern(state, event.target.value);
-  event.target.value = '';
+  const pattern = applyTripHopPattern(state, id);
   engine.changeTempo(state.tempo);
   engine.refreshPattern(new Set(state.tracks.map(track => track.id)));
+  loadedPattern = { id: pattern.id, fingerprint: patternFingerprint() };
   refresh();
-  notify(`${pattern.id} ${pattern.name}: ${pattern.bpm} BPM, swing ${pattern.swing}. Press the dice for variations built on it.`);
+  return pattern;
+}
+action('#th-pattern', 'change', event => {
+  if (event.target.value === 'custom') return;
+  const pattern = loadPattern(event.target.value);
+  notify(`${pattern.name}: ${pattern.bpm} BPM, swing ${pattern.swing}. Press the dice for variations built on it.`);
 });
-action('#style', 'change', event => randomizePattern(event.target.value));
+action('#style', 'change', event => {
+  if (event.target.value !== 'Trip Hop') { randomizePattern(event.target.value); return; }
+  state.style = 'Trip Hop';
+  const pattern = loadPattern(TH_PATTERNS[0].id);
+  notify(`${pattern.name}: ${pattern.bpm} BPM, swing ${pattern.swing}. Press the dice for variations built on it.`);
+});
 for (const name of ['swing', 'humanize']) action(`#${name}`, 'input', event => {
   finishNoteGesture(null, true);
   state[name] = Number(event.target.value); $(`#${name}-value`).textContent = `${state[name]}%`;
@@ -1371,19 +1389,7 @@ for (const tab of tabs) {
     else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); selectTab(tabs[event.key === 'Home' ? 0 : tabs.length - 1], true); }
   });
 }
-action('#tie', 'click', () => {
-  finishNoteGesture(null, true); closeNoteMenu(false);
-  const groups = tieSelectedNotes(state);
-  for (const { index, notes } of groups) {
-    const track = state.tracks[index], note = notes[0];
-    if (noteTime(track, note) + noteLength(track, note) <= track.editBar * 4 || noteTime(track, note) >= (track.editBar + 1) * 4) {
-      track.editBar = Math.floor(noteTime(track, note) / 4);
-    }
-  }
-  const updated = engine.refreshPattern(new Set(groups.map(group => state.tracks[group.index].id)));
-  refreshTargets(); showPosition(currentTick);
-  if (updated) notify(`Tied ${groups.reduce((count, group) => count + group.notes.length, 0)} notes into ${groups.length}. First velocities and selected time positions are kept.`);
-});
+
 for (const [name, min, max] of [['reverbDecay', 0.1, 5], ['delayTime', 0.05, 1], ['delayFeedback', 0, 0.8]]) action(`#${name}`, 'input', () => {
   state.effects[name] = number(`#${name}`, min, max);
   $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;

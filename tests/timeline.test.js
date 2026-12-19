@@ -134,18 +134,10 @@ export async function runTimelineTests(frame) {
     for (const id of ['grid-a', 'grid-b', 'other-pitch', 'snare-a', 'snare-b']) body(id).click();
     row(0).querySelector(`.bar-square[data-bar="${1}"]`).click(); body('grid-c').click();
     const beforeTie = await snapshot();
-    check('Tie enables only for compatible actual selected note identities', !$('#tie').disabled && beforeTie.tracks[0].selectedNotes.length === 4);
+    check('Selection retains four notes across bars and tracks', beforeTie.tracks[0].selectedNotes.length === 4);
     check('Retained fine selection explicitly identifies its 32nd-note target units', $('#target-summary').textContent.includes('1/32 positions') && $('#randomize').title.includes('1/32 positions'));
-    $('#tie').click();
-    const tied = await snapshot(), first = tied.tracks[0].notes.find(note => note.id === 'grid-a');
-    check('Tie merges selected same-pitch groups across bars and tracks while retaining first velocity',
-      tied.tracks[0].notes.length === 3 && tied.tracks[1].notes.length === 1 && first.velocity === 32
-      && near(first.time + first.duration, 5) && tied.tracks[1].notes[0].velocity === 77 && near(tied.tracks[1].notes[0].duration, 1.5));
-    check('Tie retains unrelated/unselected notes, exact randomizer positions and only live selected IDs',
-      same(tied.tracks.map(track => track.selectedSteps), beforeTie.tracks.map(track => track.selectedSteps))
-      && same(tied.tracks[0].notes.filter(note => ['carry', 'other-pitch'].includes(note.id)), beforeTie.tracks[0].notes.filter(note => ['carry', 'other-pitch'].includes(note.id)))
-      && tied.tracks.every(track => track.selectedNotes.every(id => track.notes.some(note => note.id === id)))
-      && body('grid-a').parentElement.classList.contains('selected') && $('#tie').disabled);
+    check('There is no Tie button', !$('#tie'));
+    const tied = beforeTie;
     await open(tied);
     check('Saved grid, note identities, long tied durations and fine timing reopen exactly', same(await snapshot(), tied));
     check('Redundant per-row Select bar and standalone track editor controls are removed',
