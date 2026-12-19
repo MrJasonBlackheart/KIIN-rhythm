@@ -418,3 +418,4 @@ input[type="range"] { touch-action: pan-y; }
 .transport > .slider-control output { color: #a63e23; }
 .transport > .slider-control .midi-map-host { grid-column: 1 / -1; width: 100%; }
 .transport > .master-control { color: var(--ink); }
+.note-popover output { min-width: 8ch; text-align: right; font-variant-numeric: tabular-nums; }

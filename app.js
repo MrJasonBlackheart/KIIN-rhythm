@@ -1,12 +1,12 @@
-import { TH_PATTERNS } from './triphop.js?v=978bdcd';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=978bdcd';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=978bdcd';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=978bdcd';
-import { MidiOutput } from './midi.js?v=978bdcd';
-import { MidiLearn } from './midi-learn.js?v=978bdcd';
-import { MidiClockSync } from './midi-clock.js?v=978bdcd';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=978bdcd';
-import { download, encodeMidi, encodeWav } from './files.js?v=978bdcd';
+import { TH_PATTERNS } from './triphop.js?v=c3fd2ea';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=c3fd2ea';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=c3fd2ea';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=c3fd2ea';
+import { MidiOutput } from './midi.js?v=c3fd2ea';
+import { MidiLearn } from './midi-learn.js?v=c3fd2ea';
+import { MidiClockSync } from './midi-clock.js?v=c3fd2ea';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=c3fd2ea';
+import { download, encodeMidi, encodeWav } from './files.js?v=c3fd2ea';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -860,9 +860,10 @@ function closeNoteMenu(restoreFocus = true) {
   if (anchor) anchor.setAttribute('aria-expanded', 'false');
   if (restoreFocus && anchor?.isConnected) anchor.focus({ preventScroll: true });
 }
-function positionNoteMenu() {
+// soft === true: only place a popup that has not been placed since it opened, so slider edits never move it.
+function positionNoteMenu(soft) {
   if (!noteMenu) return;
-  positionPopup(notePopover, noteMenu.anchor);
+  positionPopup(notePopover, noteMenu.anchor, soft === true);
 }
 const popupSpace = document.createElement('div');
 popupSpace.hidden = true;
@@ -871,13 +872,18 @@ document.body.append(popupSpace);
 let dockedPopup = null;
 let placingPopup = false;
 function releasePopupSpace(popup) {
+  delete popup.dataset.placed;
   if (dockedPopup !== popup) return;
   dockedPopup = null;
   popupSpace.hidden = true;
   popup.classList.remove('docked');
 }
-function positionPopup(popup, target) {
-  if (placingPopup || popup.hidden || !target?.isConnected) return;
+// Popup edits (slider drags) must never move the popup, even when they shift the anchored note.
+let popupFreezeUntil = 0;
+for (const id of ['#note-popover', '#track-popover']) $(id).addEventListener('input', () => { popupFreezeUntil = performance.now() + 250; }, true);
+const anchorKey = el => { const r = el.getBoundingClientRect(); return [r.left, r.top].map(Math.round).join(','); };
+function positionPopup(popup, target, soft = false) {
+  if (placingPopup || popup.hidden || !target?.isConnected || (soft && popup.dataset.placed && (performance.now() < popupFreezeUntil || popup.dataset.placed === anchorKey(target)))) return;
   placingPopup = true;
   try {
     const viewport = window.visualViewport;
@@ -929,7 +935,7 @@ function positionPopup(popup, target) {
     if (Math.abs(delta) > 0.5) window.scrollBy(0, delta);
     popup.style.left = `${Math.max(left + 8, Math.min(anchor.left, left + width - box.width - 8))}px`;
     popup.style.top = `${dockTop}px`;
-  } finally { placingPopup = false; }
+  } finally { placingPopup = false; popup.dataset.placed = anchorKey(target); }
 }
 function refreshNoteMenu() {
   if (!noteMenu) return;
@@ -976,7 +982,7 @@ function refreshNoteMenu() {
   $('#note-position').textContent = `Bar ${Math.floor(time / 4) + 1} / beat ${Number((time % 4 + 1).toFixed(6))}${Math.abs(time - note.time) > 1e-8 ? ` (stored beat ${Number((note.time % 4 + 1).toFixed(6))})` : ''}`;
   $('#note-earlier').disabled = note.time <= 0;
   $('#note-later').disabled = note.time >= track.bars * 4 - 0.001;
-  positionNoteMenu();
+  positionNoteMenu(true);
 }
 function openNoteMenu(index, button) {
   if (noteMenu?.index === index && (noteMenu.anchor === button || noteMenu.trigger === button)) return true;
@@ -1183,13 +1189,13 @@ window.addEventListener('keydown', event => {
 window.addEventListener('scroll', event => {
   if (trackMenu && !(event.target instanceof Node && $('#track-popover').contains(event.target))) positionTrackMenu();
 }, true);
-const positionTrackMenu = () => { if (trackMenu) positionPopup($('#track-popover'), trackMenu); };
+const positionTrackMenu = soft => { if (trackMenu) positionPopup($('#track-popover'), trackMenu, soft === true); };
 $('.controller-editor').addEventListener('toggle', positionTrackMenu);
 window.addEventListener('resize', positionTrackMenu);
 window.visualViewport?.addEventListener('resize', positionTrackMenu);
 window.visualViewport?.addEventListener('scroll', positionTrackMenu);
 window.addEventListener('blur', () => closeTrackMenu(false));
-const popupObserver = new ResizeObserver(() => { positionNoteMenu(); positionTrackMenu(); });
+const popupObserver = new ResizeObserver(() => { positionNoteMenu(true); positionTrackMenu(true); });
 popupObserver.observe(notePopover);
 popupObserver.observe($('#track-popover'));
 for (const row of rows) popupObserver.observe(row.row);

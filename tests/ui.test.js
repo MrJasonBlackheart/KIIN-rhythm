@@ -294,6 +294,15 @@ export async function runUiTests(frame) {
       $('#close-note').click();
       cells[1].dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
       check('The context-menu keyboard key is supported', !$('#note-popover').hidden);
+      {
+        const rect = () => { const r = $('#note-popover').getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v * 10) / 10); };
+        const before = rect(), orig = ['#note-prob', '#note-micro', '#note-velocity', '#note-duration'].map(sel => $(sel).value);
+        input('#note-prob', 37); input('#note-micro', 5); input('#note-velocity', 50); input('#note-duration', 3);
+        await wait(() => $('#note-prob-value').textContent === '37%');
+        check('Note popup stays locked in place and size while its sliders move', same(rect(), before));
+        ['#note-prob', '#note-micro', '#note-velocity', '#note-duration'].forEach((sel, i) => input(sel, orig[i]));
+        await wait(() => $('#note-prob-value').textContent === `${orig[0]}%`);
+      }
       $('#tempo').dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, isPrimary: true, button: 0, pointerType: 'mouse' }));
       check('Outside interaction dismisses without modifying notes', $('#note-popover').hidden && same(await snapshot(), beforeEmpty));
       const touch = (type, target = cells[1], distance = 0) => target.dispatchEvent(new win.PointerEvent(type,
