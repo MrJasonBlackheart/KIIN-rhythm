@@ -115,9 +115,99 @@ function synthesize(kit, voice) {
   return { rate, data };
 }
 
+// Deep Grit: dark, dirty, lo-fi voices. Every number here is a best-guess sound-design value to tune by ear.
+const GRIT_LENGTHS = [0.75, 0.45, 0.36, 0.11, 0.55, 0.60, 0.13, 0.16, 1.4];
+function synthesizeGrit(voice) {
+  const index = voices.indexOf(voice);
+  if (index < 0) throw new Error(`Unknown drum sound: deep-grit / ${voice}`);
+  const rate = 22050, data = new Float32Array(Math.ceil(GRIT_LENGTHS[index] * rate));
+  let seed = [...`grit:${voice}`].reduce((value, char) => (Math.imul(value, 31) + char.charCodeAt(0)) >>> 0, 91);
+  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2147483648 - 1; };
+  const dark = filter('lowpass', voice === 'kick' ? 1800 : 5200, 0.7, rate);
+  const murk = filter('lowpass', 2600, 0.6, rate);
+  const high = filter('highpass', voice === 'closed-hat' || voice === 'open-hat' ? 3200 : voice === 'shaker' ? 2600 : 380, 0.7, rate);
+  const band = filter('bandpass', voice === 'clap' ? 1050 : 1800, 0.8, rate);
+  const dc = filter('highpass', 24, 0.7, rate);
+  let phase = 0, hold = 0;
+  const hold2 = voice === 'closed-hat' || voice === 'open-hat' || voice === 'shaker' ? 3 : 2;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate, n = random(), grain = dark(n), top = high(grain), mid = band(n);
+    let value = 0;
+    if (voice === 'kick') {
+      phase += tau * (46 + 95 * decay(t, 0.018) + 8 * decay(t, 0.09)) / rate;
+      value = Math.tanh(Math.sin(phase) * 2.4) * decay(t, 0.27) + murk(n) * 0.5 * decay(t, 0.006);
+    } else if (voice === 'snare') {
+      const tone = Math.sin(tau * 168 * t) * decay(t, 0.05) + 0.5 * Math.sin(tau * 262 * t) * decay(t, 0.03);
+      value = Math.tanh((tone * 0.7 + top * 1.2 * decay(t, 0.13) + mid * 0.5 * decay(t, 0.02)) * 1.8);
+    } else if (voice === 'clap') {
+      let envelope = 0;
+      for (const start of [0, 0.011, 0.023, 0.036]) envelope += decay(t - start, 0.003);
+      envelope += 0.6 * decay(t - 0.036, 0.085);
+      value = Math.tanh(mid * 1.6 * envelope);
+    } else if (voice === 'closed-hat' || voice === 'open-hat') {
+      value = top * decay(t, voice === 'closed-hat' ? 0.022 : 0.15) * (1 - decay(t, 0.0005)) * 1.4;
+    } else if (voice === 'low-tom') {
+      phase += tau * (72 + 60 * decay(t, 0.03)) / rate;
+      value = Math.tanh(Math.sin(phase) * 1.8) * decay(t, 0.2) + murk(n) * 0.2 * decay(t, 0.01);
+    } else if (voice === 'rim') {
+      value = Math.sin(tau * 510 * t) * decay(t, 0.011) + 0.7 * Math.sin(tau * 1340 * t) * decay(t, 0.008) + mid * 0.5 * decay(t, 0.004);
+    } else if (voice === 'shaker') {
+      value = top * (1 - decay(t, 0.002)) * (decay(t, 0.04) + 0.3 * decay(t - 0.045, 0.02));
+    } else value = (grain * 0.6 + top * 0.5) * (t / GRIT_LENGTHS[index]) ** 2.2;
+    // Sample-and-hold plus 6-bit rounding is the lo-fi grit; the fade keeps tails from zipper noise.
+    if (i % hold2 === 0) hold = Math.round(dc(value) * 31) / 31;
+    data[i] = hold * Math.min(1, (data.length - 1 - i) / (rate * 0.005));
+  }
+  const peak = data.reduce((maximum, value) => Math.max(maximum, Math.abs(value)), 0) || 1;
+  for (let i = 0; i < data.length; i++) data[i] *= levels[index] / peak;
+  return { rate, data };
+}
+
+// Deep Grit ships as real one-shots in kits/deep_grit/. Until they load (or if they cannot, e.g. offline from file://),
+// the synthesized voices above play instead. Sample levels honor the kit.json gain_db staging.
+const GRIT_ROLES = { kick: 'kick', snare: 'snare', clap: 'clap', 'closed-hat': 'hat_c', 'open-hat': 'hat_o', 'low-tom': 'tom_lo', rim: 'rim', shaker: 'shaker', 'rev-swell': 'crash_rev' };
+let sampleVersion = 0, gritLoad;
+// Carry this module's ?v=<sha> cache-buster onto the assets, so a publish never serves stale samples.
+const kitUrl = name => { const url = new URL(`./kits/deep_grit/${name}`, import.meta.url); url.search = new URL(import.meta.url).search; return url; };
+export function decodeWav16(bytes) {
+  const view = new DataView(bytes);
+  if (view.byteLength < 44 || view.getUint32(0) !== 0x52494646 || view.getUint32(8) !== 0x57415645) throw new Error('Not a WAV file.');
+  let offset = 12, rate = 0, channels = 0, bits = 0;
+  while (offset + 8 <= view.byteLength) {
+    const id = view.getUint32(offset), size = view.getUint32(offset + 4, true), body = offset + 8;
+    if (id === 0x666d7420) { channels = view.getUint16(body + 2, true); rate = view.getUint32(body + 4, true); bits = view.getUint16(body + 14, true); }
+    if (id === 0x64617461) {
+      if (bits !== 16 || !channels || !rate) throw new Error('Expected 16-bit PCM.');
+      const frames = Math.floor(Math.min(size, view.byteLength - body) / 2 / channels), data = new Float32Array(frames);
+      for (let i = 0; i < frames; i++) data[i] = view.getInt16(body + i * 2 * channels, true) / 32768;
+      return { rate, data };
+    }
+    offset = body + size + (size & 1);
+  }
+  throw new Error('WAV has no audio data.');
+}
+export function loadKitSamples(kit = 'grit') {
+  if (kit !== 'grit') return Promise.resolve(false);
+  gritLoad ||= (async () => {
+    const info = await (await fetch(kitUrl('kit.json'))).json();
+    const loaded = new Map();
+    await Promise.all(Object.entries(GRIT_ROLES).map(async ([voice, role]) => {
+      const track = info.tracks[role], response = await fetch(kitUrl(`${track.sample}.wav`));
+      if (!response.ok) throw new Error(`Missing ${track.sample}.wav`);
+      const { rate, data } = decodeWav16(await response.arrayBuffer()), gain = 10 ** (track.gain_db / 20);
+      loaded.set(`grit:${voice}`, { rate, data: data.map(value => value * gain) });
+    }));
+    for (const [key, value] of loaded) pcm.set(key, value);
+    sampleVersion++;
+    return true;
+  })().catch(() => { gritLoad = undefined; return false; });
+  return gritLoad;
+}
+export const kitAssetUrl = kitUrl;
+
 function kitPCM(kit, voice) {
   const key = `${kit}:${voice}`;
-  if (!pcm.has(key)) pcm.set(key, synthesize(kit, voice));
+  if (!pcm.has(key)) pcm.set(key, (kit === 'grit' ? synthesizeGrit(voice) : synthesize(kit, voice)));
   return pcm.get(key);
 }
 
@@ -129,7 +219,7 @@ export function getKitDuration(kit, voice) {
 }
 
 export function getKitBuffer(context, kit, voice) {
-  const key = `${kit}:${voice}`;
+  const key = `${kit}:${voice}:${sampleVersion}`;
   const { rate, data } = kitPCM(kit, voice);
   if (!buffers.has(context)) buffers.set(context, new Map());
   const cache = buffers.get(context);
@@ -142,5 +232,5 @@ export function getKitBuffer(context, kit, voice) {
 }
 
 export function prepareKits(context) {
-  for (const kit of Object.keys(lengths)) for (const voice of voices) getKitBuffer(context, kit, voice);
+  for (const kit of [...Object.keys(lengths), 'grit']) for (const voice of voices) getKitBuffer(context, kit, voice);
 }

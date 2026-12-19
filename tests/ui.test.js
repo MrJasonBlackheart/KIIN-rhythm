@@ -697,6 +697,21 @@ export async function runUiTests(frame) {
     const custom = (await snapshot()).tracks[0].sample;
     change('#global-kit', '808');
     check('UI global kit changes preserve custom audio data', same((await snapshot()).tracks[0].sample, custom));
+    {
+      const { getKitBuffer, getKitDuration } = await import('../kits.js'), context = new win.OfflineAudioContext(1, 4410, 44100);
+      const voices = ['kick', 'snare', 'clap', 'closed-hat', 'open-hat', 'low-tom', 'rim', 'shaker', 'rev-swell'];
+      const sound = voices.every(voice => {
+        const data = getKitBuffer(context, 'grit', voice).getChannelData(0);
+        return data.every(Number.isFinite) && data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) > 0.02 && getKitDuration('grit', voice) > 0.05;
+      });
+      const { loadKitSamples, kitAssetUrl } = await import('../kits.js');
+      const loaded = await loadKitSamples(), kickBuffer = getKitBuffer(context, 'grit', 'kick');
+      change('#global-kit', 'grit');
+      check('Deep Grit uses the shipped kit.json/WAV samples (44.1 kHz) with kit gain applied', loaded && kickBuffer.sampleRate === 44100 && (await fetch(kitAssetUrl('vinyl_crackle_loop.wav'))).ok
+        && kickBuffer.getChannelData(0).reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) < 0.6);
+      check('Deep Grit kit sounds every voice and can be chosen as the global kit', sound && $('#global-kit').selectedOptions[0].textContent === 'Deep Grit' && (await snapshot()).kit === 'grit', { sound, label: $('#global-kit').selectedOptions[0].textContent, kit: (await snapshot()).kit });
+      change('#global-kit', '808');
+    }
     change('#track-kit', 'global');
     const global = await snapshot();
     check('Ordinary kit selection returns from a custom sound without deleting its stored upload', global.tracks[0].kit === 'global' && !global.tracks[0].useSample && same(global.tracks[0].sample, custom));

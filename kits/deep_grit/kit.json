@@ -1,0 +1,736 @@
+{
+ "schema": "drumkit/1",
+ "id": "deep_grit",
+ "name": "Deep Grit",
+ "roles": [
+  "kick",
+  "snare",
+  "rim",
+  "clap",
+  "hat_c",
+  "hat_o",
+  "shaker",
+  "ride",
+  "tom_hi",
+  "tom_mid",
+  "tom_lo",
+  "tom_floor",
+  "conga_hi",
+  "conga_lo",
+  "crash_rev"
+ ],
+ "tracks": {
+  "kick": {
+   "gain_db": -5,
+   "pan": 0.0,
+   "choke": null,
+   "sample": "kick_deep"
+  },
+  "snare": {
+   "gain_db": -6,
+   "pan": 0.0,
+   "choke": null,
+   "sample": "snare_main",
+   "ghost_sample": "snare_ghost",
+   "ghost_below_vel": 46
+  },
+  "rim": {
+   "gain_db": -11,
+   "pan": -0.1,
+   "choke": null,
+   "sample": "rim"
+  },
+  "clap": {
+   "gain_db": -12,
+   "pan": 0.05,
+   "choke": null,
+   "sample": "clap"
+  },
+  "hat_c": {
+   "gain_db": -19,
+   "pan": 0.2,
+   "choke": "hat",
+   "sample": "hat_closed"
+  },
+  "hat_o": {
+   "gain_db": -20,
+   "pan": 0.24,
+   "choke": "hat",
+   "sample": "hat_open"
+  },
+  "shaker": {
+   "gain_db": -26,
+   "pan": -0.25,
+   "choke": null,
+   "sample": "shaker"
+  },
+  "ride": {
+   "gain_db": -24,
+   "pan": -0.3,
+   "choke": null,
+   "sample": "ride"
+  },
+  "tom_hi": {
+   "gain_db": -8,
+   "pan": -0.25,
+   "choke": null,
+   "sample": "tom_hi"
+  },
+  "tom_mid": {
+   "gain_db": -8,
+   "pan": -0.08,
+   "choke": null,
+   "sample": "tom_mid"
+  },
+  "tom_lo": {
+   "gain_db": -8,
+   "pan": 0.1,
+   "choke": null,
+   "sample": "tom_lo"
+  },
+  "tom_floor": {
+   "gain_db": -8,
+   "pan": 0.25,
+   "choke": null,
+   "sample": "tom_floor"
+  },
+  "conga_hi": {
+   "gain_db": -15,
+   "pan": 0.3,
+   "choke": null,
+   "sample": "conga_hi"
+  },
+  "conga_lo": {
+   "gain_db": -15,
+   "pan": 0.2,
+   "choke": null,
+   "sample": "conga_lo"
+  },
+  "crash_rev": {
+   "gain_db": -20,
+   "pan": 0.0,
+   "choke": null,
+   "sample": "crash_reverse",
+   "align": "end_at_next_downbeat"
+  }
+ },
+ "variants": {
+  "kick": [
+   "deep",
+   "punch",
+   "dusty"
+  ],
+  "snare": [
+   "main",
+   "dusty"
+  ],
+  "hat_c": [
+   "closed",
+   "dusty"
+  ]
+ },
+ "default_lanes": [
+  "kick",
+  "snare",
+  "rim",
+  "hat_c",
+  "hat_o",
+  "shaker",
+  "conga_lo",
+  "conga_hi"
+ ],
+ "extra_roles": [
+  "clap",
+  "ride",
+  "tom_hi",
+  "tom_mid",
+  "tom_lo",
+  "tom_floor",
+  "crash_rev"
+ ],
+ "min_roles": 8,
+ "voices": {
+  "kick_deep": {
+   "length_ms": 700,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": 150,
+     "f_end": 48,
+     "tau_pitch_ms": 25,
+     "attack_ms": 1,
+     "tau_ms": 120,
+     "level": 1.0
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      1200,
+      3500
+     ],
+     "attack_ms": 0,
+     "tau_ms": 1.5,
+     "level": 0.12
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.8
+    },
+    {
+     "hp_hz": 25,
+     "order": 2
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "kick_punch": {
+   "length_ms": 500,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": 160,
+     "f_end": 55,
+     "tau_pitch_ms": 18,
+     "attack_ms": 1,
+     "tau_ms": 80,
+     "level": 1.0
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      1200,
+      3500
+     ],
+     "attack_ms": 0,
+     "tau_ms": 1.5,
+     "level": 0.2
+    }
+   ],
+   "post": [
+    {
+     "drive": 2.2
+    },
+    {
+     "hp_hz": 25,
+     "order": 2
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "kick_dusty": {
+   "base": "kick_deep",
+   "post_append": [
+    {
+     "crush": {
+      "bits": 12,
+      "rate_hz": 26040
+     }
+    },
+    {
+     "lp_hz": 6000,
+     "order": 2
+    }
+   ]
+  },
+  "snare_main": {
+   "length_ms": 450,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": 212.75,
+     "f_end": 185,
+     "tau_pitch_ms": 15,
+     "attack_ms": 0.5,
+     "tau_ms": 50,
+     "level": 0.28125
+    },
+    {
+     "type": "sine_sweep",
+     "f_start": 379.5,
+     "f_end": 330,
+     "tau_pitch_ms": 15,
+     "attack_ms": 0.5,
+     "tau_ms": 50,
+     "level": 0.16875
+    },
+    {
+     "type": "noise_band",
+     "source": "n1",
+     "band_hz": [
+      700,
+      7500
+     ],
+     "attack_ms": 0.5,
+     "tau_ms": 70,
+     "level": 0.525
+    },
+    {
+     "type": "noise_band",
+     "source": "n1",
+     "band_hz": [
+      1800,
+      3000
+     ],
+     "attack_ms": 0.5,
+     "tau_ms": 70,
+     "level": 0.375
+    },
+    {
+     "type": "noise_band",
+     "source": "n2",
+     "band_hz": [
+      3000,
+      6000
+     ],
+     "attack_ms": 0,
+     "tau_ms": 2,
+     "level": 0.15
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.4
+    },
+    {
+     "hp_hz": 90,
+     "order": 2
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "snare_ghost": {
+   "length_ms": 200,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": 201.25,
+     "f_end": 175,
+     "tau_pitch_ms": 15,
+     "attack_ms": 0.5,
+     "tau_ms": 30,
+     "level": 0.28125
+    },
+    {
+     "type": "sine_sweep",
+     "f_start": 356.5,
+     "f_end": 310,
+     "tau_pitch_ms": 15,
+     "attack_ms": 0.5,
+     "tau_ms": 30,
+     "level": 0.16875
+    },
+    {
+     "type": "noise_band",
+     "source": "n1",
+     "band_hz": [
+      700,
+      7500
+     ],
+     "attack_ms": 0.5,
+     "tau_ms": 35,
+     "level": 0.525
+    },
+    {
+     "type": "noise_band",
+     "source": "n1",
+     "band_hz": [
+      1800,
+      3000
+     ],
+     "attack_ms": 0.5,
+     "tau_ms": 35,
+     "level": 0.375
+    },
+    {
+     "type": "noise_band",
+     "source": "n2",
+     "band_hz": [
+      3000,
+      6000
+     ],
+     "attack_ms": 0,
+     "tau_ms": 2,
+     "level": 0.15
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.4
+    },
+    {
+     "hp_hz": 90,
+     "order": 2
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "snare_dusty": {
+   "base": "snare_main",
+   "post_append": [
+    {
+     "drive": 1.3
+    },
+    {
+     "crush": {
+      "bits": 12,
+      "rate_hz": 26040
+     }
+    },
+    {
+     "lp_hz": 7000,
+     "order": 2
+    }
+   ]
+  },
+  "rim": {
+   "length_ms": 150,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": 495,
+     "f_end": 450,
+     "tau_pitch_ms": 10,
+     "attack_ms": 0.3,
+     "tau_ms": 18,
+     "level": 0.6
+    },
+    {
+     "type": "sine",
+     "freq": 1200,
+     "attack_ms": 0.3,
+     "tau_ms": 8,
+     "level": 0.25
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      2000,
+      20000
+     ],
+     "attack_ms": 0,
+     "tau_ms": 4,
+     "level": 0.35
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.5
+    },
+    {
+     "hp_hz": 250,
+     "order": 2
+    }
+   ],
+   "fade_out_ms": 6
+  },
+  "clap": {
+   "length_ms": 350,
+   "layers": [
+    {
+     "type": "noise_band",
+     "source": "n1",
+     "band_hz": [
+      1100,
+      2800
+     ],
+     "offsets_ms": [
+      0,
+      9,
+      18
+     ],
+     "attack_ms": 0,
+     "tau_ms": 3.5,
+     "level": 0.8
+    },
+    {
+     "type": "noise_band",
+     "source": "n1",
+     "band_hz": [
+      1100,
+      2800
+     ],
+     "start_ms": 26,
+     "attack_ms": 0.5,
+     "tau_ms": 60,
+     "level": 1.0
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.3
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "hat_closed": {
+   "length_ms": 150,
+   "layers": [
+    {
+     "type": "metal_squares",
+     "freqs_hz": [
+      205.3,
+      304.4,
+      369.6,
+      522.7,
+      540.0,
+      800.0
+     ],
+     "hp_hz": 6000,
+     "hp_order": 4,
+     "level": 0.55
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      7000,
+      20000
+     ],
+     "level": 0.45
+    }
+   ],
+   "env_mix": [
+    {
+     "w": 1.0,
+     "tau_ms": 18
+    }
+   ],
+   "attack_ms": 0.5,
+   "post": [
+    {
+     "lp_hz": 11500,
+     "order": 2
+    },
+    {
+     "drive": 1.2
+    }
+   ],
+   "fade_out_ms": 8
+  },
+  "hat_closed_dusty": {
+   "base": "hat_closed",
+   "post_append": [
+    {
+     "crush": {
+      "bits": 12,
+      "rate_hz": 26040
+     }
+    },
+    {
+     "lp_hz": 10000,
+     "order": 2
+    }
+   ]
+  },
+  "hat_open": {
+   "base": "hat_closed",
+   "length_ms": 700,
+   "env_mix": [
+    {
+     "w": 0.6,
+     "tau_ms": 30
+    },
+    {
+     "w": 0.4,
+     "tau_ms": 160
+    }
+   ]
+  },
+  "shaker": {
+   "length_ms": 180,
+   "layers": [
+    {
+     "type": "noise_band",
+     "band_hz": [
+      4500,
+      9000
+     ],
+     "attack_ms": 12,
+     "tau_ms": 30,
+     "level": 1.0
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "ride": {
+   "length_ms": 2000,
+   "layers": [
+    {
+     "type": "metal_squares",
+     "freqs_hz": [
+      205.3,
+      304.4,
+      369.6,
+      522.7,
+      540.0,
+      800.0
+     ],
+     "hp_hz": 3500,
+     "hp_order": 4,
+     "level": 0.7
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      20,
+      20000
+     ],
+     "level": 0.25
+    }
+   ],
+   "env_mix": [
+    {
+     "w": 0.3,
+     "tau_ms": 50
+    },
+    {
+     "w": 0.7,
+     "tau_ms": 500
+    }
+   ],
+   "attack_ms": 1,
+   "post": [
+    {
+     "lp_hz": 13000,
+     "order": 2
+    }
+   ],
+   "fade_out_ms": 20
+  },
+  "crash_reverse": {
+   "length_ms": 1200,
+   "type": "reverse_swell",
+   "layers": [
+    {
+     "type": "noise_band",
+     "band_hz": [
+      3000,
+      20000
+     ],
+     "rise_power": 2.5,
+     "level": 0.6
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      7000,
+      20000
+     ],
+     "rise_power": 4.0,
+     "level": 1.0
+    }
+   ],
+   "hard_stop_ms": 4
+  },
+  "tom_hi": {
+   "base": "tom",
+   "f_end": 175,
+   "tau_ms": 120
+  },
+  "tom_mid": {
+   "base": "tom",
+   "f_end": 130,
+   "tau_ms": 150
+  },
+  "tom_lo": {
+   "base": "tom",
+   "f_end": 98,
+   "tau_ms": 180
+  },
+  "tom_floor": {
+   "base": "tom",
+   "f_end": 78,
+   "tau_ms": 220
+  },
+  "tom": {
+   "length_ms": 800,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": "1.5*f_end",
+     "f_end": "f_end",
+     "tau_pitch_ms": 40,
+     "attack_ms": 1,
+     "tau_ms": "tau_ms",
+     "level": 1.0
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      800,
+      2500
+     ],
+     "attack_ms": 0,
+     "tau_ms": 4,
+     "level": 0.12
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.4
+    }
+   ],
+   "fade_out_ms": 12
+  },
+  "conga_hi": {
+   "base": "conga",
+   "f_end": 330
+  },
+  "conga_lo": {
+   "base": "conga",
+   "f_end": 250
+  },
+  "conga": {
+   "length_ms": 400,
+   "layers": [
+    {
+     "type": "sine_sweep",
+     "f_start": "1.08*f_end",
+     "f_end": "f_end",
+     "tau_pitch_ms": 20,
+     "attack_ms": 0.5,
+     "tau_ms": 60,
+     "level": 1.0
+    },
+    {
+     "type": "noise_band",
+     "band_hz": [
+      1200,
+      2400
+     ],
+     "attack_ms": 0,
+     "tau_ms": 10,
+     "level": 0.15
+    }
+   ],
+   "post": [
+    {
+     "drive": 1.3
+    }
+   ],
+   "fade_out_ms": 10
+  },
+  "vinyl_crackle_loop": {
+   "type": "crackle",
+   "loop_s": 8,
+   "pops_per_s": 14,
+   "amp": "random()^3 with random sign",
+   "loud_fraction": 0.1,
+   "loud_gain": 3.0,
+   "band_hz": [
+    900,
+    7000
+   ],
+   "use_db": -34
+  },
+  "vinyl_hiss_loop": {
+   "type": "pink_noise",
+   "loop_s": 4,
+   "lp_hz": 9000,
+   "use_db": -52
+  }
+ },
+ "samples_dir": "samples/",
+ "sample_manifest": "manifest.json",
+ "sample_rate": 44100
+}

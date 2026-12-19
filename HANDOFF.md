@@ -126,6 +126,13 @@ debugging notes are not bundled.
   authentic recordings or calibrated circuit emulations. No third-party sample
   library is bundled. Included user uploads, if any, retain their original
   ownership/licensing; this transfer grants no new redistribution rights.
+- Deep Grit kit (`kits/deep_grit/`): real one-shot WAVs plus `kit.json` from the user's
+  TripHopDrumPack (user-confirmed free to use). Loaded by `kits.js` (`loadKitSamples`, assets
+  carry the module's `?v=` cache-buster), kit.json `gain_db` baked in, mapped
+  kick/snare/clap/hat_c/hat_o/tom_lo/rim/shaker/crash_rev to our nine voices. Until loaded (or if
+  fetch fails) a synthesized lo-fi Deep Grit voice set plays instead. Per-role kit pan is not
+  applied (track pan owns it); hat choke uses the existing hat choke group. The two vinyl loops
+  are for the vinyl effect.
 - No explicit source LICENSE or NOTICE file was present in the app/repository.
   Do not assume an open-source or public-redistribution license.
 

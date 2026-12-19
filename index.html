@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=c3fd2ea">
+  <link rel="stylesheet" href="./style.css?v=f6776a5">
 </head>
 <body>
   <header class="topbar">
@@ -38,10 +38,10 @@
         <button id="play" class="play" aria-label="Play" aria-keyshortcuts="Space" title="Play / Stop (Space)"><svg viewBox="0 0 24 24" width="17.6" height="17.6" aria-hidden="true" focusable="false"><path d="M7 5v14l11-7z" fill="currentColor"/></svg></button>
         <button id="record" class="record" type="button" aria-label="Record" aria-pressed="false" title="Arm recording: pad hits and dial moves are recorded while the transport plays"><span aria-hidden="true">&#9679;</span></button>
         <label class="tempo"><input id="tempo" type="number" min="40" max="240" step="1" value="108" aria-label="Tempo in beats per minute"><span>BPM</span></label>
-                <label class="kit-control">KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option></select></label>
+                <label class="kit-control">KIT<select id="global-kit" aria-label="Global drum kit"><option>707</option><option selected>808</option><option>909</option><option value="grit">Deep Grit</option></select></label>
         <label class="kit-control style-control">GENRE<select id="style" aria-label="Randomization genre" title="Choosing a style immediately restyles selected cells, or all active bars when nothing is selected."></select></label>
         <label id="th-pattern-control" class="kit-control style-control" hidden>PATTERN<select id="th-pattern" aria-label="Trip Hop pattern" title="Load one of the six Trip Hop patterns with its tempo and swing. The dice then varies them."></select></label>
-        <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=c3fd2ea" width="24" height="24" alt="" aria-hidden="true"></button>
+        <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=f6776a5" width="24" height="24" alt="" aria-hidden="true"></button>
         <label class="slider-control">Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
         <label class="slider-control">Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
         <label class="kit-control master-control slider-control">VOLUME <output id="master-value">100%</output><input id="master" type="range" min="0" max="100" value="100" aria-label="Master volume"></label>
@@ -87,7 +87,7 @@
       <div id="track-popover" class="note-popover track-popover" role="dialog" aria-modal="false" aria-labelledby="track-heading" hidden>
         <div class="note-popover-heading"><strong id="track-heading">Track sound &amp; MIDI</strong><button id="close-track" type="button" aria-label="Close track settings" title="Close track settings">X</button></div>
         <div class="sound-controls">
-          <label>SOUND<select id="track-kit"><option value="global">Follow global kit</option><option value="707">707 inspired</option><option value="808">808 inspired</option><option value="909">909 inspired</option></select></label>
+          <label>SOUND<select id="track-kit"><option value="global">Follow global kit</option><option value="707">707 inspired</option><option value="808">808 inspired</option><option value="909">909 inspired</option><option value="grit">Deep Grit</option></select></label>
           <label>CUSTOM SOUND<input id="sound-file" type="file" title="Up to 5 MB / 30 seconds. Uploads stay saved when switching kits; choose their name under Sound to use them again." accept="audio/*,.wav,.mp3,.ogg,.m4a,.aac,.flac,.webm"></label>
         </div>
         <div class="sound-controls">
@@ -165,7 +165,7 @@
       <div class="new-track-fields">
         <label>BASE SOUND<select id="new-track-voice"></select></label>
         <label>NAME<input id="new-track-name" type="text" maxlength="24" autocomplete="off" placeholder="Defaults to the sound name"></label>
-        <label>SOUND KIT<select id="new-track-kit"><option value="global">Follow global kit</option><option value="707">707 inspired</option><option value="808">808 inspired</option><option value="909">909 inspired</option></select></label>
+        <label>SOUND KIT<select id="new-track-kit"><option value="global">Follow global kit</option><option value="707">707 inspired</option><option value="808">808 inspired</option><option value="909">909 inspired</option><option value="grit">Deep Grit</option></select></label>
         <label>MIDI OUT CHANNEL<input id="new-track-channel" type="number" min="1" max="16" value="1"></label>
         <label>LOOP LENGTH (BARS)<input id="new-track-bars" type="number" min="1" max="16" value="1"></label>
         <label>REVERB %<input id="new-track-reverb" type="number" min="0" max="100" value="0"></label>
@@ -192,6 +192,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=c3fd2ea"></script>
+  <script type="module" src="./app.js?v=f6776a5"></script>
 </body>
 </html>

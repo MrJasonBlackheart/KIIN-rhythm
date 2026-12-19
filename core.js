@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=c3fd2ea';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=c3fd2ea';
-export { STYLES } from './patterns.js?v=c3fd2ea';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=f6776a5';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=f6776a5';
+export { STYLES } from './patterns.js?v=f6776a5';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -47,7 +47,7 @@ export function writeAutomation(track, param, beat, value, previousBeat = null) 
 export function clearAutomation(track) { track.automation = {}; }
 export const gridInterval = state => 4 / state.grid;
 export const selectionUnits = state => state.selectionResolution;
-export const KITS = ['707', '808', '909'];
+export const KITS = ['707', '808', '909', 'grit'];
 export const VOICES = [
   { id: 'kick', name: 'Kick', note: 'Deep & round', pitch: 36, duration: 2, hits: [0, 8, 10] },
   { id: 'snare', name: 'Snare', note: 'The backbeat', pitch: 38, duration: 1, hits: [4, 12] },

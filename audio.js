@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=c3fd2ea';
-import { midiMessages } from './files.js?v=c3fd2ea';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=c3fd2ea';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=f6776a5';
+import { midiMessages } from './files.js?v=f6776a5';
+import { getKitBuffer, getKitDuration, prepareKits, loadKitSamples } from './kits.js?v=f6776a5';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -286,6 +286,8 @@ export class DrumEngine {
     await context.resume();
     if (generation !== this.generation) return false;
     if (context.state !== 'running') throw new Error('Audio could not start. Press Play to try again.');
+    await loadKitSamples();
+    if (generation !== this.generation) return false;
     prepareKits(context);
     this.running = true;
     this.rewind();
@@ -493,6 +495,7 @@ export class DrumEngine {
     // An explicit stem deliberately ignores mix mute/solo; collective renders follow the mix.
     const tracks = this.state.tracks.filter(track => trackId === 'all' ? isTrackAudible(this.state, track) : track.id === trackId);
     if (trackId !== 'all' && !tracks.length) throw new Error('Choose a track to render.');
+    await loadKitSamples();
     const events = eventsInRange(this.state, 0, bars * 4, tracks);
     if (events.filter(event => event.kind === 'note').length > 16000) throw new Error('Audio export exceeds 16,000 note starts. Choose fewer bars or export one stem at a time.');
     const duration = bars * 4 * 60 / this.state.tempo;
