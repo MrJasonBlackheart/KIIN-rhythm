@@ -1,12 +1,12 @@
-import { TH_PATTERNS } from './triphop.js?v=f6563cd';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=f6563cd';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=f6563cd';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=f6563cd';
-import { MidiOutput } from './midi.js?v=f6563cd';
-import { MidiLearn } from './midi-learn.js?v=f6563cd';
-import { MidiClockSync } from './midi-clock.js?v=f6563cd';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=f6563cd';
-import { download, encodeMidi, encodeWav } from './files.js?v=f6563cd';
+import { TH_PATTERNS } from './triphop.js?v=9ce0229';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=9ce0229';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=9ce0229';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=9ce0229';
+import { MidiOutput } from './midi.js?v=9ce0229';
+import { MidiLearn } from './midi-learn.js?v=9ce0229';
+import { MidiClockSync } from './midi-clock.js?v=9ce0229';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=9ce0229';
+import { download, encodeMidi, encodeWav } from './files.js?v=9ce0229';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -86,7 +86,7 @@ function showPosition(tick) {
 }
 function updateTransport() {
   play.classList.toggle('playing', Boolean(engine.running || starting));
-  play.innerHTML = engine.running || starting ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M7 5v14l11-7z" fill="currentColor"/></svg>';
+  play.innerHTML = engine.running || starting ? '<svg viewBox="0 0 24 24" width="17.6" height="17.6" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="17.6" height="17.6" aria-hidden="true" focusable="false"><path d="M7 5v14l11-7z" fill="currentColor"/></svg>';
   play.setAttribute('aria-label', engine.running || starting ? 'Stop' : 'Play');
 }
 const midi = new MidiOutput(() => { refreshRoutes(); refreshSync(); if (pageActive) { midiLearn.attach(midi.access); clock.attach(midi.access); } }, error => notify(error.message, true));

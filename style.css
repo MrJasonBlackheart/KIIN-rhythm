@@ -53,7 +53,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 #target-summary:empty { display: none; }
 .pattern-tools #select-none { min-width: 44px; min-height: 44px; padding: 0; border: 0; font-size: 12px; background: transparent; }
 .pattern-tools #select-none:hover { background: #d7dad0; }
-#note-select[aria-pressed="true"] { color: var(--ink); }
+#note-select[aria-pressed="true"] { background: var(--orange); color: var(--ink); border-color: var(--orange); }
 #note-select[aria-pressed="true"] svg path:last-child { fill: currentColor; }
 #tracks.selecting .step, #tracks.selecting .bar-chip, #tracks.selecting .bar-square, #tracks.selecting .note-body { cursor: crosshair; touch-action: none; }
 .selection-drag { user-select: none; -webkit-user-select: none; }
@@ -297,7 +297,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 #undo:hover:not(:disabled), #redo:hover:not(:disabled), #settings:hover { background: #d7dad0; }
 #settings[aria-expanded="true"] { background: #d7dad0; }
 
-.record { width: 44px; height: 44px; padding: 0; font-size: 16px; }
+.record { width: 44px; height: 44px; padding: 0; font-size: 17.6px; }
 .play, .record, .randomize, .lock-toggle, #note-select, #undo { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; }
 .play, .record { display: inline-grid; place-items: center; }
 .view-tabs { display: flex; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
@@ -398,3 +398,4 @@ input[type="range"] { touch-action: pan-y; }
 .view-tab[aria-selected="true"] { font-weight: 700; }
 /* BARS label starts at the first bar square: column 238.8px minus the 8x19.8px + 7x4.84px grid. */
 .ruler > .bar-labels { display: block; padding-left: calc(238.8px - (8 * 19.8px + 7 * 4.84px)); }
+#th-pattern-control[hidden] { display: none; }
