@@ -1,12 +1,12 @@
-import { TH_PATTERNS } from './triphop.js?v=f5f9631';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=f5f9631';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=f5f9631';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=f5f9631';
-import { MidiOutput } from './midi.js?v=f5f9631';
-import { MidiLearn } from './midi-learn.js?v=f5f9631';
-import { MidiClockSync } from './midi-clock.js?v=f5f9631';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=f5f9631';
-import { download, encodeMidi, encodeWav } from './files.js?v=f5f9631';
+import { TH_PATTERNS } from './triphop.js?v=e4ad47f';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=e4ad47f';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=e4ad47f';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=e4ad47f';
+import { MidiOutput } from './midi.js?v=e4ad47f';
+import { MidiLearn } from './midi-learn.js?v=e4ad47f';
+import { MidiClockSync } from './midi-clock.js?v=e4ad47f';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=e4ad47f';
+import { download, encodeMidi, encodeWav } from './files.js?v=e4ad47f';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -213,11 +213,21 @@ const noteTime = (track, note) => {
   return renderedNoteTime(state, track, note, cycle) - cycle * track.bars * 4;
 };
 for (const style of STYLES) $('#style').add(new Option(style === 'Default' ? '(None)' : style, style));
-for (const pattern of TH_PATTERNS) $('#th-pattern').add(new Option(pattern.name, pattern.id));
+// Genre -> its pattern list and loader. Genres absent here show no Pattern menu; add a genre's patterns as data.
+const GENRE_PATTERNS = { 'Trip Hop': { patterns: TH_PATTERNS, load: applyTripHopPattern } };
+let menuGenre = null;
+function populatePatternMenu(genre) {
+  if (menuGenre === genre) return;
+  menuGenre = genre;
+  const menu = $('#th-pattern');
+  menu.replaceChildren(...(GENRE_PATTERNS[genre]?.patterns || []).map(pattern => new Option(pattern.name, pattern.id)));
+}
 // Remembers which Trip Hop pattern was loaded and what it looked like, so any later edit reads as "Custom".
 let loadedPattern = null;
 const patternFingerprint = () => JSON.stringify([state.tempo, state.swing, state.tracks.map(track => [track.bars, track.notes])]);
 function refreshPatternMenu() {
+  populatePatternMenu(state.style);
+  if (!GENRE_PATTERNS[state.style]) return;
   const menu = $('#th-pattern'), custom = [...menu.options].find(option => option.value === 'custom');
   const matches = loadedPattern && loadedPattern.fingerprint === patternFingerprint();
   if (matches) { custom?.remove(); menu.value = loadedPattern.id; return; }
@@ -1248,7 +1258,7 @@ function refresh() {
   $('#master').value = state.master;
   $('#global-kit').value = state.kit;
   $('#style').value = state.style;
-  $('#th-pattern-control').hidden = state.style !== 'Trip Hop';
+  $('#th-pattern-control').hidden = !GENRE_PATTERNS[state.style];
   refreshPatternMenu();
   for (const name of ['swing', 'humanize']) { $(`#${name}`).value = state[name]; $(`#${name}-value`).textContent = `${state[name]}%`; }
   $('#export-bars').value = state.exportBars;
@@ -1305,7 +1315,7 @@ function randomizePattern(style, shownStyle = style) {
 }
 function loadPattern(id) {
   cancelNoteHold(); closeNoteMenu(false);
-  const pattern = applyTripHopPattern(state, id);
+  const pattern = GENRE_PATTERNS[state.style].load(state, id);
   engine.changeTempo(state.tempo);
   engine.refreshPattern(new Set(state.tracks.map(track => track.id)));
   loadedPattern = { id: pattern.id, fingerprint: patternFingerprint() };
@@ -1318,9 +1328,11 @@ action('#th-pattern', 'change', event => {
   notify(`${pattern.name}: ${pattern.bpm} BPM, swing ${pattern.swing}. Press the dice for variations built on it.`);
 });
 action('#style', 'change', event => {
-  if (event.target.value !== 'Trip Hop') { randomizePattern(event.target.value); return; }
-  state.style = 'Trip Hop';
-  const pattern = loadPattern(TH_PATTERNS[0].id);
+  const genre = GENRE_PATTERNS[event.target.value];
+  if (!genre) { loadedPattern = null; randomizePattern(event.target.value); return; }
+  state.style = event.target.value;
+  populatePatternMenu(state.style);
+  const pattern = loadPattern(genre.patterns[0].id);
   notify(`${pattern.name}: ${pattern.bpm} BPM, swing ${pattern.swing}. Press the dice for variations built on it.`);
 });
 for (const name of ['swing', 'humanize']) action(`#${name}`, 'input', event => {

@@ -119,6 +119,15 @@ export async function runUiTests(frame) {
       && $('#randomize').getBoundingClientRect().width >= 44 && $('#randomize').getBoundingClientRect().height >= 44);
     check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['(None)', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
     {
+      const ctl = $('#th-pattern-control');
+      const hiddenAtNone = ctl.hidden;
+      change('#style', 'Trip Hop');
+      const shown = !ctl.hidden && $('#th-pattern').options.length === 6 && $('#th-pattern').selectedIndex === 0;
+      change('#style', 'Rock');
+      check('Pattern menu is hidden for genres without patterns and lists the genre patterns (first selected) for Trip Hop',
+        hiddenAtNone && shown && ctl.hidden && $('#th-pattern').options.length === 0);
+    }
+    {
       // The app starts blank; later checks need the original starter groove.
       const { createState } = await import('../core.js');
       const original = JSON.parse(JSON.stringify({ ...createState(), style: 'Backbeat' }));
