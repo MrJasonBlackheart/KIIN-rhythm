@@ -102,6 +102,10 @@ export async function runUiTests(frame) {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
     });
+    check('Side columns stay opaque, full-height and above notes so a zoomed lane never shows under the bar squares', [...doc.querySelectorAll('.track > :first-child, .track > :last-child')].every(column => {
+      const style = win.getComputedStyle(column);
+      return style.position === 'sticky' && style.alignSelf === 'stretch' && Number(style.zIndex) > 6 && style.backgroundColor !== 'rgba(0, 0, 0, 0)';
+    }));
     check('Transport, note, track, icon and editor buttons share visibly rounded corners', roundedButtons());
     check('Requested banners and explanatory strips are removed without leaving top/footer space',
       !$('.intro, .spec, .groove-controls p, .instrument-footer, .grid-footer, .page-footer, .session-note, .quiet, #lock-help, #lock-state, .transport-position')
