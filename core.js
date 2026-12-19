@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES } from './triphop.js?v=ddd6af5';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=ddd6af5';
-export { STYLES } from './patterns.js?v=ddd6af5';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS } from './triphop.js?v=0e279e3';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=0e279e3';
+export { STYLES } from './patterns.js?v=0e279e3';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -71,6 +71,10 @@ export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 let nextId = 0;
 export const uid = () => globalThis.crypto?.randomUUID?.() || `note-${Date.now().toString(36)}-${++nextId}-${Math.random().toString(36).slice(2, 10)}`;
 
+export const TRACK_DEFAULTS = { tune: 0, decay: 100, swingAmt: 100, offset: 0 };
+export const MICRO_MS = 30, FLAM_MS = 24, FLAM_VELOCITY = 0.55;
+const msToBeats = (state, ms) => ms / 1000 * state.tempo / 60;
+
 export function makeNote(track, time, values = {}) {
   const voice = voiceOf(track);
   return { id: uid(), time, pitch: voice.pitch, velocity: 100, duration: voice.duration, ...values };
@@ -84,7 +88,7 @@ export function createState(random = Math.random, { blank = false } = {}) {
     tracks: VOICES.map((voice, index) => {
       const track = {
         id: voice.id, bars: 1, editBar: 0, selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
-        channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, pan: 50, automation: {}, notes: [], controllers: [],
+        channel: index + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, pan: 50, ...TRACK_DEFAULTS, automation: {}, notes: [], controllers: [],
       };
       if (!blank) for (let bar = 0; bar < MAX_BARS; bar++) {
         for (const step of voice.hits) track.notes.push(makeNote(track, bar * 4 + step / 4, { velocity: starterVelocity(voice.id, step, bar, random) }));
@@ -116,7 +120,7 @@ export function addTrack(state, voiceId, name, random = Math.random) {
   const track = {
     id: `extra-${n}`, voice: voice.id, name: cleanName(name, voice), bars: state.locked ? state.tracks[0].bars : 1, editBar: 0,
     selectedSteps: [], selectedNotes: [], kit: 'global', muted: false, soloed: false,
-    channel: state.tracks.length % 16 + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, pan: 50, automation: {}, notes: [], controllers: [],
+    channel: state.tracks.length % 16 + 1, output: 'global', sample: null, useSample: false, reverb: 0, delay: 0, volume: 100, pan: 50, ...TRACK_DEFAULTS, automation: {}, notes: [], controllers: [],
   };
   state.tracks.push(track);
   return track;
@@ -338,8 +342,21 @@ export function applyTripHopPattern(state, id) {
   }
   state.tempo = pattern.bpm;
   state.swing = Math.round((pattern.swing - 0.5) * 100);
+  applyTripHopTiming(state, pattern.timing);
   return pattern;
 }
+
+// Laid-back per-track offsets (ms) from the Trip Hop spec, applied after swing.
+export function applyTripHopTiming(state, overrides = {}) {
+  const byVoice = { kick: 'kick', snare: 'snare', rim: 'rim', 'closed-hat': 'hat_c', 'open-hat': 'hat_o', shaker: 'shaker', 'low-tom': 'tom_lo' };
+  for (const track of state.tracks) {
+    const role = byVoice[voiceOf(track).id];
+    if (role) track.offset = overrides[role] ?? LAID_BACK_MS[role] ?? 0;
+  }
+}
+
+// Humanize jitter must not move a hit across the ghost (<46) / audible zone boundary.
+const zoneSafe = (original, value) => { const v = clamp(value, 1, 127); return (original >= 46) === (v >= 46) ? v : original >= 46 ? 46 : 45; };
 
 function noiseFor(seed, key) {
   let hash = seed >>> 0;
@@ -351,9 +368,10 @@ function noiseFor(seed, key) {
 
 export function renderedNoteTime(state, track, note, cycle) {
   const loop = track.bars * 4, key = `${note.id}:${cycle}`;
-  const swing = Math.floor(Math.round(note.time * 4) / 2) % 2 ? state.swing / 200 : 0;
+  const swing = Math.floor(Math.round(note.time * 4) / 2) % 2 ? state.swing / 200 * (track.swingAmt ?? 100) / 100 : 0;
   const jitter = (noiseFor(state.seed, key) * 2 - 1) * state.humanize / 100 * 0.075;
-  return cycle * loop + clamp(note.time + swing + jitter, 0, loop - 0.00001);
+  const shift = msToBeats(state, (note.micro || 0) + (track.offset || 0));
+  return cycle * loop + clamp(note.time + swing + jitter + shift, 0, loop - 0.00001);
 }
 
 // The same deterministic rendering feeds live sound, MIDI, and offline exports.
@@ -365,13 +383,16 @@ export function eventsInRange(state, from, to, tracks = state.tracks) {
       for (const note of track.notes) {
         if (note.time >= loop) continue;
         const key = `${note.id}:${cycle}`;
+        if (note.prob !== undefined && noiseFor(state.seed + 2, key) * 100 >= note.prob) continue;
         const time = renderedNoteTime(state, track, note, cycle);
-        if (time < from || time >= to) continue;
-        events.push({
-          ...note, time, trackId: track.id, kind: 'note', token: key,
-          velocity: clamp(Math.round(note.velocity + (noiseFor(state.seed + 1, key) * 2 - 1) * state.humanize / 10), 1, 127),
-          level: taper(trackParam(track, 'volume', note.time)), pan: (trackParam(track, 'pan', note.time) - 50) / 50,
-        });
+        const grace = note.flam ? time - msToBeats(state, FLAM_MS) : null;
+        const main = time >= from && time < to, early = grace !== null && grace >= from && grace < to;
+        if (!main && !early) continue;
+        const { micro, prob, flam, ...base } = note;
+        const velocity = zoneSafe(note.velocity, Math.round(note.velocity + (noiseFor(state.seed + 1, key) * 2 - 1) * state.humanize / 10));
+        const common = { ...base, trackId: track.id, kind: 'note', level: taper(trackParam(track, 'volume', note.time)), pan: (trackParam(track, 'pan', note.time) - 50) / 50 };
+        if (main) events.push({ ...common, time, token: key, velocity });
+        if (early) events.push({ ...common, time: grace, token: `${key}:flam`, velocity: clamp(Math.round(velocity * FLAM_VELOCITY), 1, 127), duration: Math.min(base.duration, 0.1) });
         if (events.length > 100000) throw new Error('This range exceeds 100,000 rendered events. Shorten it or reduce note/controller density.');
       }
       for (const controller of track.controllers) {
@@ -390,7 +411,7 @@ export function validateProject(value) {
   const fail = text => { throw new Error(`Invalid project: ${text}`); };
   const number = (value, min, max, integer = false) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value));
   const string = (value, max = 200) => typeof value === 'string' && value.length <= max;
-  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7, 8].includes(value.version) || !value.state) fail('unsupported format or version.');
+  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7, 8, 9].includes(value.version) || !value.state) fail('unsupported format or version.');
   const state = value.state;
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
   if (!Array.isArray(state.tracks) || state.tracks.length < 1 || state.tracks.length > MAX_TRACKS) fail(`between 1 and ${MAX_TRACKS} tracks are required.`);
@@ -435,6 +456,11 @@ export function validateProject(value) {
     if (!number(volume, 0, 100)) fail('invalid track volume.');
     const pan = track.pan === undefined ? 50 : track.pan;
     if (!number(pan, 0, 100)) fail('invalid track pan.');
+    const tweak = {};
+    for (const [name, low, high, integer] of [['tune', -12, 12, true], ['decay', 20, 150, true], ['swingAmt', 0, 100, true], ['offset', -MICRO_MS, MICRO_MS, true]]) {
+      tweak[name] = track[name] === undefined ? TRACK_DEFAULTS[name] : track[name];
+      if (!number(tweak[name], low, high, integer)) fail(`invalid track ${name}.`);
+    }
     const automation = {};
     if (track.automation !== undefined) {
       if (!track.automation || typeof track.automation !== 'object' || Array.isArray(track.automation)) fail('invalid automation.');
@@ -462,6 +488,9 @@ export function validateProject(value) {
         if (!number(note[effect], 0, 100)) fail('invalid note effect amount.');
         overrides[effect] = note[effect];
       }
+      if (note.prob !== undefined) { if (!number(note.prob, 0, 100, true)) fail('invalid note probability.'); if (note.prob < 100) overrides.prob = note.prob; }
+      if (note.micro !== undefined) { if (!number(note.micro, -MICRO_MS, MICRO_MS, true)) fail('invalid note micro-timing.'); if (note.micro) overrides.micro = note.micro; }
+      if (note.flam !== undefined) { if (typeof note.flam !== 'boolean') fail('invalid note flam.'); if (note.flam) overrides.flam = true; }
       return { id: eventId(note.id), time: note.time, pitch: note.pitch, velocity: note.velocity, duration: note.duration, ...overrides };
     });
     const selectedNotes = value.version < 4 ? notes.filter(note => selectedSteps.includes(noteStep(note))).map(note => note.id) : track.selectedNotes;
@@ -478,12 +507,12 @@ export function validateProject(value) {
     }
     const useSample = value.version < 4 ? Boolean(sample) : track.useSample;
     if (typeof useSample !== 'boolean' || (useSample && !sample)) fail('invalid custom sound selection.');
-    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, automation, notes, controllers };
+    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, ...tweak, automation, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
   return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: { reverbDecay: effects.reverbDecay, delayTime: effects.delayTime, delayFeedback: effects.delayFeedback }, midiBindings, tracks };
 }
 
 export function projectJSON(state) {
-  return JSON.stringify({ format: 'bloom-rhythm', version: 8, state });
+  return JSON.stringify({ format: 'bloom-rhythm', version: 9, state });
 }

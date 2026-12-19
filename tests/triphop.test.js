@@ -1,5 +1,5 @@
 import { TH_PATTERNS, TH_FILLS, validate, applyOp, clampToValid, generateTripHopBar, toVoiceBar } from '../triphop.js';
-import { createState, applyTripHopPattern, randomize, voiceOf } from '../core.js';
+import { createState, applyTripHopPattern, randomize, voiceOf, makeNote, eventsInRange, renderedNoteTime, validateProject, projectJSON } from '../core.js';
 
 export function runTripHopTests() {
   const results = [];
@@ -45,6 +45,49 @@ export function runTripHopTests() {
     randomize(state, seeded(7));
     assert(state.tracks.find(track => track.id === 'kick').notes.some(note => note.time === 0 && note.velocity >= 100), 'Dice lost the step 1 kick');
     assert(Object.keys(toVoiceBar(TH_PATTERNS[5])).includes('low-tom'), 'Congas not mapped');
+  });
+  const one = (mutate = () => {}) => {
+    const state = createState(seeded(1), { blank: true }), track = state.tracks[0];
+    const note = makeNote(track, 1, { velocity: 100 }); track.notes.push(note); mutate(state, track, note);
+    return { state, track, note };
+  };
+  test('Micro-timing and laid-back offsets shift rendered time in milliseconds after swing', () => {
+    const { state, track, note } = one((s, t, n) => { n.micro = 20; t.offset = 10; s.tempo = 120; });
+    const base = note.time;
+    const shifted = eventsInRange(state, 0, 4)[0].time;
+    assert(Math.abs((shifted - base) * 0.5 - 0.030) < 1e-9, 'Expected 30 ms (0.06 beat at 120 BPM)');
+    assert(Math.abs(renderedNoteTime(state, track, note, 0) - shifted) < 1e-12, 'Rendered time and events disagree');
+  });
+  test('Per-track swing amount scales swing, and 0% leaves the grid straight', () => {
+    const { state, track } = one((s, t, n) => { n.time = 0.5; s.swing = 40; t.swingAmt = 50; });
+    const half = eventsInRange(state, 0, 4)[0].time; track.swingAmt = 0;
+    assert(Math.abs(half - 0.5 - 0.1) < 1e-9 && eventsInRange(state, 0, 4)[0].time === 0.5, 'Swing amount did not scale');
+  });
+  test('Probability is seeded and repeatable; flam adds a quieter grace note before the hit', () => {
+    const { state, track, note } = one((s, t, n) => { n.prob = 0; });
+    assert(eventsInRange(state, 0, 4).length === 0, '0% note still played');
+    note.prob = 100; delete note.prob; note.flam = true;
+    const events = eventsInRange(state, 0, 4);
+    assert(events.length === 2 && events[0].time < events[1].time && events[0].velocity === Math.round(events[1].velocity * 0.55), 'Flam grace note missing');
+    note.prob = 50; track.notes = Array.from({ length: 40 }, (_, i) => makeNote(track, i % 4, { velocity: 90, prob: 50, id: `p${i}` }));
+    const a = JSON.stringify(eventsInRange(state, 0, 4)), b = JSON.stringify(eventsInRange(state, 0, 4));
+    assert(a === b && a.length > 2, 'Probability is not repeatable');
+  });
+  test('Humanize velocity jitter never moves a hit across the ghost boundary', () => {
+    const { state, track } = one(s => { s.humanize = 100; });
+    track.notes = Array.from({ length: 64 }, (_, i) => makeNote(track, i / 16, { velocity: i % 2 ? 46 : 45, id: `h${i}` }));
+    for (const event of eventsInRange(state, 0, 4)) assert((event.velocity >= 46) === (Number(event.id.slice(1)) % 2 === 1), 'Jitter crossed the zone boundary');
+  });
+  test('Project format 9 round-trips new fields; version 8 loads with neutral defaults; bad values are rejected', () => {
+    const { state } = one((s, t, n) => { n.micro = -12; n.prob = 70; n.flam = true; t.tune = 3; t.decay = 60; t.swingAmt = 40; t.offset = -5; });
+    const loaded = validateProject(JSON.parse(projectJSON(state)));
+    assert(loaded.tracks[0].tune === 3 && loaded.tracks[0].notes[0].micro === -12 && loaded.tracks[0].notes[0].flam === true, 'Fields lost');
+    const old = JSON.parse(projectJSON(createState(seeded(1), { blank: true }))); old.version = 8;
+    for (const track of old.state.tracks) for (const key of ['tune', 'decay', 'swingAmt', 'offset']) delete track[key];
+    assert(validateProject(old).tracks[0].decay === 100, 'v8 defaults wrong');
+    const bad = JSON.parse(projectJSON(state)); bad.state.tracks[0].notes[0].micro = 50;
+    let threw = false; try { validateProject(bad); } catch { threw = true; }
+    assert(threw, 'Out-of-range micro-timing accepted');
   });
   return results;
 }

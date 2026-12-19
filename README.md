@@ -119,3 +119,9 @@ Each row shows a 2 × 8 grid of 16 bar squares in place of the loop-length and v
 ## Trip Hop patterns
 
 `triphop.js` holds the six Trip Hop patterns (TH-01..06), the spec's validation rules (`validate`, `clampToValid`, `applyOp`) and the seeded generator used by the Trip Hop dice. The PATTERN menu (shown for the Trip Hop style) loads a pattern with its tempo and swing. Fills, per-note and per-track controls are planned next.
+
+## Per-note and per-track timing (Trip Hop phase 1, B)
+
+- Note popover: probability 0–100% (seeded, repeatable), micro-timing −30..+30 ms, flam (grace note 24 ms before at 55% velocity). Dragging a note shows its millisecond offset from the nearest grid step; with Snap on, offsets within ±30 ms are stored as micro-timing.
+- Track popup: tune −12..+12 st, decay 20–150%, swing amount 0–100% (scales global swing) and laid-back offset in ms. Trip Hop applies per-voice offsets.
+- Project format v9 (v2–8 load with neutral defaults). MIDI export includes micro/offset/flam but not tune/decay.

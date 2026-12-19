@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=ddd6af5';
-import { midiMessages } from './files.js?v=ddd6af5';
-import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=ddd6af5';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=0e279e3';
+import { midiMessages } from './files.js?v=0e279e3';
+import { getKitBuffer, getKitDuration, prepareKits } from './kits.js?v=0e279e3';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -190,13 +190,14 @@ function removeHat(context, group, voice) {
 export function triggerVoice(context, output, noise, track, event, time, secondsPerBeat, globalKit, sample, sources = new Set(), chokeTime = null, effects) {
   if (track.useSample === false) sample = undefined;
   const kit = track.kit === 'global' ? globalKit : track.kit;
-  const tuning = 2 ** ((event.pitch - voiceOf(track).pitch) / 12);
+  const tuning = 2 ** ((event.pitch - voiceOf(track).pitch + (track.tune || 0)) / 12);
   const source = context.createBufferSource();
   source.buffer = sample || getKitBuffer(context, kit, voiceOf(track).id);
   source.playbackRate.value = tuning;
   const gain = context.createGain();
   const sends = effects?.connect(gain, track, event) || [];
-  const end = time + Math.max(0.005, Math.min(source.buffer.duration / tuning, event.duration * secondsPerBeat));
+  const decay = (track.decay ?? 100) / 100, natural = source.buffer.duration / tuning;
+  const end = time + Math.max(0.005, decay <= 1 ? Math.min(natural, event.duration * secondsPerBeat) * decay : Math.min(natural, event.duration * secondsPerBeat * decay));
   const voice = { source, gain, time, end, amplitude: Math.max(0.0001, event.velocity / 127 * (event.level ?? 1) * (sample ? 0.9 : 1)), custom: Boolean(sample), committedChoke: Infinity, lastChoke: Infinity };
   const hat = chokeTime === null && (track.id === 'open-hat' || track.id === 'closed-hat');
   if (hat && !hatGroups.has(context)) hatGroups.set(context, { open: new Set(), closed: new Set() });

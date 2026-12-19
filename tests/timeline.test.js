@@ -106,7 +106,7 @@ export async function runTimelineTests(frame) {
     keyboardEdge.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     $('#snap').click(); drag(body('grid-a'), 0.117);
     edited = (await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a');
-    check('Snap-off dragging preserves fine off-grid timing', near(edited.time, 0.492));
+    check('Snap-off dragging preserves fine off-grid timing', Math.abs(edited.time + (edited.micro || 0) * moved.tempo / 60000 - 0.492) < 0.002);
     const beforeCancel = await snapshot();
     drag(body('grid-a').parentElement.querySelector('.resize-end'), 0.75, 'pointercancel');
     check('Pointer cancellation restores exact note data and selection, releasing capture', same(await snapshot(), beforeCancel) && captured === null && !doc.body.classList.contains('note-drag'));

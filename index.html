@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f2f1e9">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=ddd6af5">
+  <link rel="stylesheet" href="./style.css?v=0e279e3">
 </head>
 <body>
   <header class="topbar">
@@ -53,7 +53,7 @@
         <div class="groove-controls">
           <label>Swing <output id="swing-value">0%</output><input id="swing" aria-label="Swing" type="range" min="0" max="60" value="0"></label>
           <label>Humanize <output id="humanize-value">0%</output><input id="humanize" aria-label="Humanization" type="range" min="0" max="100" value="0"></label>
-          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=ddd6af5" width="24" height="24" alt="" aria-hidden="true"></button>
+          <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=0e279e3" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
         </div>
       </div>
@@ -86,6 +86,12 @@
           <label>NAME<input id="track-name" type="text" maxlength="24" autocomplete="off" aria-label="Track name"></label>
           <label>MIDI Out Channel<input id="track-channel" type="number" min="1" max="16" value="1"></label>
         </div>
+        <div class="track-voice-controls">
+          <label for="track-tune">Tune <output id="track-tune-value" for="track-tune"></output></label><input id="track-tune" type="range" min="-12" max="12" step="1" value="0">
+          <label for="track-decay">Decay <output id="track-decay-value" for="track-decay"></output></label><input id="track-decay" type="range" min="20" max="150" step="1" value="100">
+          <label for="track-swing">Swing amount <output id="track-swing-value" for="track-swing"></output></label><input id="track-swing" type="range" min="0" max="100" step="1" value="100">
+          <label for="track-offset">Laid-back timing <output id="track-offset-value" for="track-offset"></output></label><input id="track-offset" type="range" min="-30" max="30" step="1" value="0">
+        </div>
         <details class="controller-editor"><summary>Timed MIDI controllers &amp; pitch bend</summary>
           <p>Sent to MIDI outputs and MIDI files only, not the internal drum sounds. CC 0-119 and 14-bit pitch bend are supported; no SysEx, MPE, or MIDI input recording.</p>
           <label for="controllers">EVENTS IN THIS VIEW BAR</label><select id="controllers" size="3" aria-label="MIDI controller events"></select>
@@ -105,6 +111,7 @@
         </div>
       </div>
     </section>
+    <output id="drag-readout" class="drag-readout" aria-hidden="true" hidden></output>
     <p id="message" class="message" role="status" aria-live="polite"></p>
   </main>
   <div id="note-popover" class="note-popover" role="dialog" aria-modal="false" aria-labelledby="note-heading" hidden>
@@ -116,6 +123,11 @@
     <input id="note-velocity" type="range" min="1" max="127" step="1" value="100">
     <label for="note-duration">Duration <output id="note-duration-value" for="note-duration"></output></label>
     <input id="note-duration" type="range" min=".01" max="128" step="any" value="2">
+    <label for="note-prob">Probability <output id="note-prob-value" for="note-prob"></output></label>
+    <input id="note-prob" type="range" min="0" max="100" step="1" value="100">
+    <label for="note-micro">Micro-timing <output id="note-micro-value" for="note-micro"></output></label>
+    <input id="note-micro" type="range" min="-30" max="30" step="1" value="0">
+    <label class="note-flam"><input id="note-flam" type="checkbox"> Flam (grace note 24 ms before, at 55% velocity)</label>
     <div class="note-effects">
       <div id="note-reverb-override"><p>Saved reverb override: <output id="note-reverb-value"></output></p><button id="note-reverb-inherit" type="button">Use track reverb</button></div>
       <div id="note-delay-override"><p>Saved delay override: <output id="note-delay-value"></output></p><button id="note-delay-inherit" type="button">Use track delay</button></div>
@@ -156,6 +168,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=ddd6af5"></script>
+  <script type="module" src="./app.js?v=0e279e3"></script>
 </body>
 </html>

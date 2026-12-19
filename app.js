@@ -1,10 +1,10 @@
-import { TH_PATTERNS } from './triphop.js?v=ddd6af5';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=ddd6af5';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=ddd6af5';
-import { MidiOutput } from './midi.js?v=ddd6af5';
-import { MidiLearn } from './midi-learn.js?v=ddd6af5';
-import { MidiClockSync } from './midi-clock.js?v=ddd6af5';
-import { download, encodeMidi, encodeWav } from './files.js?v=ddd6af5';
+import { TH_PATTERNS } from './triphop.js?v=0e279e3';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, tieGroups, tieSelectedNotes, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid } from './core.js?v=0e279e3';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=0e279e3';
+import { MidiOutput } from './midi.js?v=0e279e3';
+import { MidiLearn } from './midi-learn.js?v=0e279e3';
+import { MidiClockSync } from './midi-clock.js?v=0e279e3';
+import { download, encodeMidi, encodeWav } from './files.js?v=0e279e3';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -710,6 +710,12 @@ function resizeSoundNote(track, note, edge, time) {
     note.time = start; note.duration = gate; track.selectedSteps = positions;
   }
 }
+function showDragReadout(ms, x, y) {
+  const out = $('#drag-readout');
+  out.hidden = false;
+  out.textContent = `${ms === 0 ? '0' : signed(ms)} ms${ms > 0 ? ' late' : ms < 0 ? ' early' : ''}${state.snap ? ' (snapping)' : ''}`;
+  out.style.left = `${x}px`; out.style.top = `${y}px`;
+}
 function applyNoteGesture() {
   const drag = noteGesture;
   if (!drag?.active) return;
@@ -717,8 +723,21 @@ function applyNoteGesture() {
   if (!note) { finishNoteGesture(null, true); return; }
   const delta = (drag.x - drag.startX + $('.sequencer-scroll').scrollLeft - drag.scrollLeft) / drag.width * 4;
   note.time = drag.time; note.duration = drag.duration; track.selectedSteps = [...drag.positions];
+  if (drag.micro) note.micro = drag.micro; else delete note.micro;
   if (drag.edge) resizeSoundNote(track, note, drag.edge, (drag.edge === 'start' ? drag.time : drag.time + drag.soundDuration) + delta);
-  else setNoteTime(state, track, note, drag.time + delta);
+  else {
+    const raw = drag.time + delta, interval = gridInterval(state), nearest = Math.round(raw / interval) * interval;
+    const ms = Math.round((raw - nearest) * 60000 / state.tempo);
+    if (!state.snap && Math.abs(ms) <= MICRO_MS) {
+      // Off-grid drags within 30 ms stay on the step and become micro-timing.
+      setNoteTime(state, track, note, nearest, true);
+      if (ms) note.micro = ms; else delete note.micro;
+    } else {
+      setNoteTime(state, track, note, raw);
+      if (!state.snap) delete note.micro;
+    }
+    showDragReadout(ms, drag.x, drag.y ?? drag.startY);
+  }
   refreshEditedNotes(drag.index);
 }
 function scrollNoteGesture() {
@@ -733,7 +752,7 @@ function scrollNoteGesture() {
 function finishNoteGesture(event, cancel = false) {
   const drag = noteGesture;
   if (!drag || (event?.pointerId !== undefined && event.pointerId !== drag.pointerId)) return;
-  noteGesture = null; cancelAnimationFrame(noteDragFrame); noteDragFrame = null;
+  noteGesture = null; cancelAnimationFrame(noteDragFrame); noteDragFrame = null; $('#drag-readout').hidden = true;
   document.body.classList.remove('note-drag');
   if (selectionSurface.hasPointerCapture(drag.pointerId)) selectionSurface.releasePointerCapture(drag.pointerId);
   if (!drag.active) {
@@ -743,7 +762,7 @@ function finishNoteGesture(event, cancel = false) {
   suppressHeldClick(drag.body, Date.now() + 800);
   const track = state.tracks[drag.index], note = track.notes.find(note => note.id === drag.id);
   if (!note) return;
-  if (cancel) { note.time = drag.time; note.duration = drag.duration; track.selectedSteps = drag.positions; }
+  if (cancel) { note.time = drag.time; note.duration = drag.duration; track.selectedSteps = drag.positions; if (drag.micro) note.micro = drag.micro; else delete note.micro; }
   else track.editBar = Math.max(0, Math.min(track.bars - 1, Math.floor((noteTime(track, note) + (drag.edge === 'end' ? noteLength(track, note) - 0.001 : 0)) / 4)));
   refreshEditedNotes(drag.index);
 }
@@ -753,7 +772,7 @@ action('#tracks', 'pointerdown', event => {
   if (!block) return;
   const index = Number(block.closest('.track').dataset.track), track = state.tracks[index], note = track.notes.find(note => note.id === block.dataset.noteId);
   const edge = event.target.closest('.resize-handle')?.dataset.edge;
-  noteGesture = { index, id: note.id, body: block.querySelector('.note-body'), pointerId: event.pointerId, pointerType: event.pointerType, edge, active: Boolean(edge), startX: event.clientX, startY: event.clientY, x: event.clientX, width: rows[index].timeline.getBoundingClientRect().width, scrollLeft: $('.sequencer-scroll').scrollLeft, time: note.time, duration: note.duration, soundDuration: noteLength(track, note), positions: [...track.selectedSteps] };
+  noteGesture = { index, id: note.id, micro: note.micro, body: block.querySelector('.note-body'), pointerId: event.pointerId, pointerType: event.pointerType, edge, active: Boolean(edge), startX: event.clientX, startY: event.clientY, x: event.clientX, width: rows[index].timeline.getBoundingClientRect().width, scrollLeft: $('.sequencer-scroll').scrollLeft, time: note.time, duration: note.duration, soundDuration: noteLength(track, note), positions: [...track.selectedSteps] };
   if (edge) {
     event.preventDefault(); cancelNoteHold(); closeNoteMenu(false);
     try { selectionSurface.setPointerCapture(event.pointerId); }
@@ -773,7 +792,7 @@ action(window, 'pointermove', event => {
     catch (error) { finishNoteGesture(null, true); throw error; }
     document.body.classList.add('note-drag'); noteDragFrame = requestAnimationFrame(scrollNoteGesture);
   }
-  event.preventDefault(); drag.x = event.clientX;
+  event.preventDefault(); drag.x = event.clientX; drag.y = event.clientY;
   try { applyNoteGesture(); }
   catch (error) { finishNoteGesture(null, true); throw error; }
 });
@@ -916,6 +935,10 @@ function refreshNoteMenu() {
     $(`#note-${effect}-override`).hidden = note[effect] === undefined;
     $(`#note-${effect}-value`).textContent = `${note[effect]}%`;
   }
+  const prob = note.prob ?? 100, micro = note.micro ?? 0;
+  $('#note-prob').value = prob; $('#note-prob-value').textContent = `${prob}%`;
+  $('#note-micro').value = micro; $('#note-micro-value').textContent = `${signed(micro)} ms`; $('#note-micro').setAttribute('aria-valuetext', `${signed(micro)} milliseconds`);
+  $('#note-flam').checked = Boolean(note.flam);
   $('.note-effects').hidden = note.reverb === undefined && note.delay === undefined;
   const time = noteTime(track, note);
   $('#note-position').textContent = `Bar ${Math.floor(time / 4) + 1} / beat ${Number((time % 4 + 1).toFixed(6))}${Math.abs(time - note.time) > 1e-8 ? ` (stored beat ${Number((note.time % 4 + 1).toFixed(6))})` : ''}`;
@@ -962,6 +985,9 @@ for (const [name, min, max, integer] of [['pitch', 0, 127, true], ['velocity', 1
     refreshEditedNotes(noteMenu.index);
   });
 }
+action('#note-prob', 'input', () => { const note = contextualNote(); if (!note) throw new Error('Open a note to edit it.'); const value = number('#note-prob', 0, 100, true); if (value < 100) note.prob = value; else delete note.prob; refreshEditedNotes(noteMenu.index); });
+action('#note-micro', 'input', () => { const note = contextualNote(); if (!note) throw new Error('Open a note to edit it.'); const value = number('#note-micro', -MICRO_MS, MICRO_MS, true); if (value) note.micro = value; else delete note.micro; refreshEditedNotes(noteMenu.index); });
+action('#note-flam', 'change', event => { const note = contextualNote(); if (!note) throw new Error('Open a note to edit it.'); if (event.target.checked) note.flam = true; else delete note.flam; refreshEditedNotes(noteMenu.index); });
 action('#note-duration', 'keydown', event => {
   const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[event.key];
   if (!direction && !['Home', 'End'].includes(event.key)) return;
@@ -1169,12 +1195,19 @@ function refreshControllerFields() {
   $('#controller-number').value = event?.number ?? 74;
   $('#controller-value').value = event?.value ?? 64;
 }
+const signed = value => `${value > 0 ? '+' : value < 0 ? '\u2212' : ''}${Math.abs(value)}`;
+function refreshVoiceControls(track) {
+  const swingMs = Math.round(state.swing * (track.swingAmt ?? 100) / 100 * 300 / state.tempo * 10) / 10;
+  const values = { tune: [track.tune, `${signed(track.tune)} st`], decay: [track.decay, `${track.decay}%`], swing: [track.swingAmt, `${track.swingAmt}% (${swingMs} ms)`], offset: [track.offset, `${signed(track.offset)} ms`] };
+  for (const [name, [value, text]] of Object.entries(values)) { $(`#track-${name}`).value = value; $(`#track-${name}-value`).textContent = text; $(`#track-${name}`).setAttribute('aria-valuetext', text); }
+}
 function refreshEditor() {
   const track = editedTrack();
   $('#track-kit').querySelector('[value="custom"]')?.remove();
   if (track.sample) $('#track-kit').add(new Option(`Uploaded: ${track.sample.name}`, 'custom'));
   $('#track-kit').value = track.sample && track.useSample ? 'custom' : track.kit;
   $('#track-channel').value = track.channel;
+  refreshVoiceControls(track);
   $('#track-name').value = trackName(track); $('#track-name').placeholder = voiceOf(track).name;
   const events = track.controllers.filter(event => Math.floor(event.time / 4) === track.editBar).sort((a, b) => a.time - b.time);
   if (!events.some(event => event.id === controllerId)) controllerId = events[0]?.id || '';
@@ -1402,6 +1435,15 @@ action('#track-channel', 'change', () => {
   }
   finally { $('#track-channel').value = editedTrack().channel; }
 });
+for (const [name, field, min, max] of [['tune', 'tune', -12, 12], ['decay', 'decay', 20, 150], ['swing', 'swingAmt', 0, 100], ['offset', 'offset', -MICRO_MS, MICRO_MS]]) {
+  action(`#track-${name}`, 'input', () => {
+    const track = editedTrack();
+    track[field] = number(`#track-${name}`, min, max, true);
+    engine.refreshPattern(new Set([track.id]));
+    refreshVoiceControls(track);
+  });
+  action(`#track-${name}`, 'dblclick', () => { const track = editedTrack(); track[field] = { tune: 0, decay: 100, swingAmt: 100, offset: 0 }[field]; engine.refreshPattern(new Set([track.id])); refreshVoiceControls(track); });
+}
 action('#controllers', 'change', event => { controllerId = event.target.value; refreshControllerFields(); });
 action('#controller-kind', 'change', () => { controllerKind(); $('#controller-value').value = $('#controller-kind').value === 'bend' ? 0 : 64; });
 function controllerValues() {
