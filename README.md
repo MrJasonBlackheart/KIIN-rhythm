@@ -82,7 +82,7 @@ Below the sequencer, **Effects** sets reverb decay (0.1-5 seconds), delay time (
 
 The internal engine uses seeded stereo convolution reverb and a bounded feedback delay, with per-track returns so mute/solo and Stop can clear the appropriate tails. The same routing is used for WAV/stem rendering. Effect tails are bounded by the chosen export length; MIDI export contains the unchanged note gates/controllers, not these internal audio effects.
 
-**Phase 4 effects** (all neutral/off by default, saved in the project, undoable, MIDI-learnable, included in WAV export): reverb type Room/Plate, dub-delay darkness (filter inside the feedback loop), tape saturation, tape wow/flutter, bit crush (bit depth only), vinyl crackle/hiss (looped samples from the Deep Grit pack) and a master limiter. Master chain: master gain, tape saturation, wow, crush, bus compressor, limiter (compressor plus a +/-0.97 clip; not a true lookahead brickwall).
+**Phase 4 effects** (all neutral/off by default, saved in the project, undoable, MIDI-learnable, included in WAV export): reverb type Room/Plate, dub-delay darkness (filter inside the feedback loop), tape saturation, tape wow/flutter, bit crush (bit depth only), Noise (hiss/crackle loops) and Vinyl (90 s record-surface crackle sample); both sound only while playing and a master limiter. Master chain: master gain, tape saturation, wow, crush, bus compressor, limiter (compressor plus a +/-0.97 clip; not a true lookahead brickwall).
 
 ## Output and portability
 

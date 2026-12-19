@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=f46f25d';
-import { midiMessages } from './files.js?v=f46f25d';
-import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples } from './kits.js?v=f46f25d';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=36f5a97';
+import { midiMessages } from './files.js?v=36f5a97';
+import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=36f5a97';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -133,7 +133,7 @@ export function createNoise(context) {
 
 // Master bus: master gain -> [tape saturation] -> [tape wow] -> [bit crush] -> bus compressor -> [limiter] -> out.
 // Bracketed stages are only wired in while their amount is above zero, so default settings are the original chain.
-export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS) {
+export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS, startPlaying = true) {
   const gain = context.createGain();
   gain.gain.value = 0.65 * taper(master);
   const mix = context.createGain();
@@ -149,7 +149,7 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS) 
   const clip = context.createWaveShaper();
   clip.curve = Float32Array.from({ length: 3 }, (_, i) => (i - 1) * 0.97);
   const saturation = context.createWaveShaper(), crusher = context.createWaveShaper();
-  let wow, vinyl, active = null, tail = null, config = { ...settings };
+  let wow, playing = startPlaying, active = null, tail = null, config = { ...settings };
   const wiring = () => {
     const stages = [];
     if (config.tapeSat > 0) stages.push(saturation);
@@ -157,6 +157,10 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS) 
     if (config.crush > 0) stages.push(crusher);
     return stages;
   };
+  const layers = [
+    { name: 'noise', curve: 2, parts: [{ kind: 'crackle', scale: 0.8 }, { kind: 'hiss', scale: 0.44 }] },
+    { name: 'vinyl', curve: 1.5, parts: [{ kind: 'surface', scale: 1 }] },
+  ];
   const update = next => {
     const before = config.tapeSat, beforeCrush = config.crush;
     config = { ...DEFAULT_EFFECTS, ...next };
@@ -185,22 +189,29 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS) 
       else compressor.connect(context.destination);
       tail = tailKey;
     }
-    // Vinyl runs as two looped samples (crackle + hiss) that are stopped, not just muted, when the amount is zero.
-    if (config.vinyl > 0 && !vinyl) {
-      vinyl = [['crackle', 1], ['hiss', 0.55]].map(([kind, level]) => {
-        const source = context.createBufferSource(), level_ = context.createGain();
-        source.buffer = getVinylBuffer(context, kind); source.loop = true;
-        source.connect(level_); level_.connect(gain); source.start();
-        return { source, level: level_, scale: level };
-      });
-    } else if (config.vinyl <= 0 && vinyl) {
-      for (const { source, level } of vinyl) { source.stop(); source.disconnect(); level.disconnect(); }
-      vinyl = undefined;
+    // Noise (hiss + crackle loops) and Vinyl (long surface sample) only sound while playing; each loop starts at a random offset.
+    for (const layer of layers) {
+      const amount = config[layer.name], want = playing && amount > 0;
+      for (const part of layer.parts) {
+        const buffer = want ? getVinylBuffer(context, part.kind) : null;
+        if (part.source && (!want || part.source.buffer !== buffer)) {
+          const { source, level } = part, now = context.currentTime;
+          level.gain.cancelScheduledValues(now); level.gain.setTargetAtTime(0, now, 0.03);
+          source.stop(now + 0.25); source.onended = () => { source.disconnect(); level.disconnect(); };
+          part.source = part.level = undefined;
+        }
+        if (want && !part.source) {
+          const source = context.createBufferSource(), level = context.createGain();
+          source.buffer = buffer; source.loop = true; level.gain.value = 0;
+          source.connect(level); level.connect(gain); source.start(0, Math.random() * buffer.duration);
+          Object.assign(part, { source, level });
+        }
+        if (part.source) part.level.gain.setTargetAtTime(amount ** layer.curve * part.scale, context.currentTime, 0.03);
+      }
     }
-    if (vinyl) for (const { level, scale } of vinyl) level.gain.setTargetAtTime(config.vinyl ** 2 * scale * 0.8, context.currentTime, 0.03);
   };
   update(config);
-  gain.fx = { update };
+  gain.fx = { update, setPlaying(value) { playing = value; update(config); } };
   return gain;
 }
 
@@ -360,7 +371,7 @@ export class DrumEngine {
     if (!AudioContext) throw new Error('This browser does not support Web Audio. Try a current browser.');
     if (!this.context) {
       this.context = new AudioContext();
-      this.master = createOutput(this.context, this.state.master, this.state.effects);
+      this.master = createOutput(this.context, this.state.master, this.state.effects, false);
       this.noise = createNoise(this.context);
       this.context.onstatechange = () => {
         if (this.running && this.context.state !== 'running') {
@@ -379,9 +390,11 @@ export class DrumEngine {
     if (generation !== this.generation) return false;
     if (context.state !== 'running') throw new Error('Audio could not start. Press Play to try again.');
     await loadKitSamples();
+    if (this.state.effects.vinyl > 0) await loadSurface();
     if (generation !== this.generation) return false;
     prepareKits(context);
     this.running = true;
+    this.master?.fx?.setPlaying(true);
     this.rewind();
     if (!this.running) return false;
     this.timer = setInterval(() => this.schedule(), 25);
@@ -391,7 +404,8 @@ export class DrumEngine {
 
   updateEffects() {
     this.effects?.update(this.state.effects);
-    this.master?.fx.update(this.state.effects);
+    this.master?.fx?.update(this.state.effects);
+    if (this.running && this.state.effects.vinyl > 0) loadSurface().then(() => this.running && this.master?.fx?.update(this.state.effects));
   }
 
   setMaster() {
@@ -574,6 +588,7 @@ export class DrumEngine {
   stop() {
     this.generation++;
     this.running = false;
+    this.master?.fx?.setPlaying(false);
     clearInterval(this.timer);
     cancelAnimationFrame(this.frame);
     this.clearSound();
@@ -593,6 +608,7 @@ export class DrumEngine {
     const tracks = this.state.tracks.filter(track => trackId === 'all' ? isTrackAudible(this.state, track) : track.id === trackId);
     if (trackId !== 'all' && !tracks.length) throw new Error('Choose a track to render.');
     await loadKitSamples();
+    if (this.state.effects.vinyl > 0) await loadSurface();
     const events = eventsInRange(this.state, 0, bars * 4, tracks);
     if (events.filter(event => event.kind === 'note').length > 16000) throw new Error('Audio export exceeds 16,000 note starts. Choose fewer bars or export one stem at a time.');
     const duration = bars * 4 * 60 / this.state.tempo;

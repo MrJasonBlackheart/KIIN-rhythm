@@ -222,6 +222,18 @@ function syntheticVinyl(kind) {
   }
   return { rate, data };
 }
+// The long (90 s) record-surface sample is only fetched once the Vinyl effect is used.
+let surfaceLoad;
+export function loadSurface() {
+  surfaceLoad ||= (async () => {
+    const response = await fetch(kitUrl('vinyl_surface.wav'));
+    if (!response.ok) throw new Error('Missing vinyl surface');
+    vinylPCM.set('surface', decodeWav16(await response.arrayBuffer()));
+    sampleVersion++;
+    return true;
+  })().catch(() => { surfaceLoad = undefined; return false; });
+  return surfaceLoad;
+}
 export function getVinylBuffer(context, kind) {
   const key = `vinyl:${kind}:${sampleVersion}`;
   if (!buffers.has(context)) buffers.set(context, new Map());

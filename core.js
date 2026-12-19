@@ -1,14 +1,14 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=f46f25d';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=f46f25d';
-export { STYLES } from './patterns.js?v=f46f25d';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=36f5a97';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=36f5a97';
+export { STYLES } from './patterns.js?v=36f5a97';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
 export const GRIDS = [4, 8, 16, 32, 64];
 export const MAX_DURATION = 128;
 // The first three are the original effects. The rest are additive and neutral (off) so older projects sound unchanged.
-export const DEFAULT_EFFECTS = { reverbDecay: 1.5, delayTime: 0.25, delayFeedback: 0.35, reverbType: 'room', delayDark: 0, crush: 0, vinyl: 0, tapeSat: 0, tapeWow: 0, limiter: false };
-export const EFFECT_SLIDERS = ['delayDark', 'crush', 'vinyl', 'tapeSat', 'tapeWow'];
+export const DEFAULT_EFFECTS = { reverbDecay: 1.5, delayTime: 0.25, delayFeedback: 0.35, reverbType: 'room', delayDark: 0, crush: 0, noise: 0, vinyl: 0, tapeSat: 0, tapeWow: 0, limiter: false };
+export const EFFECT_SLIDERS = ['delayDark', 'crush', 'noise', 'vinyl', 'tapeSat', 'tapeWow'];
 export const AUTOMATION_PARAMS = ['volume', 'pan', 'reverb', 'delay'];
 export const MAX_AUTOMATION_POINTS = 512;
 export const taper = value => (value / 100) ** 2;
@@ -504,7 +504,9 @@ export function validateProject(value) {
   const trackIds = state.tracks.map(track => track?.id), validTargets = new Set(midiTargets(trackIds.filter(id => typeof id === 'string'), [...fillIds]));
   if (!Array.isArray(bindings) || bindings.length > validTargets.size) fail('invalid MIDI mappings.');
   const targets = new Set(), sources = new Set();
-  const midiBindings = bindings.map(item => {
+  const legacyNoise = state.effects && typeof state.effects === 'object' && state.effects.noise === undefined && state.effects.vinyl !== undefined;
+  const midiBindings = bindings.map(raw => {
+    const item = legacyNoise && raw?.target === 'vinyl' ? { ...raw, target: 'noise' } : raw;
     if (!item || !validTargets.has(item.target) || !string(item.inputId) || !item.inputId
       || !number(item.channel, 1, 16, true) || !['cc', 'note'].includes(item.type) || !number(item.number, 0, 127, true)) fail('invalid MIDI mapping.');
     const source = JSON.stringify([item.inputId, item.channel, item.type, item.number]);
@@ -513,7 +515,9 @@ export function validateProject(value) {
     return { target: item.target, inputId: item.inputId, channel: item.channel, type: item.type, number: item.number };
   });
   const stored = state.effects === undefined && value.version < 5 ? DEFAULT_EFFECTS : state.effects;
-  const effects = stored && typeof stored === 'object' ? { ...DEFAULT_EFFECTS, ...stored } : stored;
+  // Before Vinyl existed this slider was the hiss/crackle effect; it is now called Noise.
+  const migrated = stored && typeof stored === 'object' && stored.noise === undefined && stored.vinyl !== undefined ? { ...stored, noise: stored.vinyl, vinyl: 0 } : stored;
+  const effects = migrated && typeof migrated === 'object' ? { ...DEFAULT_EFFECTS, ...migrated } : migrated;
   if (!effects || !number(effects.reverbDecay, 0.1, 5) || !number(effects.delayTime, 0.05, 1) || !number(effects.delayFeedback, 0, 0.8)
     || !['room', 'plate'].includes(effects.reverbType) || typeof effects.limiter !== 'boolean' || !EFFECT_SLIDERS.every(name => number(effects[name], 0, 1))) fail('invalid effects settings.');
   const style = state.style === undefined ? 'Backbeat' : state.style;
