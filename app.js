@@ -1,12 +1,12 @@
-import { TH_PATTERNS } from './triphop.js?v=757f420';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=757f420';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=757f420';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=757f420';
-import { MidiOutput } from './midi.js?v=757f420';
-import { MidiLearn } from './midi-learn.js?v=757f420';
-import { MidiClockSync } from './midi-clock.js?v=757f420';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=757f420';
-import { download, encodeMidi, encodeWav } from './files.js?v=757f420';
+import { TH_PATTERNS } from './triphop.js?v=978bdcd';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=978bdcd';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=978bdcd';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=978bdcd';
+import { MidiOutput } from './midi.js?v=978bdcd';
+import { MidiLearn } from './midi-learn.js?v=978bdcd';
+import { MidiClockSync } from './midi-clock.js?v=978bdcd';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=978bdcd';
+import { download, encodeMidi, encodeWav } from './files.js?v=978bdcd';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -1255,7 +1255,7 @@ function refresh() {
     refreshBarSquares(index);
   });
   $('#tempo').value = state.tempo;
-  $('#master').value = state.master;
+  $('#master').value = state.master; syncSliderFills();
   $('#global-kit').value = state.kit;
   $('#style').value = state.style;
   $('#th-pattern-control').hidden = !GENRE_PATTERNS[state.style];
@@ -1717,6 +1717,14 @@ action('#clear-automation', 'click', () => {
   refreshAutomationLines(editorIndex); refreshAutomationButton(); refreshTrackSends(editorIndex);
   notify(`Recorded parameter changes cleared for ${trackName(track)}.`);
 });
+function syncSliderFills() {
+  for (const id of ['swing', 'humanize', 'master']) {
+    const input = $(`#${id}`), min = Number(input.min), max = Number(input.max);
+    input.style.setProperty('--fill', `${(Number(input.value) - min) / (max - min) * 100}%`);
+  }
+  $('#master-value').textContent = `${$('#master').value}%`;
+}
+document.addEventListener('input', event => { if (event.target.matches?.('#swing, #humanize, #master')) syncSliderFills(); }, true);
 action('#master', 'input', event => {
   state.master = Number(event.target.value);
   engine.setMaster();
@@ -1766,7 +1774,7 @@ async function restoreSnapshot(snapshot) {
   midiLearn.setBindings(state.midiBindings);
   engine.updateAudibility(); engine.setMaster();
   engine.refreshPattern(touched);
-  $('#master').value = state.master;
+  $('#master').value = state.master; syncSliderFills();
   refresh();
 }
 async function stepHistory(from, to, label) {
@@ -1926,6 +1934,6 @@ action('#fill-to', 'change', event => editFill(item => { item.to = Number(event.
 
 refreshMidiMapping();
 refresh();
-$('#master').value = state.master;
+$('#master').value = state.master; syncSliderFills();
 refreshHistoryButtons();
 unlockAudioOnFirstGesture(() => engine.ensureContext().resume().catch(() => {}));

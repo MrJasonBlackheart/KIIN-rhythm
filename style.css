@@ -348,7 +348,7 @@ h3.settings-label { margin: 0; font: 10px var(--mono); letter-spacing: .08em; te
 .using-mouse :focus, .using-mouse :focus-visible { outline: none !important; }
 
 .groove-controls input[type=range], .master-control input { outline: none; border: 0; box-shadow: none; background: transparent; }
-.transport .groove-label, .transport > label:has(#swing), .transport > label:has(#humanize) { display: grid; grid-template-columns: 1fr auto; gap: 6px 15px; width: 120px; min-width: 120px; font: 10px var(--mono); }
+.transport .groove-label, .transport > label:has(#swing), .transport > label:has(#humanize), .transport > .master-control { display: grid; grid-template-columns: 1fr auto; gap: 6px 15px; width: 110px; min-width: 110px; font: 10px var(--mono); }
 .transport > label:has(#swing) input, .transport > label:has(#humanize) input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--ink); }
 .transport > label:has(#swing) output, .transport > label:has(#humanize) output { color: #a63e23; }
 .groove-controls { gap: 8px; }
@@ -404,3 +404,17 @@ input[type="range"] { touch-action: pan-y; }
 #midi-learn { min-width: 44px; min-height: 44px; border-color: transparent; background: transparent; }
 @media (hover: hover) { #midi-learn:hover { background: #d7dad0; } }
 #midi-learn[aria-pressed="true"] { background: var(--orange); }
+
+.transport > .master-control input { grid-column: 1 / -1; width: 100%; margin: 0; }
+.transport > .master-control output { color: #a63e23; }
+#master::-webkit-slider-thumb { background: var(--ink); }
+#master::-moz-range-thumb { background: var(--ink); }
+#master::-webkit-slider-runnable-track, #swing::-webkit-slider-runnable-track, #humanize::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--orange) var(--fill, 0%), #b5baad var(--fill, 0%)); }
+#master::-moz-range-track, #swing::-moz-range-track, #humanize::-moz-range-track { background: #b5baad; }
+#master::-moz-range-progress, #swing::-moz-range-progress, #humanize::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--orange); }
+
+.transport > .slider-control { display: grid; grid-template-columns: 1fr auto; gap: 6px 15px; width: 110px; min-width: 110px; flex: 0 0 110px; font: 10px var(--mono); }
+.transport > .slider-control input { grid-column: 1 / -1; width: 100%; margin: 0; }
+.transport > .slider-control output { color: #a63e23; }
+.transport > .slider-control .midi-map-host { grid-column: 1 / -1; width: 100%; }
+.transport > .master-control { color: var(--ink); }
