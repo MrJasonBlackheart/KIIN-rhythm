@@ -395,3 +395,5 @@ input[type="range"] { touch-action: pan-y; }
 .view-tab { display: inline-flex; flex-direction: column; align-items: center; }
 .view-tab::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
 .view-tab[aria-selected="true"] { font-weight: 700; }
+/* BARS label starts at the first bar square: column 238.8px minus the 8x19.8px + 7x4.84px grid. */
+.ruler > .bar-labels { display: block; padding-left: calc(238.8px - (8 * 19.8px + 7 * 4.84px)); }
