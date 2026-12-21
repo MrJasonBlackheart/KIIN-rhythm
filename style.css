@@ -143,13 +143,13 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .grid-control select { min-height: 34px; background: #e8eae0; border: 1px solid #aeb6a1; padding: 5px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .bar-controls { display: grid; gap: 4px; align-content: center; justify-content: end; }
-.bar-grid { display: grid; grid-template-columns: repeat(8, 19.8px); grid-auto-rows: 19.8px; gap: 11px 4.84px; }
+.bar-grid { display: grid; grid-template-columns: repeat(8, 19.8px); grid-auto-rows: 19.8px; gap: 14px 4.84px; }
 .bar-square { position: relative; width: 19.8px; height: 19.8px; min-width: 0; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: var(--bar-radius); background: #d3d6cc; }
 .bar-square:hover { background: #bfc4b6; }
 .bar-square.in-loop { background: var(--ink); }
 .bar-square.in-loop:hover { background: #3b423d; }
-.bar-square.viewed { outline: 2px solid #000; outline-offset: 1.05px; }
-.bar-square.playing::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7.5px; height: 2px; background: var(--orange); }
+.bar-square.viewed::before { content: ""; position: absolute; inset: -4px; border: 2px solid #000; border-radius: 5px; pointer-events: none; }
+.bar-square.playing::after { background: linear-gradient(var(--orange), var(--orange)) center bottom / calc(100% - 4px) 2px no-repeat; }
 .bar-square:focus-visible { outline: 2px solid #246680; outline-offset: 2px; }
 .row-position { color: var(--muted); font: 8px var(--mono); white-space: nowrap; grid-column: 1 / -1; }
 .row-position.playing { color: #a63e23; }
@@ -298,7 +298,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 #settings[aria-expanded="true"] { background: #d7dad0; }
 
 .record { width: 44px; height: 44px; padding: 0; font-size: 17.6px; }
-.play, .record, .randomize, .lock-toggle, #note-select, #undo { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; }
+.play, .record, .randomize, .lock-toggle, .loop-toggle, #note-select, #undo { width: 44px; height: 44px; min-width: 44px; min-height: 44px; flex: 0 0 44px; }
 .play, .record { display: inline-grid; place-items: center; }
 .view-tabs { display: flex; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--line); }
 .view-tab { min-height: 36px; padding: 6px 18px; border: 1px solid #7a8371; border-radius: var(--button-radius); font: 12px var(--mono); color: var(--ink); background: transparent; }
@@ -379,12 +379,13 @@ input[type="range"] { touch-action: pan-y; }
 .track-controls button::after, .bar-square::after { content: ""; position: absolute; }
 .track-controls button { position: relative; }
 .track-controls button::after { inset: -10px -3px; }
-.bar-square::after { inset: -5px -2px; }
-@media (pointer: coarse) {
+.bar-square::after { inset: -5px -2px -8.5px; }
+@media (pointer: coarse), (any-pointer: coarse), (hover: none) {
   .resize-handle { width: 22px; pointer-events: auto; }
   .resize-handle::after { opacity: 1; left: 10px; }
   .resize-start { left: -11px; } .resize-end { right: -11px; }
-  .pattern-tools button, .grid-control select, .kit-control select, .panel select, .panel input:not([type="checkbox"]), .panel button, .project-actions button, .button-row button, #snap { min-height: 44px; }
+  .pattern-tools button, .grid-control select, .kit-control select, .panel select, .panel input:not([type="checkbox"]), .panel button, .project-actions button, .button-row button { min-height: 44px; }
+  .lock { min-height: 44px; }
   input[type="range"] { min-height: 44px; }
 }
 @media (hover: hover) {
@@ -434,3 +435,29 @@ input[type="range"] { touch-action: pan-y; }
 .midi-map-host .midi-map-arm.mapped { border-style: solid; border-width: 2px; }
 .midi-map-host .midi-map-arm[aria-pressed="true"] { background: rgba(245, 110, 60, .5); outline: 2px solid var(--ink); outline-offset: 1px; }
 #midi-last { color: #a63e23; }
+
+/* Snap checkbox stays square at any pointer size; the 44px touch target is the label. */
+.lock input { box-sizing: border-box; flex: none; width: 15px; height: 15px; min-width: 15px; min-height: 15px; max-width: 15px; max-height: 15px; aspect-ratio: 1 / 1; align-self: center; }
+
+/* Dropdowns: rounder corners and a custom chevron with the same inner padding on both sides. */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none; border-radius: 8px; padding-left: 10px; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23252a27' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px; text-overflow: ellipsis;
+}
+
+/* Kit, Genre and Pattern dropdown boxes (not their labels) share the Play button's bottom edge:
+   the 11px caption + 7px gap above each box are cancelled out of the vertical centring. */
+.transport > label:has(#global-kit, #style, #th-pattern) { line-height: 11px; gap: 7px; align-self: center; margin-bottom: 8px; }
+@media (pointer: coarse), (any-pointer: coarse), (hover: none) { .transport > label:has(#global-kit, #style, #th-pattern) { margin-bottom: 18px; } }
+
+/* Stereo output meter: fixed 110x22px, dB scale -60..0, orange fill, red when near clipping. Bars move with transforms only. */
+.meter { display: grid; gap: 4px; width: 110px; min-width: 110px; flex: 0 0 110px; align-self: center; }
+.meter-row { position: relative; display: block; height: 9px; overflow: hidden; border-radius: 4px; background: #b5baad; }
+.meter-fill { position: absolute; inset: 0; background: var(--orange); transform-origin: left; transform: scaleX(0); border-radius: 4px; }
+.meter-hold { position: absolute; top: 0; bottom: 0; left: calc(var(--h, 0) * (100% - 2px)); width: 2px; background: var(--ink); }
+.meter-row.hot .meter-fill { background: #d6282f; }
+
+.loop-toggle { margin-block: -6px; border-color: transparent; }
+.loop-toggle:hover { background: #d7dad0; color: var(--ink); }
+.loop-toggle[aria-pressed="true"] { background: var(--orange); color: var(--ink); border-color: transparent; }

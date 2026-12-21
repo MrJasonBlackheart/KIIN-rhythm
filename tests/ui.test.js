@@ -397,6 +397,28 @@ export async function runUiTests(frame) {
       squares[0].click();
       check('Bar grid is restored for later checks', (await snapshot()).tracks[1].bars === startBars);
     }
+    {
+      const play = $('#play').getBoundingClientRect(), box = selector => $(selector).getBoundingClientRect();
+      const bottoms = ['#global-kit', '#style'].map(selector => box(selector).bottom);
+      check('Kit and Genre dropdown boxes share the Play button bottom edge', bottoms.every(bottom => Math.abs(bottom - play.bottom) < 0.6), [bottoms, play.bottom]);
+      const patternControl = $('#th-pattern-control'), wasHidden = patternControl.hidden; patternControl.hidden = false;
+      check('The Pattern dropdown box shares the Play button bottom edge too', Math.abs(box('#th-pattern').bottom - play.bottom) < 0.6 && box('#th-pattern').height > 0, [box('#th-pattern').bottom, play.bottom]);
+      patternControl.hidden = wasHidden;
+      const snap = $('#snap').getBoundingClientRect();
+      check('Snap to grid checkbox is a fixed square', Math.abs(snap.width - snap.height) < 0.5 && snap.width <= 16, [snap.width, snap.height]);
+      const style = getComputedStyle($('#style'));
+      check('Dropdowns have rounder corners, a custom chevron and 10px left inner padding',
+        parseFloat(style.borderTopLeftRadius) >= 8 && style.backgroundImage.includes('svg') && style.backgroundRepeat === 'no-repeat' && parseFloat(style.paddingLeft) === 10 && parseFloat(style.paddingRight) >= 28, [style.borderTopLeftRadius, style.paddingLeft, style.paddingRight]);
+    }
+    {
+      const squares = [...doc.querySelectorAll('.track')[0].querySelectorAll('.bar-square')];
+      squares[0].click();
+      const viewed = getComputedStyle(squares[0], '::before');
+      check('The viewed bar square draws its outline ring around that square, less rounded than before',
+        squares[0].classList.contains('viewed') && viewed.content !== 'none' && viewed.borderTopWidth === '2px' && parseFloat(viewed.borderTopLeftRadius) <= 5.5 && parseFloat(viewed.top) < 0, [viewed.content, viewed.borderTopWidth, viewed.borderTopLeftRadius]);
+      const gap = getComputedStyle(squares[0], '::after');
+      check('The playing underline sits below the viewed outline and keeps the hit area', gap.inset !== undefined && parseFloat(gap.bottom) < 0, [gap.bottom]);
+    }
     check('The per-row bar status readout is not visible and the transport buttons match the randomize size',
       [...doc.querySelectorAll('.row-position')].every(element => element.getBoundingClientRect().width <= 1)
       && ['#play', '#record'].every(selector => $(selector).getBoundingClientRect().width === $('#randomize').getBoundingClientRect().width && $(selector).getBoundingClientRect().height === $('#randomize').getBoundingClientRect().height));
@@ -412,7 +434,7 @@ export async function runUiTests(frame) {
         && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 6) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
         && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 1 && Math.abs(box('.time-lane').bottom - dials[0].bottom) <= 1
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
-        && Math.abs(squares[7].right - $('#lock').getBoundingClientRect().right) <= 1 && probe.width <= 1,
+        && Math.abs(squares[7].right - $('#loop-bar').getBoundingClientRect().right) <= 1 && probe.width <= 1,
         { dials, footer: footer.height, row: first.getBoundingClientRect().height, lane: box('.time-lane'), squares: squares[7].right, lock: $('#lock').getBoundingClientRect().right });
     }
     {
@@ -1015,6 +1037,39 @@ export async function runUiTests(frame) {
     check('Default style blanks the pattern; the dice still draws notes and keeps Default selected',
       !(await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4)) && ($('#randomize').click(), (await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4))) && $('#style').value === 'Default');
     change('#style', 'Default');
+    {
+      const loopButton = $('#loop-bar'), lockBox = $('#lock').getBoundingClientRect(), loopBox = loopButton.getBoundingClientRect();
+      check('Loop bar is an icon-only 44px toggle right of Lock with an accessible name',
+        loopButton.getAttribute('aria-label') === 'Loop bar' && loopButton.getAttribute('aria-pressed') === 'false' && loopButton.textContent.trim() === ''
+        && loopBox.left >= lockBox.right - 0.5 && loopBox.width >= 43.5 && loopBox.height >= 43.5, [lockBox.right, loopBox.left, loopBox.width]);
+      loopButton.click();
+      check('Pressed Loop bar has the orange background', loopButton.getAttribute('aria-pressed') === 'true' && win.getComputedStyle(loopButton).backgroundColor === orangeRgb);
+      loopButton.click();
+    }
+    {
+      const seed = await snapshot(), original = structuredClone(seed);
+      seed.locked = true; seed.tracks.forEach(item => { item.bars = 1; item.editBar = 0; });
+      seed.tracks.forEach(item => { item.notes = item.notes.filter(note => note.time < 4); });
+      if (!seed.tracks[0].notes.length) seed.tracks[0].notes.push({ id: 'bar-copy-seed', time: 1, duration: 0.25, velocity: 100, pitch: seed.tracks[0].pitch ?? 36 });
+      upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: seed })], 'bars.json', { type: 'application/json' }));
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const squares = [...doc.querySelectorAll('.track')[0].querySelectorAll('.bar-square')];
+      const before = await snapshot();
+      const base = before.tracks[0].notes.filter(note => note.time < 4).length;
+      squares[1].click();
+      let after = await snapshot();
+      check('Adding a bar copies the viewed bar for every unlocked/locked track and keeps notes in other bars',
+        after.tracks.every((item, index) => item.bars === 2 && item.notes.filter(note => note.time >= 4 && note.time < 8).length === before.tracks[index].notes.filter(note => note.time < 4).length)
+        && after.tracks[0].notes.filter(note => note.time < 4).length === base, [before.tracks.map(item => item.bars), before.locked, after.tracks.map(item => item.bars), after.tracks.map(item => item.notes.length), before.tracks.map(item => item.notes.length)]);
+      squares[1].click();
+      check('With Lock on, viewing a bar changes the viewed bar of every instrument',
+        after.locked && [...doc.querySelectorAll('.track')].every(item => item.querySelector('.bar-square.viewed').dataset.bar === '1'));
+      squares[0].click();
+      squares[1].dispatchEvent(new win.MouseEvent('click', { bubbles: true, ctrlKey: true }));
+      check('Bar view test leaves one bar again', (await snapshot()).tracks.every(item => item.bars === 1));
+      upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: original })], 'bars-restore.json', { type: 'application/json' }));
+      await new Promise(resolve => setTimeout(resolve, 400));
+    }
   } catch (error) {
     if (!results.some(result => !result.passed)) results.push({ name: 'UI workflow', passed: false, error: error.message });
   } finally {
@@ -1023,3 +1078,4 @@ export async function runUiTests(frame) {
   }
   return results;
 }
+

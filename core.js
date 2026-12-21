@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=8bf15d8';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=8bf15d8';
-export { STYLES } from './patterns.js?v=8bf15d8';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=c8e5c91';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=c8e5c91';
+export { STYLES } from './patterns.js?v=c8e5c91';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -412,6 +412,52 @@ export function eventsInRange(state, from, to, tracks = state.tracks, manualFill
   const instances = [...manualFills, ...autoFillInstances(state, from, to, manualFills)];
   if (instances.length) events = applyFills(state, events, instances, tracks, from, to);
   return events.sort((a, b) => a.time - b.time || (a.kind === 'note' ? 1 : -1));
+}
+
+// A single bar of a track as a one-bar loop (bar-relative times), used by loop-bar playback.
+export function loopView(track, bar) {
+  const offset = bar * 4, inBar = time => time >= offset && time < offset + 4;
+  const automation = Object.fromEntries(Object.entries(track.automation || {}).map(([param, points]) => [param, points.map(point => ({ ...point, t: point.t - offset }))]));
+  return {
+    ...track, bars: 1, editBar: 0, automation,
+    notes: track.notes.filter(note => inBar(note.time)).map(note => ({ ...note, time: note.time - offset })),
+    controllers: track.controllers.filter(event => inBar(event.time)).map(event => ({ ...event, time: event.time - offset })),
+  };
+}
+
+// A playback plan is a list of segments on the playback timeline, each starting on a bar boundary:
+// { start } plays normally, { start, loop: {trackId: bar} } repeats one bar per track, and
+// { start, shift: {trackId: beats} } resumes the sequence from a chosen source position.
+export function planEvents(state, from, to, tracks, fills, plan) {
+  if (!plan?.length) return eventsInRange(state, from, to, tracks, fills);
+  const events = [];
+  plan.forEach((segment, index) => {
+    const a = Math.max(from, segment.start), b = Math.min(to, plan[index + 1]?.start ?? Infinity);
+    if (b <= a) return;
+    if (!segment.loop && !segment.shift) { events.push(...eventsInRange(state, a, b, tracks, fills)); return; }
+    const prefix = `p${segment.id}:`;
+    if (segment.loop) {
+      const view = track => segment.loop[track.id] === undefined ? track : loopView(track, segment.loop[track.id]);
+      const viewState = { ...state, tracks: state.tracks.map(view) };
+      for (const event of eventsInRange(viewState, a, b, tracks.map(view), fills)) events.push({ ...event, token: prefix + event.token });
+      return;
+    }
+    for (const track of tracks) {
+      const shift = segment.shift[track.id] ?? 0;
+      for (const event of eventsInRange(state, a + shift, b + shift, [track], fills.map(item => ({ ...item, start: item.start + shift })))) {
+        events.push({ ...event, time: event.time - shift, token: prefix + event.token });
+      }
+    }
+  });
+  return events.sort((a, b) => a.time - b.time || (a.kind === 'note' ? 1 : -1));
+}
+
+// Maps a playback beat to the beat of the track's own pattern that is sounding there.
+export function planSource(plan, track, beat) {
+  const segment = plan?.findLast(item => item.start <= beat);
+  if (segment?.loop?.[track.id] !== undefined) return segment.loop[track.id] * 4 + (((beat - segment.start) % 4) + 4) % 4;
+  if (segment?.shift) return beat + (segment.shift[track.id] ?? 0);
+  return beat;
 }
 
 // Fills are rendered on top of the pattern and never written into note arrays.

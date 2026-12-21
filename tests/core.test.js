@@ -1,6 +1,9 @@
 import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js';
 // Tests that exercise per-track lengths start unlocked; the app default (locked) is asserted separately.
 const createState = (...args) => Object.assign(createStateBase(...args), { locked: false, style: 'Backbeat' });
+import { planEvents, planSource } from '../core.js';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js';
+import { createMeter, DrumEngine } from '../audio.js';
 import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js';
 import { MidiOutput } from '../midi.js';
 import { runMidiClockTests } from './midi-clock.test.js';
@@ -771,6 +774,58 @@ export function runTests() {
     assert(decoded[1].some(event => event.status === 0xef && event.tick === Math.round(3.21 * 480) && sameBytes(event.data, [0, 32])));
     equal(decoded[1].at(-1).tick, 8 * 480);
     function sameBytes(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  });
+  test('Loop-bar plans repeat one bar, switch on a bar line and resume the sequence from the viewed bar', () => {
+    const state = createState(seeded(7)); state.humanize = 0; state.swing = 0; state.autoFill = { every: 0 };
+    state.tracks.forEach(track => { track.notes = []; track.controllers = []; track.bars = 2; track.editBar = 0; });
+    const kick = state.tracks[0];
+    kick.notes.push({ id: 'a', time: 0, duration: 0.25, velocity: 100, pitch: 36 }, { id: 'b', time: 4, duration: 0.25, velocity: 100, pitch: 36 });
+    const times = plan => planEvents(state, 0, 16, [kick], [], plan).filter(event => event.kind === 'note').map(event => `${event.id}@${event.time}`);
+    equal(times(null), ['a@0', 'b@4', 'a@8', 'b@12']);
+    equal(times([{ start: 0, id: 0, loop: { [kick.id]: 1 } }]), ['b@0', 'b@4', 'b@8', 'b@12']);
+    // Sequence for one bar, then switch to bar 1 loop at beat 4, then resume from bar 0 at beat 12.
+    equal(times([{ start: 0 }, { start: 4, id: 1, loop: { [kick.id]: 1 } }, { start: 12, id: 2, shift: { [kick.id]: -12 } }]), ['a@0', 'b@4', 'b@8', 'a@12']);
+    equal(times([{ start: 0, id: 0, loop: { [kick.id]: 0 } }, { start: 8, id: 1, shift: { [kick.id]: -4 } }]), ['a@0', 'a@4', 'b@8', 'a@12']);
+    const plan = [{ start: 0, id: 0, loop: { [kick.id]: 1 } }, { start: 8, id: 1, shift: { [kick.id]: 0 - 8 } }];
+    assert(planSource(plan, kick, 5) === 5 && planSource(plan, kick, 9) === 1 && planSource(null, kick, 9) === 9, 'source position follows the plan');
+    const tokens = planEvents(state, 0, 16, [kick], [], plan).map(event => event.token);
+    assert(new Set(tokens).size === tokens.length, 'segments never share tokens');
+  });
+  test('Loop-bar engine retargets at the next bar line only and resumes from the viewed bar when turned off', () => {
+    const state = createState(seeded(9)); state.tracks.forEach(track => { track.bars = 3; track.editBar = 2; });
+    const engine = Object.create(DrumEngine.prototype);
+    Object.assign(engine, { state, running: true, fromBeat: 5.2, anchorBeat: 0, anchorTime: 0, context: { currentTime: 1 }, plan: null, planId: 0, armedFills: [], onPosition() {}, sources: new Set(), trackSources: new Map(), scheduled: new Map(), scheduledTracks: new Map() });
+    state.tempo = 60;
+    engine.setLoopMode(true);
+    equal(engine.plan.map(item => item.start), [0, 8]);
+    assert(engine.plan[1].loop[state.tracks[0].id] === 2 && engine.sourceTick(state.tracks[0], 9 * 4) === (2 * 4 + 1) * 4, 'loops the viewed bar from the next bar line');
+    state.tracks.forEach(track => { track.editBar = 1; });
+    engine.retarget();
+    equal(engine.plan.map(item => item.start), [0, 8]); assert(engine.plan[1].loop[state.tracks[0].id] === 1, 'a new selection replaces the pending switch');
+    engine.setLoopMode(false);
+    assert(engine.plan[1].shift && engine.sourceTick(state.tracks[0], 8 * 4) === 4 * 4, 'sequence resumes from the viewed bar');
+    engine.running = false; engine.setLoopMode(true); engine.rewind();
+    assert(engine.plan[0].loop[state.tracks[0].id] === 1, 'playback restarts inside the loop bar');
+  });
+  test('Meter model: dB scale, instant attack, quick decay, peak hold and hot tip', () => {
+    assert(dbToFraction(-60) === 0 && dbToFraction(0) === 1 && Math.abs(dbToFraction(-30) - 0.5) < 1e-9, 'dB scale');
+    const meter = createMeterState();
+    assert(stepMeter(meter, [{ rms: -20, peak: -12 }, { rms: -30, peak: -0.5 }]), 'moving');
+    assert(meter.channels[0].level === -12 && meter.channels[1].level === -0.5 && meter.channels[1].hold >= METER_HOT, 'attack and hot');
+    stepMeter(meter, [{ rms: -60, peak: -60 }, { rms: -60, peak: -60 }]);
+    assert(meter.channels[0].level < -12 && meter.channels[0].level > -20 && meter.channels[0].hold === -12, 'decay is gradual while the peak is held');
+    let frames = 0; while (stepMeter(meter, null) && frames < 500) frames++;
+    assert(frames < 300 && meter.channels.every(channel => channel.level === -60 && channel.hold === -60), 'decays to silence after stopping');
+  });
+  test('createMeter taps the final node with a splitter and two analysers and reads dBFS; offline contexts get none', () => {
+    const connections = [], node = name => ({ name, connect(target, ...args) { connections.push([name, target?.name, ...args]); }, gain: { value: 1 } });
+    const context = { destination: node('dest'), createChannelSplitter: () => node('split'), createGain: () => node('silent'),
+      createAnalyser: () => ({ ...node('an'), getFloatTimeDomainData(data) { data.fill(0.5); } }) };
+    const source = node('out'), meter = createMeter(context, source);
+    const [left, right] = meter.read();
+    assert(source && connections.some(([from, to]) => from === 'out' && to === 'split') && connections.filter(([from, , channel]) => from === 'split' && channel !== undefined).length === 2, 'wiring');
+    assert(Math.abs(left.peak + 6.02) < 0.05 && Math.abs(right.rms + 6.02) < 0.05, 'level');
+    assert(createMeter({ ...context, createChannelSplitter: undefined }, source) === null, 'unsupported context');
   });
   test('WAV file encodes stereo PCM, sample rate, frame count and signed amplitudes', () => {
     const samples = [new Float32Array([0.5, -0.5, 0.2, 0]), new Float32Array([-0.5, 0.5, 0.1, 0])];

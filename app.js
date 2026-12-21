@@ -1,13 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=8bf15d8';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=8bf15d8';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=8bf15d8';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=8bf15d8';
-import { MidiOutput } from './midi.js?v=8bf15d8';
-import { loadKitSamples } from './kits.js?v=8bf15d8';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=8bf15d8';
-import { MidiClockSync } from './midi-clock.js?v=8bf15d8';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=8bf15d8';
-import { download, encodeMidi, encodeWav } from './files.js?v=8bf15d8';
+import { TH_PATTERNS } from './triphop.js?v=c8e5c91';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=c8e5c91';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=c8e5c91';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=c8e5c91';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=c8e5c91';
+import { MidiOutput } from './midi.js?v=c8e5c91';
+import { loadKitSamples } from './kits.js?v=c8e5c91';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=c8e5c91';
+import { MidiClockSync } from './midi-clock.js?v=c8e5c91';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=c8e5c91';
+import { download, encodeMidi, encodeWav } from './files.js?v=c8e5c91';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -53,6 +54,16 @@ function number(selector, min, max, integer = false) {
 const editedTrack = () => state.tracks[editorIndex];
 const editedController = () => editedTrack().controllers.find(event => event.id === controllerId);
 
+function copyBarInto(track, from, firstNew, lastNew) {
+  const cloned = [], controllers = [];
+  for (let target = firstNew; target < lastNew; target++) {
+    if (target === from || track.notes.some(note => Math.floor(note.time / 4) === target)) continue;
+    const shift = (target - from) * 4;
+    for (const note of notesInBar(track, from)) cloned.push({ ...structuredClone(note), id: uid(), time: note.time + shift });
+    for (const event of track.controllers.filter(event => Math.floor(event.time / 4) === from)) controllers.push({ ...structuredClone(event), id: uid(), time: event.time + shift });
+  }
+  track.notes.push(...cloned); track.controllers.push(...controllers);
+}
 function refreshBarSquares(index) {
   const track = state.tracks[index], playing = rows[index].playingBar ?? -1;
   rows[index].barSquares.forEach((square, bar) => {
@@ -66,14 +77,35 @@ function refreshBarSquares(index) {
     else square.title = inLoop ? `Bar ${bar + 1}: click to view${bar ? `, ${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}-click to end the loop before it` : ''}` : `Bar ${bar + 1}: click to extend the loop to this bar`;
   });
 }
+const meterState = createMeterState(), meterRows = [...document.querySelectorAll('#meter .meter-row')];
+let meterFrame = 0;
+function drawMeter() {
+  meterFrame = 0;
+  const readings = engine.running ? engine.master?.meter?.read() : null;
+  const moving = stepMeter(meterState, readings);
+  meterState.channels.forEach((channel, index) => {
+    const [fill, hold] = meterRows[index].children;
+    fill.style.transform = `scaleX(${dbToFraction(channel.level)})`;
+    hold.style.setProperty('--h', dbToFraction(channel.hold));
+    meterRows[index].classList.toggle('hot', channel.hold >= METER_HOT);
+  });
+  const top = Math.max(...meterState.channels.map(channel => channel.level)), meter = $('#meter');
+  meter.setAttribute('aria-valuenow', String(Math.round(top)));
+  meter.setAttribute('aria-valuetext', top <= METER_FLOOR ? 'Silent' : `${Math.round(top)} dB`);
+  if (moving || engine.running) meterFrame = requestAnimationFrame(drawMeter);
+}
+function startMeter() { if (!meterFrame && engine.master?.meter) meterFrame = requestAnimationFrame(drawMeter); }
+
 function showPosition(tick) {
   currentTick = tick;
+  if (tick !== null) startMeter();
   updateFillStatus();
   let changed = false;
   state.tracks.forEach((track, index) => {
-    const cycle = tick === null ? 0 : Math.floor(tick / (track.bars * STEPS));
+    const shown = tick === null ? null : engine.sourceTick(track, tick);
+    const cycle = tick === null ? 0 : Math.floor(shown / (track.bars * STEPS));
     if (rows[index].cycle !== cycle) { rows[index].cycle = cycle; renderNotes(index); changed = true; }
-    const position = tick === null ? null : positionAt(track, tick);
+    const position = tick === null ? null : positionAt(track, shown);
     rows[index].position.textContent = position ? `PLAYING ${String(position.bar + 1).padStart(2, '0')} / ${String(track.bars).padStart(2, '0')} BARS` : `${track.bars} ${track.bars === 1 ? 'BAR' : 'BARS'} / STOPPED`;
     rows[index].position.classList.toggle('playing', position !== null);
     const playingBar = position ? position.bar : null;
@@ -277,7 +309,9 @@ function buildRow(index) {
       cancelNoteHold(); closeNoteMenu(false);
       if (selecting && !event.altKey) { if (bar < track.bars) { selectBar(state, bar, index); refreshTargets(); } return; }
       if (bar >= track.bars) {
+        const before = (state.locked ? state.tracks : [track]).map(item => ({ item, bars: item.bars, from: item.editBar }));
         setLength(state, index, bar + 1);
+        for (const { item, bars, from } of before) copyBarInto(item, from, bars, bar + 1);
         if (state.locked) engine.rewind();
         refresh();
         notify(state.locked ? `All loop lengths are now ${bar + 1} bars.` : `${voice.name} loop is now ${bar + 1} bars.`);
@@ -288,7 +322,8 @@ function buildRow(index) {
         refresh();
         notify(state.locked ? `All loop lengths are now ${bar} ${bar === 1 ? 'bar' : 'bars'}.` : `${voice.name} loop is now ${bar} ${bar === 1 ? 'bar' : 'bars'}. Hidden notes are kept.`);
       } else {
-        track.editBar = bar;
+        for (const item of state.locked ? state.tracks : [track]) item.editBar = Math.min(bar, item.bars - 1);
+        if (engine.loopMode) engine.retarget();
         refreshTargets();
         showPosition(currentTick);
         if (editorIndex === index) { controllerId = ''; refreshEditor(); }
@@ -1311,6 +1346,12 @@ action('#play', 'click', async () => {
 action('#tempo', 'change', () => {
   try { engine.changeTempo(number('#tempo', 40, 240, true)); notify('Tempo changed. Loop phase is kept; sounding tails are released.'); }
   finally { $('#tempo').value = state.tempo; refreshTargets(); refreshNoteMenu(); }
+});
+action('#loop-bar', 'click', () => {
+  const on = $('#loop-bar').getAttribute('aria-pressed') !== 'true';
+  $('#loop-bar').setAttribute('aria-pressed', String(on));
+  engine.setLoopMode(on);
+  notify(on ? 'Loop bar on: the viewed bar repeats. Click another bar to switch at the next bar line.' : 'Loop bar off: playback continues in sequence from the viewed bar.');
 });
 action('#lock', 'click', () => { cancelNoteHold(); closeNoteMenu(false); setLocked(state, !state.locked); if (state.locked) engine.rewind(); refresh(); notify(state.locked ? "Lengths locked to Kick and restarted together. Hidden notes are kept." : 'Lengths unlocked.'); });
 action('#global-kit', 'change', event => { state.kit = event.target.value; refresh(); notify('Global kit changed for rows set to Follow global. Per-row kits and uploaded sounds are kept.'); });

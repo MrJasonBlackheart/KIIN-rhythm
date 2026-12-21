@@ -96,6 +96,12 @@ export async function runTimelineTests(frame) {
     drag(body('grid-a').parentElement.querySelector('.resize-start'), -0.25);
     edited = (await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a');
     check('Left edge drag retains the exact end while moving the start', near(edited.time, 0.375) && near(edited.duration, 1.375));
+    drag(body('grid-a').parentElement.querySelector('.resize-end'), 0.25, 'pointerup', 'touch');
+    edited = (await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a');
+    const touchLonger = near(edited.duration, 1.625);
+    drag(body('grid-a').parentElement.querySelector('.resize-end'), -0.25, 'pointerup', 'touch');
+    edited = (await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a');
+    check('Touch pointers resize note edges in both directions', touchLonger && near(edited.time, 0.375) && near(edited.duration, 1.375), edited);
     const keyboardEdge = body('grid-a').parentElement.querySelector('.resize-end');
     keyboardEdge.focus();
     keyboardEdge.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));

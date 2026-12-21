@@ -1,6 +1,6 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=8bf15d8';
-import { midiMessages } from './files.js?v=8bf15d8';
-import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=8bf15d8';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=c8e5c91';
+import { midiMessages } from './files.js?v=c8e5c91';
+import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=c8e5c91';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -133,6 +133,31 @@ export function createNoise(context) {
 
 // Master bus: master gain -> [tape saturation] -> [tape wow] -> [bit crush] -> bus compressor -> [limiter] -> out.
 // Bracketed stages are only wired in while their amount is above zero, so default settings are the original chain.
+const METER_FLOOR = -60;
+export function createMeter(context, source) {
+  if (!context.createChannelSplitter || !context.createAnalyser || (globalThis.OfflineAudioContext && context instanceof globalThis.OfflineAudioContext)) return null;
+  const splitter = context.createChannelSplitter(2), silent = context.createGain();
+  silent.gain.value = 0; silent.connect(context.destination);
+  const analysers = [0, 1].map(channel => {
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0;
+    splitter.connect(analyser, channel); analyser.connect(silent);
+    return analyser;
+  });
+  source.connect(splitter);
+  const buffers = analysers.map(analyser => new Float32Array(analyser.fftSize));
+  // Returns [left, right] as { rms, peak } in dBFS (floor -60).
+  return { read() {
+    return analysers.map((analyser, channel) => {
+      const data = buffers[channel]; analyser.getFloatTimeDomainData(data);
+      let sum = 0, peak = 0;
+      for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); sum += v * v; if (v > peak) peak = v; }
+      const db = value => value > 0 ? Math.max(METER_FLOOR, 20 * Math.log10(value)) : METER_FLOOR;
+      return { rms: db(Math.sqrt(sum / data.length)), peak: db(peak) };
+    });
+  } };
+}
+
 export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS, startPlaying = true) {
   const gain = context.createGain();
   gain.gain.value = 0.65 * taper(master);
@@ -146,6 +171,10 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS, 
   mix.connect(compressor);
   const limiter = context.createDynamicsCompressor();
   limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.06;
+  // Final node before the speakers; the stereo meter listens here, after the limiter, and never changes the sound.
+  const out = context.createGain();
+  out.connect(context.destination);
+  const meter = createMeter(context, out);
   const clip = context.createWaveShaper();
   clip.curve = Float32Array.from({ length: 3 }, (_, i) => (i - 1) * 0.97);
   const saturation = context.createWaveShaper(), crusher = context.createWaveShaper();
@@ -185,8 +214,8 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS, 
     const tailKey = config.limiter ? 'limit' : 'plain';
     if (tail !== tailKey) {
       compressor.disconnect(); limiter.disconnect(); clip.disconnect();
-      if (config.limiter) { compressor.connect(limiter); limiter.connect(clip); clip.connect(context.destination); }
-      else compressor.connect(context.destination);
+      if (config.limiter) { compressor.connect(limiter); limiter.connect(clip); clip.connect(out); }
+      else compressor.connect(out);
       tail = tailKey;
     }
     // Noise (hiss + crackle loops) and Vinyl (long surface sample) only sound while playing; each loop starts at a random offset.
@@ -211,6 +240,7 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS, 
     }
   };
   update(config);
+  gain.meter = meter;
   gain.fx = { update, setPlaying(value) { playing = value; update(config); } };
   return gain;
 }
@@ -444,7 +474,32 @@ export class DrumEngine {
     return this.context && this.running ? Math.max(0, this.beat - this.outputLatency * this.state.tempo / 60) : 0;
   }
 
+  // Loop-bar mode repeats each row's viewed bar. Changes take effect at the next bar boundary,
+  // after everything already scheduled; turning it off resumes the sequence from the viewed bar.
+  setLoopMode(on) {
+    this.loopMode = Boolean(on);
+    this.retarget();
+  }
+
+  loopBars() {
+    return Object.fromEntries(this.state.tracks.map(track => [track.id, Math.min(track.editBar, track.bars - 1)]));
+  }
+
+  retarget() {
+    if (!this.running) return;
+    const boundary = Math.ceil(Math.max(this.fromBeat, this.beat) / 4 - 1e-9) * 4, bars = this.loopBars();
+    const segment = this.loopMode ? { start: boundary, loop: bars }
+      : { start: boundary, shift: Object.fromEntries(this.state.tracks.map(track => [track.id, bars[track.id] * 4 - boundary])) };
+    this.plan = [...(this.plan || [{ start: 0 }]).filter(item => item.start < boundary), { ...segment, id: ++this.planId }];
+  }
+
+  sourceTick(track, tick) {
+    return this.plan ? planSource(this.plan, track, tick / 4) * 4 : tick;
+  }
+
   rewind() {
+    this.planId = 0;
+    this.plan = this.loopMode ? [{ start: 0, id: 0, loop: this.loopBars() }] : null;
     this.clearSound();
     this.anchorBeat = 0;
     this.fromBeat = 0;
@@ -528,7 +583,7 @@ export class DrumEngine {
       const from = Math.max(this.fromBeat, currentBeat - LATE_GRACE_SECONDS / secondsPerBeat, 0);
       if (endBeat <= from) return;
       const tracks = this.state.tracks.filter(track => isTrackAudible(this.state, track));
-      const events = eventsInRange(this.state, from, endBeat, tracks, this.fills).filter(event => !this.scheduled.has(event.token));
+      const events = planEvents(this.state, from, endBeat, tracks, this.fills, this.plan).filter(event => !this.scheduled.has(event.token));
       const notes = events.filter(event => event.kind === 'note');
       this.effects ||= createEffects(this.context, this.master, this.state.effects);
       if (notes.length > 256 || this.sources.size + notes.length * 3 > 4096) throw new Error('Playback stopped: this passage is too dense for safe live audio. Reduce overlapping notes or sound durations; your project is unchanged.');
