@@ -429,9 +429,9 @@ export async function runUiTests(frame) {
       const squares = [...first.querySelectorAll('.bar-square')].map(square => square.getBoundingClientRect());
       const footer = doc.querySelector('.track-footer').getBoundingClientRect();
       const probe = $('#message').getBoundingClientRect();
-      check('Track rows: names stay on one line, Solo right edge aligns with the Delay dial, dials 12.48px apart, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
+      check('Track rows: names stay on one line, Solo right edge aligns with the Delay dial, dials 16.48px apart, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
         [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
-        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 12.48) <= 0.5)
+        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 16.48) <= 0.5)
         && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 14) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
         && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 3 && Math.abs(box('.time-lane').bottom - dials[0].bottom - 10) <= 4
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
@@ -1045,6 +1045,14 @@ export async function runUiTests(frame) {
       const labelOf = id => $(id).closest('label'), kitLabel = styleOf(labelOf('#global-kit'));
       const offset = id => mid($(id)) - labelOf(id).getBoundingClientRect().top, kitOffset = offset('#global-kit');
       const dialOk = id => { const l = labelOf(id), f = l.querySelector('.dial-face').getBoundingClientRect(), o = $(id + '-value').getBoundingClientRect(), c = styleOf(l); return Math.abs((o.left + o.right) / 2 - (f.left + f.right) / 2) <= 1 && Math.abs((o.top + o.bottom) / 2 - (f.top + f.bottom) / 2) <= 1 && l.getBoundingClientRect().bottom > f.bottom + 8 && c.textAlign === 'center'; };
+      {
+        const t0 = doc.querySelector('.track'), lane = t0.querySelector('.time-lane').getBoundingClientRect(), d = [...t0.querySelectorAll('.send-dial')].map(x => x.getBoundingClientRect()), g = t0.querySelector('.bar-grid').getBoundingClientRect();
+        const f = ['#swing', '#humanize', '#master'].map(id => labelOf(id).querySelector('.dial-face').getBoundingClientRect());
+        const rows = [...$('#meter').querySelectorAll('.meter-row')].map(r => r.getBoundingClientRect()), mb = $('#meter').getBoundingClientRect();
+        check('Delay-to-lane gap equals lane-to-bar-boxes gap; transport dial gaps match the instrument dial gap; meter bars inset by 11px',
+          Math.abs(lane.left - d[3].right - 32.48) <= 0.6 && (g.left < lane.right || Math.abs((lane.left - d[3].right) - (g.left - lane.right)) <= 0.6) && Math.abs((f[1].left - f[0].right) - (d[1].left - d[0].right)) <= 0.6 && Math.abs((f[2].left - f[1].right) - (d[1].left - d[0].right)) <= 0.6
+          && rows.every(r => Math.abs(r.left - mb.left - 11) <= 1.5 && Math.abs(mb.right - r.right - 11) <= 1.5), { a: lane.left - d[3].right, b: g.left - lane.right, f: [f[1].left - f[0].right, f[2].left - f[1].right], d: d[1].left - d[0].right, m: rows.map(r => [r.left - mb.left, mb.right - r.right]) });
+      }
       const meterGap = mid($('#meter')) - mid($('#master'));
       check('Swing, Humanize and Volume dials hold their value inside the knob with the caption below, centred on the dropdown line',
         ['#swing', '#humanize', '#master'].every(id => dialOk(id) && (win.innerWidth < 900 || Math.abs(mid($(id)) - mid($('#global-kit'))) <= 1.5)) && (win.innerWidth < 900 || Math.abs(meterGap) <= 6),
