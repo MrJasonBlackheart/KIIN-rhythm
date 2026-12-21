@@ -94,7 +94,7 @@ export async function runUiTests(frame) {
       const right = row.firstElementChild.getBoundingClientRect().right;
       return Math.abs(parseFloat(win.getComputedStyle(name).fontSize) - 15.4) < 0.01
         && mute.left >= nameBox.right && solo.left >= mute.right + 2 && Math.abs(mute.top - solo.top) < 0.5
-        && Math.abs(mute.right - solo.left) < 12 && Math.abs((mute.top + mute.bottom) / 2 - (nameBox.top + nameBox.bottom) / 2) < 3
+        && Math.abs(mute.right - solo.left) < 16 && Math.abs((mute.top + mute.bottom) / 2 - (nameBox.top + nameBox.bottom) / 2) < 3
         && solo.right <= right + 0.1;
     });
     check('All eight names are 15.4px with mute left of solo, centered on the name', instrumentLayout());
@@ -429,10 +429,10 @@ export async function runUiTests(frame) {
       const squares = [...first.querySelectorAll('.bar-square')].map(square => square.getBoundingClientRect());
       const footer = doc.querySelector('.track-footer').getBoundingClientRect();
       const probe = $('#message').getBoundingClientRect();
-      check('Track rows: names stay on one line, Solo sits 25.35px from the lane, dials 12.48px apart, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
+      check('Track rows: names stay on one line, Solo right edge aligns with the Delay dial, dials 12.48px apart, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
         [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
-        && Math.abs(box('.time-lane').left - box('.track-controls').right - 25.35) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 12.48) <= 0.5)
-        && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 6) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
+        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 12.48) <= 0.5)
+        && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 14) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
         && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 3 && Math.abs(box('.time-lane').bottom - dials[0].bottom - 10) <= 4
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
         && Math.abs(squares[7].right - $('#loop-bar').getBoundingClientRect().right) <= 1 && probe.width <= 1,
@@ -811,6 +811,7 @@ export async function runUiTests(frame) {
     await new Promise(resolve => setTimeout(resolve, 50));
     check('Expanded mobile UI does not overflow the page', doc.documentElement.scrollWidth === win.innerWidth && win.innerWidth === 390);
     check('Mobile retains the larger instrument names and mute-left-of-solo controls', instrumentLayout());
+    check('Mobile: every Solo button right-aligns with its Delay dial', [...doc.querySelectorAll('.track')].every(t => Math.abs(t.querySelector('.track-controls').getBoundingClientRect().right - [...t.querySelectorAll('.send-dial')][3].getBoundingClientRect().right) <= 0.5));
     check('Mobile top spacing stays compact after banner removal', Math.abs($('.instrument').getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom) < 1);
     check('Mobile randomizer retains its proportional 24px icon and 44px touch target', icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24 && $('#randomize').getBoundingClientRect().width === 44 && $('#randomize').getBoundingClientRect().height === 44);
     check('Mobile sequencer remains horizontally scrollable', $('.sequencer-scroll').scrollWidth > $('.sequencer-scroll').clientWidth);
@@ -1043,11 +1044,11 @@ export async function runUiTests(frame) {
       const styleOf = element => win.getComputedStyle(element);
       const labelOf = id => $(id).closest('label'), kitLabel = styleOf(labelOf('#global-kit'));
       const offset = id => mid($(id)) - labelOf(id).getBoundingClientRect().top, kitOffset = offset('#global-kit');
-      const same = id => { const l = styleOf(labelOf(id)); return l.fontSize === kitLabel.fontSize && l.fontFamily === kitLabel.fontFamily && l.color === kitLabel.color && styleOf($(id + '-value')).fontSize === kitLabel.fontSize; };
+      const dialOk = id => { const l = labelOf(id), f = l.querySelector('.dial-face').getBoundingClientRect(), o = $(id + '-value').getBoundingClientRect(), c = styleOf(l); return Math.abs((o.left + o.right) / 2 - (f.left + f.right) / 2) <= 1 && Math.abs((o.top + o.bottom) / 2 - (f.top + f.bottom) / 2) <= 1 && l.getBoundingClientRect().bottom > f.bottom + 8 && c.textAlign === 'center'; };
       const meterGap = mid($('#meter')) - mid($('#master'));
-      check('Swing, Humanize and Volume labels and values match the Kit label style, with controls and the meter centered on the dropdown line',
-        ['#swing', '#humanize', '#master'].every(id => same(id) && Math.abs(offset(id) - kitOffset) <= 1.5) && (win.innerWidth < 900 || Math.abs(meterGap) <= 1.5),
-        { kitOffset, swing: offset('#swing'), humanize: offset('#humanize'), master: offset('#master'), meterGap });
+      check('Swing, Humanize and Volume dials hold their value inside the knob with the caption below, centred on the dropdown line',
+        ['#swing', '#humanize', '#master'].every(id => dialOk(id) && (win.innerWidth < 900 || Math.abs(mid($(id)) - mid($('#global-kit'))) <= 1.5)) && (win.innerWidth < 900 || Math.abs(meterGap) <= 6),
+        { swing: dialOk('#swing'), master: dialOk('#master'), meterGap });
     }
     {
       const shadow = selector => win.getComputedStyle($(selector)).boxShadow;
@@ -1077,7 +1078,7 @@ export async function runUiTests(frame) {
       const mr = meter.getBoundingClientRect();
       check('Meter is sunken, unlabelled, 132px wide and as tall as the BPM box', mStyle.boxShadow.includes('inset') && before.content === 'none' && mr.width === 132 && Math.abs(mr.height - $('.tempo').getBoundingClientRect().height) < 0.5, [mStyle.boxShadow, before.content, mr.width, mr.height]);
       const snap = win.getComputedStyle($('#snap'), '::before');
-      check('Snap toggle knob is 16.2px in the app background colour', Math.abs(parseFloat(snap.width) - 16.2) < 0.05, [snap.width, snap.backgroundColor]);
+      check('Snap toggle knob is 12.2px in the app background colour', Math.abs(parseFloat(snap.width) - 12.2) < 0.05, [snap.width, snap.backgroundColor]);
       check('Swing, Humanize and Volume render as 44px dials', ['#swing', '#humanize', '#master'].every(id => { const f = $(id).closest('label').querySelector('.dial-face'); const r = f.getBoundingClientRect(); return r.width === 44 && r.height === 44; }));
     }
     {
