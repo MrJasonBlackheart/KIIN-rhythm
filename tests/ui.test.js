@@ -1073,6 +1073,10 @@ export async function runUiTests(frame) {
         && $('#randomize').getBoundingClientRect().right <= $('#note-select').getBoundingClientRect().left);
     }
     {
+      const meter = $('#meter'), mStyle = win.getComputedStyle(meter), before = win.getComputedStyle(meter, '::before');
+      check('Output meter is sunken and labelled Output', mStyle.boxShadow.includes('inset') && before.content.includes('Output') && before.textTransform === 'uppercase' && meter.getBoundingClientRect().width === 110, [mStyle.boxShadow, before.content]);
+    }
+    {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
       reset(); mute.click(); solo.click();
