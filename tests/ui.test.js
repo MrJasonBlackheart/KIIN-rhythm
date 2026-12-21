@@ -1056,6 +1056,7 @@ export async function runUiTests(frame) {
       $('#record').click();
       check('Play and Record are raised neumorphic buttons and Record is sunken when armed', raised && sunken && !shadow('#record').includes('inset'), [shadow('#play'), shadow('#record')]);
     }
+    check('The BPM box uses the sunken inset treatment', win.getComputedStyle(doc.querySelector('.tempo')).boxShadow.includes('inset'));
     {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
