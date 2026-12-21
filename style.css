@@ -525,3 +525,11 @@ input[type="range"]::-moz-range-thumb, #master::-moz-range-thumb, #swing::-moz-r
 .meter { position: relative; box-sizing: border-box; padding: 0 7px; border-radius: 8px; background: linear-gradient(145deg, #e4e3da, #f4f3ec); box-shadow: inset 3px 3px 6px rgba(150, 148, 130, .5), inset -3px -3px 6px rgba(255, 255, 255, .9); }
 .meter::before { content: "Output"; position: absolute; left: 0; top: -18px; font: 9px/11px var(--mono); color: var(--muted); text-transform: uppercase; pointer-events: none; }
 .meter-row { background: rgba(150, 148, 130, .35); }
+
+/* Bar boxes: neumorphic raised (idle) / sunken (selected, mixed, in loop) buttons; colours unchanged */
+.bar-square { background: linear-gradient(145deg, #e0e2d8, #c4c8bc); box-shadow: -1.5px -1.5px 3px rgba(255, 255, 255, .9), 1.5px 1.5px 3px rgba(120, 118, 100, .5); }
+.bar-square:hover { background: linear-gradient(145deg, #d6d9cf, #b9bdb0); }
+.bar-square[data-selected="true"] { background: linear-gradient(145deg, #e0561f, #ff7a3d); box-shadow: inset 1.5px 1.5px 3px rgba(90, 30, 5, .55), inset -1px -1px 2px rgba(255, 190, 150, .6); }
+.bar-square[data-selected="mixed"] { background: linear-gradient(145deg, #bdb7a4, #d7d4c4); box-shadow: inset 1.5px 1.5px 3px rgba(120, 118, 100, .6), inset -1px -1px 2px rgba(255, 255, 255, .8); }
+.bar-square.in-loop { background: linear-gradient(145deg, #0f1210, #2c322e); box-shadow: inset 1.5px 1.5px 3px rgba(0, 0, 0, .8), inset -1px -1px 2px rgba(255, 255, 255, .15); }
+.bar-square.in-loop:hover { background: linear-gradient(145deg, #1a1e1b, #3b423d); }

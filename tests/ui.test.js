@@ -1077,6 +1077,10 @@ export async function runUiTests(frame) {
       check('Output meter is sunken and labelled Output', mStyle.boxShadow.includes('inset') && before.content.includes('Output') && before.textTransform === 'uppercase' && meter.getBoundingClientRect().width === 110, [mStyle.boxShadow, before.content]);
     }
     {
+      const squares = [...doc.querySelectorAll('.bar-square')], sel = squares.find(q => q.dataset.selected === 'true'), idle = squares.find(q => q.dataset.selected !== 'true' && !q.classList.contains('in-loop'));
+      check('Bar boxes are raised when idle and sunken when selected', !!idle && win.getComputedStyle(idle).boxShadow !== 'none' && !win.getComputedStyle(idle).boxShadow.includes('inset') && (!sel || win.getComputedStyle(sel).boxShadow.includes('inset')));
+    }
+    {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
       reset(); mute.click(); solo.click();
