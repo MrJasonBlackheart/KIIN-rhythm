@@ -408,7 +408,7 @@ export async function runUiTests(frame) {
       check('Snap to grid checkbox is a fixed square', Math.abs(snap.width - snap.height) < 0.5 && snap.width <= 16, [snap.width, snap.height]);
       const style = getComputedStyle($('#style'));
       check('Dropdowns have rounder corners, a custom chevron and 10px left inner padding',
-        parseFloat(style.borderTopLeftRadius) >= 8 && style.backgroundImage.includes('svg') && style.backgroundRepeat === 'no-repeat' && parseFloat(style.paddingLeft) === 10 && parseFloat(style.paddingRight) >= 28, [style.borderTopLeftRadius, style.paddingLeft, style.paddingRight]);
+        parseFloat(style.borderTopLeftRadius) >= 8 && style.backgroundImage.includes('svg') && style.backgroundRepeat.startsWith('no-repeat') && parseFloat(style.paddingLeft) === 10 && parseFloat(style.paddingRight) >= 28, [style.borderTopLeftRadius, style.paddingLeft, style.paddingRight]);
     }
     {
       const squares = [...doc.querySelectorAll('.track')[0].querySelectorAll('.bar-square')];
@@ -1057,6 +1057,8 @@ export async function runUiTests(frame) {
       check('Play and Record are raised neumorphic buttons and Record is sunken when armed', raised && sunken && !shadow('#record').includes('inset'), [shadow('#play'), shadow('#record')]);
     }
     check('The BPM box uses the sunken inset treatment', win.getComputedStyle(doc.querySelector('.tempo')).boxShadow.includes('inset'));
+    check('Kit, Genre and Pattern selects use the raised style and keep their chevron',
+      ['#global-kit', '#style'].every(id => { const style = win.getComputedStyle($(id)); return style.boxShadow !== 'none' && !style.boxShadow.includes('inset') && style.backgroundImage.includes('svg') && style.backgroundImage.includes('gradient'); }));
     {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };

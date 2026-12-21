@@ -487,3 +487,11 @@ select:not([multiple]):not([size]) {
 .record.armed { background: linear-gradient(145deg, color-mix(in srgb, var(--orange) 88%, #000), var(--orange)); box-shadow: inset 3px 3px 6px rgba(0, 0, 0, .3), inset -2px -2px 5px rgba(255, 255, 255, .25); }
 
 .tempo { border-color: transparent; background: linear-gradient(145deg, #e4e3da, #f4f3ec); box-shadow: inset 3px 3px 6px rgba(150, 148, 130, .5), inset -3px -3px 6px rgba(255, 255, 255, .9); }
+
+/* Raised neumorphic Kit, Genre and Pattern selects (chevron layer kept on top of the gradient) */
+.transport .kit-control select {
+  border-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23252a27' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(145deg, #fbfaf4, #e4e3da);
+  background-repeat: no-repeat, no-repeat; background-position: right 12px center, 0 0; background-size: 10px 6px, 100% 100%;
+  box-shadow: -3px -3px 7px rgba(255, 255, 255, .95), 3px 3px 7px rgba(150, 148, 130, .45);
+}
