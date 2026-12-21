@@ -88,8 +88,8 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
 .send-control { width: 53.2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 9px var(--mono); }
 .send-dial, .send-dial:hover { position: relative; width: 53.2px; height: 53.2px; min-width: 53.2px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(from 225deg, var(--dial, var(--orange)) calc(var(--amount, 0) * 2.7deg), #c6ccbf 0 270deg, transparent 0); touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
 .send-dial:focus-visible { outline-color: var(--orange); }
-.send-dial::before { content: ""; position: absolute; inset: 4.84px; background: var(--paper); border-radius: 50%; }
-.send-dial::after { content: ""; position: absolute; width: 2.42px; height: 9.68px; top: 7.26px; left: 25.39px; background: var(--dial, var(--orange)); transform-origin: 1.21px 19.34px; transform: rotate(calc(var(--amount, 0) * 2.7deg - 135deg)); }
+.send-dial::before { content: ""; position: absolute; inset: 6.84px; background: var(--paper); border-radius: 50%; }
+.send-dial::after { content: ""; position: absolute; width: 2.42px; height: 9.68px; top: 9.26px; left: 25.39px; background: #c6ccbf; transform-origin: 1.21px 17.34px; transform: rotate(calc(var(--amount, 0) * 2.7deg - 135deg)); }
 .send-control > span:first-child { order: 2; }
 .dial-value { position: relative; z-index: 1; font: 8px var(--mono); }
 .send-overrides { grid-column: 1 / -1; font: 8px/1.4 var(--mono); color: var(--muted); }
@@ -535,7 +535,7 @@ input[type="range"]::-moz-range-thumb, #master::-moz-range-thumb, #swing::-moz-r
 .bar-square.in-loop:hover { background: linear-gradient(145deg, #1a1e1b, #3b423d); }
 
 /* Bar boxes: always sunken; colour changes only when activated */
-.bar-square { background: linear-gradient(145deg, #f4f5f3, #f9f9f7); box-shadow: inset 1.5px 1.5px 3px rgba(120, 118, 100, .55), inset -1px -1px 2px rgba(255, 255, 255, .85); }
-.bar-square:hover { background: linear-gradient(145deg, #f2f3f1, #f6f7f4); }
+.bar-square { background: var(--paper); box-shadow: inset 1.5px 1.5px 3px rgba(120, 118, 100, .55), inset -1px -1px 2px rgba(255, 255, 255, .85); }
+.bar-square:hover { background: var(--paper); }
 /* Track dials: raised neumorphic knob inside the unchanged value arc */
 .send-dial::before { background: linear-gradient(145deg, #fbfaf4, #e4e3da); box-shadow: -1px -1px 2px rgba(255, 255, 255, .95), 1.5px 1.5px 3px rgba(120, 118, 100, .5); }

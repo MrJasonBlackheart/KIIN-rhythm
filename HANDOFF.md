@@ -195,3 +195,5 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Slider grip lines removed; track 8px (+30%), thumb centred via margin-top -4px (WebKit) / automatic (Firefox). Output meter is sunken with an "Output" label (::before, decorative).
 - Bar boxes: all states sunken; grey when idle, orange when selected, ink when in loop. Dial knobs (::before) are raised neumorphic, arc and pointer unchanged.
 - Idle bar boxes: grey lightened 80% toward white (#f4f5f3→#f9f9f7), still sunken.
+- Dial arc is 2px thicker (6.84px ring); pointer is the arc's unfilled grey (#c6ccbf).
+- Idle bar boxes now use var(--paper), the same as the panel behind them, with sunken inset shadows.
