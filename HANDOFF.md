@@ -197,3 +197,5 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Idle bar boxes: grey lightened 80% toward white (#f4f5f3→#f9f9f7), still sunken.
 - Dial arc is 2px thicker (6.84px ring); pointer is the arc's unfilled grey (#c6ccbf).
 - Idle bar boxes now use var(--paper), the same as the panel behind them, with sunken inset shadows.
+- Swing, Humanize and Volume are now 44px neumorphic dials (`.dial-face` beside the real, invisible range input; vertical drag ~150px = full range, keyboard/MIDI-learn/undo unchanged). Meter is 132x44 (BPM box height), no Output label. Bar-box inset shadows -20%; button/select raised shadows -10%; Snap knob 16.2px in var(--paper).
+- Track rows: dial gap 12.48px (+20%), Solo→lane gap 25.35px (+50%, lane untouched; dial row hangs 14.7px into that gap), bar-box column gap 6.84px (+2px, group stays right-aligned, BARS label follows).

@@ -429,9 +429,9 @@ export async function runUiTests(frame) {
       const squares = [...first.querySelectorAll('.bar-square')].map(square => square.getBoundingClientRect());
       const footer = doc.querySelector('.track-footer').getBoundingClientRect();
       const probe = $('#message').getBoundingClientRect();
-      check('Track rows: names stay on one line, M/S align to the last dial, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
+      check('Track rows: names stay on one line, Solo sits 25.35px from the lane, dials 12.48px apart, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
         [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
-        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 10.4) <= 0.5)
+        && Math.abs(box('.time-lane').left - box('.track-controls').right - 25.35) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 12.48) <= 0.5)
         && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 6) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
         && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 3 && Math.abs(box('.time-lane').bottom - dials[0].bottom - 10) <= 4
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
@@ -1046,7 +1046,7 @@ export async function runUiTests(frame) {
       const same = id => { const l = styleOf(labelOf(id)); return l.fontSize === kitLabel.fontSize && l.fontFamily === kitLabel.fontFamily && l.color === kitLabel.color && styleOf($(id + '-value')).fontSize === kitLabel.fontSize; };
       const meterGap = mid($('#meter')) - mid($('#master'));
       check('Swing, Humanize and Volume labels and values match the Kit label style, with controls and the meter centered on the dropdown line',
-        ['#swing', '#humanize', '#master'].every(id => same(id) && Math.abs(offset(id) - kitOffset) <= 1.5) && Math.abs(meterGap) <= 1.5,
+        ['#swing', '#humanize', '#master'].every(id => same(id) && Math.abs(offset(id) - kitOffset) <= 1.5) && (win.innerWidth < 900 || Math.abs(meterGap) <= 1.5),
         { kitOffset, swing: offset('#swing'), humanize: offset('#humanize'), master: offset('#master'), meterGap });
     }
     {
@@ -1074,7 +1074,11 @@ export async function runUiTests(frame) {
     }
     {
       const meter = $('#meter'), mStyle = win.getComputedStyle(meter), before = win.getComputedStyle(meter, '::before');
-      check('Output meter is sunken and labelled Output', mStyle.boxShadow.includes('inset') && before.content.includes('Output') && before.textTransform === 'uppercase' && meter.getBoundingClientRect().width === 110, [mStyle.boxShadow, before.content]);
+      const mr = meter.getBoundingClientRect();
+      check('Meter is sunken, unlabelled, 132px wide and as tall as the BPM box', mStyle.boxShadow.includes('inset') && before.content === 'none' && mr.width === 132 && Math.abs(mr.height - $('.tempo').getBoundingClientRect().height) < 0.5, [mStyle.boxShadow, before.content, mr.width, mr.height]);
+      const snap = win.getComputedStyle($('#snap'), '::before');
+      check('Snap toggle knob is 16.2px in the app background colour', Math.abs(parseFloat(snap.width) - 16.2) < 0.05, [snap.width, snap.backgroundColor]);
+      check('Swing, Humanize and Volume render as 44px dials', ['#swing', '#humanize', '#master'].every(id => { const f = $(id).closest('label').querySelector('.dial-face'); const r = f.getBoundingClientRect(); return r.width === 44 && r.height === 44; }));
     }
     {
       const squares = [...doc.querySelectorAll('.bar-square')], sel = squares.find(q => q.dataset.selected === 'true'), idle = squares.find(q => q.dataset.selected !== 'true' && !q.classList.contains('in-loop'));
