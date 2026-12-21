@@ -614,11 +614,16 @@ export function runTests() {
   test('Project round-trip preserves custom sound, off-grid notes, kits, channels, routes and controllers', () => {
     const state = createState(); state.style = 'Trip Hop'; state.swing = 37; state.humanize = 52; state.snap = false; state.midiOutput = 'port-a';
     const track = state.tracks[2]; track.sample = { name: 'my sound.wav', data: 'data:audio/wav;base64,AAAA' }; track.kit = '909'; track.output = 'port-b'; track.channel = 16;
-    track.muted = true; track.soloed = true; state.tracks[3].soloed = true;
+    track.muted = true; state.tracks[3].soloed = true;
     Object.assign(track.notes[0], { time: 1.037, pitch: 79, velocity: 1, duration: 3.77 });
     selectStep(state, 2, 4); selectStep(state, 2, 15);
     track.controllers = [{ id: 'cc', time: 2.23, kind: 'cc', number: 119, value: 127 }, { id: 'bend', time: 3, kind: 'bend', number: 0, value: -8192 }];
     equal(validateProject(JSON.parse(projectJSON(state))), { ...state, tracks: state.tracks.map(track => ({ ...track, output: 'global' })) });
+  });
+  test('A project saved with both Mute and Solo loads as soloed only', () => {
+    const state = createState(); state.tracks[1].muted = true; state.tracks[1].soloed = true;
+    const loaded = validateProject(JSON.parse(projectJSON(state)));
+    equal([loaded.tracks[1].muted, loaded.tracks[1].soloed], [false, true]);
   });
   test('All five grids change only snap spacing and preserve exact musical data', () => {
     const state = createState(), track = state.tracks[0], note = track.notes[0];

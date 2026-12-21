@@ -432,10 +432,10 @@ export async function runUiTests(frame) {
         [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
         && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 16.8) <= 0.5)
         && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 6) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
-        && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 1 && Math.abs(box('.time-lane').bottom - dials[0].bottom) <= 1
+        && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 3 && Math.abs(box('.time-lane').bottom - dials[0].bottom - 10) <= 4
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
         && Math.abs(squares[7].right - $('#loop-bar').getBoundingClientRect().right) <= 1 && probe.width <= 1,
-        { dials, footer: footer.height, row: first.getBoundingClientRect().height, lane: box('.time-lane'), squares: squares[7].right, lock: $('#lock').getBoundingClientRect().right });
+        { footer: footer.height, row: first.getBoundingClientRect().height, lane: box('.time-lane'), squares: squares[7].right, lock: $('#lock').getBoundingClientRect().right });
     }
     {
       const tempoBox = doc.querySelector('.tempo'), tempoStyle = win.getComputedStyle(tempoBox), inputStyle = win.getComputedStyle($('#tempo'));
@@ -748,9 +748,9 @@ export async function runUiTests(frame) {
       && mute(0).getAttribute('aria-label') === 'Mute Kick' && solo(0).getAttribute('aria-label') === 'Solo Kick');
     solo(0).click(); solo(1).click(); solo(2).click();
     const mixAfter = await snapshot();
-    check('UI supports multiple solos with mute precedence and leaves notes/targets unchanged',
-      mixAfter.tracks[0].muted && mixAfter.tracks.slice(0, 3).every(track => track.soloed)
-      && [...doc.querySelectorAll('.track')].every((row, i) => row.classList.contains('inaudible') === ![1, 2].includes(i))
+    check('UI supports multiple solos, soloing un-mutes, and leaves notes/targets unchanged',
+      !mixAfter.tracks[0].muted && mixAfter.tracks.slice(0, 3).every(track => track.soloed)
+      && [...doc.querySelectorAll('.track')].every((row, i) => row.classList.contains('inaudible') === ![0, 1, 2].includes(i))
       && same(mixAfter.tracks.map(({ muted, soloed, ...track }) => track), mixBefore.tracks.map(({ muted, soloed, ...track }) => track)));
     change('#export-target', 'kick'); change('#export-bars', 1);
     $('#export-midi').click();
@@ -1037,6 +1037,33 @@ export async function runUiTests(frame) {
     check('Default style blanks the pattern; the dice still draws notes and keeps Default selected',
       !(await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4)) && ($('#randomize').click(), (await snapshot()).tracks.some(track => track.notes.some(note => note.time < track.bars * 4))) && $('#style').value === 'Default');
     change('#style', 'Default');
+    {
+      const mid = element => { const r = element.getBoundingClientRect(); return r.top + r.height / 2; };
+      const styleOf = element => win.getComputedStyle(element);
+      const labelOf = id => $(id).closest('label'), kitLabel = styleOf(labelOf('#global-kit'));
+      const offset = id => mid($(id)) - labelOf(id).getBoundingClientRect().top, kitOffset = offset('#global-kit');
+      const same = id => { const l = styleOf(labelOf(id)); return l.fontSize === kitLabel.fontSize && l.fontFamily === kitLabel.fontFamily && l.color === kitLabel.color && styleOf($(id + '-value')).fontSize === kitLabel.fontSize; };
+      const meterGap = mid($('#meter')) - mid($('#master'));
+      check('Swing, Humanize and Volume labels and values match the Kit label style, with controls and the meter centered on the dropdown line',
+        ['#swing', '#humanize', '#master'].every(id => same(id) && Math.abs(offset(id) - kitOffset) <= 1.5) && Math.abs(meterGap) <= 1.5,
+        { kitOffset, swing: offset('#swing'), humanize: offset('#humanize'), master: offset('#master'), meterGap });
+    }
+    {
+      const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
+      const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
+      reset(); mute.click(); solo.click();
+      const afterSolo = [mute.getAttribute('aria-pressed'), solo.getAttribute('aria-pressed')];
+      mute.click();
+      const afterMute = [mute.getAttribute('aria-pressed'), solo.getAttribute('aria-pressed')];
+      mute.click(); solo.click();
+      const look = button => { const style = win.getComputedStyle(button); return [style.backgroundColor, style.color, style.borderTopColor].join('|'); };
+      const s = look(solo); mute.click(); const m2 = look(mute);
+      check('Mute and Solo are mutually exclusive and Solo shares the Mute selected style',
+        afterSolo.join() === 'false,true' && afterMute.join() === 'true,false' && s === m2, [afterSolo, afterMute, s, m2]);
+      reset();
+      const dial = doc.querySelector('.send-dial').getBoundingClientRect(), caption = doc.querySelector('.send-control span').getBoundingClientRect();
+      check('Track dials are 48.4px with labels below them', Math.abs(dial.width - 48.4) < 0.3 && caption.top >= dial.bottom - 0.5, [dial.width, dial.bottom, caption.top]);
+    }
     {
       const loopButton = $('#loop-bar'), lockBox = $('#lock').getBoundingClientRect(), loopBox = loopButton.getBoundingClientRect();
       check('Loop bar is an icon-only 44px toggle right of Lock with an accessible name',

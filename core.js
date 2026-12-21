@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=c8e5c91';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=c8e5c91';
-export { STYLES } from './patterns.js?v=c8e5c91';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=30ac162';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=30ac162';
+export { STYLES } from './patterns.js?v=30ac162';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -582,9 +582,10 @@ export function validateProject(value) {
             : !VOICES.some(voice => voice.id === track.id) || trackIds.indexOf(track.id) !== index || track.voice !== undefined || (track.name !== undefined && !(string(track.name, MAX_EXTRA_NAME) && track.name.trim() && track.name === track.name.trim()))) fail('invalid track identity.');
     if (!number(track.bars, 1, 16, true) || !number(track.editBar, 0, track.bars - 1, true) || !number(track.channel, 1, 16, true)) fail('invalid track or length.');
     if (!['global', ...KITS].includes(track.kit) || !string(track.output)) fail('invalid track kit or MIDI route.');
-    const muted = track.muted === undefined ? false : track.muted;
+    let muted = track.muted === undefined ? false : track.muted;
     const soloed = track.soloed === undefined ? false : track.soloed;
     if (typeof muted !== 'boolean' || typeof soloed !== 'boolean') fail('invalid mute or solo state.');
+    if (muted && soloed) muted = false;
     const sends = {};
     for (const effect of ['reverb', 'delay']) {
       sends[effect] = track[effect] === undefined && value.version < 5 ? 0 : track[effect];
