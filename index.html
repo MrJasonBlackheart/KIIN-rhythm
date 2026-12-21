@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f2f1e9">
+  <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>KIIN / Rhythm playground</title>
-  <link rel="stylesheet" href="./style.css?v=1155ae5">
+  <link rel="stylesheet" href="./style.css?v=0549e27">
 </head>
 <body>
   <header class="topbar">
@@ -61,7 +64,7 @@
       <div class="sequence-heading">
         <div class="pattern-tools"><label class="grid-control">Grid <select id="grid" aria-label="Timing grid"><option value="4">1/4</option><option value="8">1/8</option><option value="16" selected>1/16</option>        <option value="32">1/32</option><option value="64">1/64</option></select></label><label class="lock"><input id="snap" type="checkbox" role="switch" checked> Snap to grid</label><span id="selection-summary" class="selection-summary" hidden><span id="target-summary" role="status" aria-live="polite"></span><button id="select-none" type="button" aria-label="Clear selection" title="Clear selection">X</button></span></div>
         <div class="groove-controls">
-            <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=1155ae5" width="24" height="24" alt="" aria-hidden="true"></button>
+            <button id="randomize" class="randomize" aria-label="Randomize all active bars"><img src="./randomize.svg?v=0549e27" width="24" height="24" alt="" aria-hidden="true"></button>
           <button id="note-select" class="pointer-button icon-button" aria-pressed="false" aria-label="Select" aria-controls="tracks"><svg viewBox="50 50 310 310" width="26" height="26" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"><path d="M97.0 120.0V112.8A18.0 18.0 0 0 1 115.0 94.8H120.4M145.6 94.8H188.8M210.4 94.8H255.4M278.8 94.8H286.0A18.0 18.0 0 0 1 304.0 112.8V118.2M304.0 147.0V183.0M304.0 210.0V238.8M97.0 147.0V184.8M97.0 210.0V249.6M97.0 274.8V282.0A18.0 18.0 0 0 0 115.0 300.0H122.2M145.6 300.0H188.8M210.4 300.0H239.2"/><path d="M233.0 232.0L343.2 271.9L294.9 290.8L271.9 338.1z"/></svg></button>
           <button id="lock" type="button" class="icon-button lock-toggle" aria-pressed="true" aria-label="Lock lengths" title="Lock lengths"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/><path class="lock-shackle-open" d="M8 11V7.5a4 4 0 0 1 7.6-1.7"/></svg></button>
           <button id="loop-bar" type="button" class="icon-button loop-toggle" aria-pressed="false" aria-label="Loop bar" title="Loop bar: repeat the viewed bar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="loop-arrows"><path d="M9.4 6.2H8a6 6 0 0 0 0 11.6h5.6"/><path d="M14.6 17.8H16a6 6 0 0 0 0-11.6h-5.6"/><path d="M12 4l-2.1 2.2 2.1 2.2"/><path d="M12 19.6l2.1-2.2-2.1-2.2"/></g><circle class="loop-dot" cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg></button>
@@ -202,6 +205,6 @@
     <p><strong>MIDI controls.</strong> The MIDI icon beside Save shows mapping overlays. Select one, then move an absolute CC knob or press a MIDI key. Overlays show the source and raw value; X unmaps and clicking again relearns. Mappings work with overlays off and save with your project. A connected controller and Web MIDI browser support are required; output channels are separate.</p>
     <p><strong>Keep your work.</strong> Save/Open project includes notes, sounds and effects. Connect &amp; export provides audio and MIDI routing plus WAV/MIDI downloads. Effects are heard internally and in WAV; MIDI files do not contain audio effects.</p>
   </dialog>
-  <script type="module" src="./app.js?v=1155ae5"></script>
+  <script type="module" src="./app.js?v=0549e27"></script>
 </body>
 </html>
