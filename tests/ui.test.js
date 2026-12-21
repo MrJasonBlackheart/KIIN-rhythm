@@ -1063,6 +1063,16 @@ export async function runUiTests(frame) {
     check('Mute, Solo and the Grid dropdown use the raised neumorphic styles',
       ['.track-mute', '.track-solo', '#grid'].every(selector => { const style = win.getComputedStyle(doc.querySelector(selector)); return style.boxShadow !== 'none' && style.backgroundImage.includes('gradient'); }));
     {
+      const ranges = [...doc.querySelectorAll('input[type=range]')];
+      const swing = $('#swing'); const before = swing.style.getPropertyValue('--fill'); swing.value = 30;
+      check('Range sliders use the raised pill thumb and orange fill that tracks programmatic and user changes',
+        ranges.length > 3 && swing.style.getPropertyValue('--fill') !== before && ranges.every(range => range.style.getPropertyValue('--fill') !== ''), [before, swing.style.getPropertyValue('--fill')]);
+      swing.value = 0;
+      const toolbar = $('.groove-controls');
+      check('Randomize sits immediately left of Select in the pattern toolbar', $('#randomize').parentElement === toolbar && $('#randomize').nextElementSibling === $('#note-select')
+        && $('#randomize').getBoundingClientRect().right <= $('#note-select').getBoundingClientRect().left);
+    }
+    {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
       reset(); mute.click(); solo.click();

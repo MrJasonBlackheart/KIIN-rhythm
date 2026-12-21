@@ -240,7 +240,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; padding: 0; 
   
   .project-actions { gap: 4px; } .project-actions button { font-size: 9px; padding: 6px; }
   .topbar { flex-wrap: wrap; gap: 15px; } .brand { gap: 7px; }
-  .transport { gap: 13px; } .kit-control { margin-left: auto; } .randomize { margin-left: auto; }
+  .transport { gap: 13px; } .kit-control { margin-left: auto; }
   .style-control { flex: 1; margin-left: 0; }
   .groove-controls { flex-wrap: wrap; gap: 16px; padding: 16px; } .groove-controls label { min-width: 0; flex: 1; }
   .panel { padding: 16px; } .panel summary > span { display: block; margin-left: 15px; }
@@ -512,3 +512,11 @@ select:not([multiple]):not([size]) {
 .lock input#snap:checked { background: linear-gradient(145deg, #e0562f, var(--orange)); box-shadow: inset 2px 2px 4px rgba(0, 0, 0, .3), inset -1px -1px 3px rgba(255, 255, 255, .25); }
 .lock input#snap:checked::before { left: 18px; background: #fff; }
 .lock input#snap:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Neumorphic sliders: inset groove, orange fill up to a raised pill thumb with three grip lines */
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; accent-color: var(--orange); }
+input[type="range"]::-webkit-slider-runnable-track, #master::-webkit-slider-runnable-track, #swing::-webkit-slider-runnable-track, #humanize::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--orange) var(--fill, 0%), #dcdbd1 var(--fill, 0%)); box-shadow: inset 1px 1px 2px rgba(150, 148, 130, .6), inset -1px -1px 2px rgba(255, 255, 255, .9); }
+input[type="range"]::-webkit-slider-thumb, #master::-webkit-slider-thumb, #swing::-webkit-slider-thumb, #humanize::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 16px; margin-top: -5px; border: 0; border-radius: 8px; background: linear-gradient(90deg, transparent 8px, rgba(120, 118, 100, .55) 8px 9px, transparent 9px 11px, rgba(120, 118, 100, .55) 11px 12px, transparent 12px 14px, rgba(120, 118, 100, .55) 14px 15px, transparent 15px), linear-gradient(145deg, #fbfaf4, #e4e3da); box-shadow: -1px -1px 3px rgba(255, 255, 255, .95), 2px 2px 4px rgba(120, 118, 100, .5); }
+input[type="range"]::-moz-range-track, #master::-moz-range-track, #swing::-moz-range-track, #humanize::-moz-range-track { height: 6px; border-radius: 3px; background: #dcdbd1; box-shadow: inset 1px 1px 2px rgba(150, 148, 130, .6), inset -1px -1px 2px rgba(255, 255, 255, .9); }
+input[type="range"]::-moz-range-progress, #master::-moz-range-progress, #swing::-moz-range-progress, #humanize::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--orange); }
+input[type="range"]::-moz-range-thumb, #master::-moz-range-thumb, #swing::-moz-range-thumb, #humanize::-moz-range-thumb { box-sizing: border-box; width: 24px; height: 16px; border: 0; border-radius: 8px; background: linear-gradient(90deg, transparent 8px, rgba(120, 118, 100, .55) 8px 9px, transparent 9px 11px, rgba(120, 118, 100, .55) 11px 12px, transparent 12px 14px, rgba(120, 118, 100, .55) 14px 15px, transparent 15px), linear-gradient(145deg, #fbfaf4, #e4e3da); box-shadow: -1px -1px 3px rgba(255, 255, 255, .95), 2px 2px 4px rgba(120, 118, 100, .5); }

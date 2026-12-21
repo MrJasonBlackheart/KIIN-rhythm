@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=8f59aec';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=8f59aec';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=8f59aec';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=8f59aec';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=8f59aec';
-import { MidiOutput } from './midi.js?v=8f59aec';
-import { loadKitSamples } from './kits.js?v=8f59aec';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=8f59aec';
-import { MidiClockSync } from './midi-clock.js?v=8f59aec';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=8f59aec';
-import { download, encodeMidi, encodeWav } from './files.js?v=8f59aec';
+import { TH_PATTERNS } from './triphop.js?v=1155ae5';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=1155ae5';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=1155ae5';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=1155ae5';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=1155ae5';
+import { MidiOutput } from './midi.js?v=1155ae5';
+import { loadKitSamples } from './kits.js?v=1155ae5';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=1155ae5';
+import { MidiClockSync } from './midi-clock.js?v=1155ae5';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=1155ae5';
+import { download, encodeMidi, encodeWav } from './files.js?v=1155ae5';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -1789,6 +1789,19 @@ action('#clear-automation', 'click', () => {
   refreshAutomationLines(editorIndex); refreshAutomationButton(); refreshTrackSends(editorIndex);
   notify(`Recorded parameter changes cleared for ${trackName(track)}.`);
 });
+const sliderFill = input => {
+  const min = Number(input.min || 0), max = Number(input.max || 100);
+  input.style.setProperty('--fill', `${Math.min(100, Math.max(0, (Number(input.value) - min) / (max - min) * 100))}%`);
+};
+{
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(HTMLInputElement.prototype, 'value', {
+    ...descriptor,
+    set(next) { descriptor.set.call(this, next); if (this.type === 'range') sliderFill(this); }
+  });
+  document.addEventListener('input', event => { if (event.target.type === 'range') sliderFill(event.target); }, true);
+  document.querySelectorAll('input[type=range]').forEach(sliderFill);
+}
 function syncSliderFills() {
   for (const id of ['swing', 'humanize', 'master']) {
     const input = $(`#${id}`), min = Number(input.min), max = Number(input.max);

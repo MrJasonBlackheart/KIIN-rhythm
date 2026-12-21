@@ -188,3 +188,7 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Loop icon traced from the reference: two chasing arcs with open arrowheads; 1.6 stroke off, 2.6 stroke plus a centre dot on.
 - Transport row: Swing/Humanize/Volume labels and % values use the Kit label style (9px mono, muted, uppercase); their sliders (34px, 44px on touch) and the stereo meter are vertically centered on the Kit/Genre/Pattern dropdown line (test measures it). Track row height is now 118px; the dial caption sits below each 48.4px dial.
 - Play/Record use a neumorphic style (raised gradient + soft light/dark shadows idle; inset shadows when pressed, playing green or armed orange). Shadow strengths are best-guess; tune in style.css (end of file).
+
+## Sliders and Randomize placement
+- All range sliders use a neumorphic style: inset groove, orange fill (`--fill`, set by a global input listener and a `value` setter hook so programmatic changes update it) and a light raised pill thumb with three grip lines (WebKit and Firefox). Volume's earlier black thumb now follows the reference (light thumb).
+- Randomize moved from the transport row to `.groove-controls`, immediately left of Select.
