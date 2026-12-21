@@ -477,3 +477,11 @@ select:not([multiple]):not([size]) {
   .transport > .slider-control input[type=range] { height: 44px !important; }
   .transport > .meter { height: 44px; margin-bottom: 18px; }
 }
+
+/* Neumorphic Play/Record: raised when idle, sunken when active or pressed */
+.play, .record { border: 0; background: linear-gradient(145deg, #fbfaf4, #e4e3da); box-shadow: -3px -3px 7px rgba(255, 255, 255, .95), 3px 3px 7px rgba(150, 148, 130, .45); transition: box-shadow .12s, background .12s; }
+.play:hover, .record:hover { background: linear-gradient(145deg, #fdfcf7, #e9e8df); }
+.play:active, .record:active { background: linear-gradient(145deg, #e4e3da, #f4f3ec); box-shadow: inset 3px 3px 6px rgba(150, 148, 130, .5), inset -3px -3px 6px rgba(255, 255, 255, .9); }
+.play.playing { background: linear-gradient(145deg, color-mix(in srgb, var(--green) 88%, #000), var(--green)); box-shadow: inset 3px 3px 6px rgba(0, 0, 0, .35), inset -2px -2px 5px rgba(255, 255, 255, .22); }
+.play.playing:hover { background: linear-gradient(145deg, color-mix(in srgb, var(--green) 80%, #000), color-mix(in srgb, var(--green) 92%, #000)); }
+.record.armed { background: linear-gradient(145deg, color-mix(in srgb, var(--orange) 88%, #000), var(--orange)); box-shadow: inset 3px 3px 6px rgba(0, 0, 0, .3), inset -2px -2px 5px rgba(255, 255, 255, .25); }

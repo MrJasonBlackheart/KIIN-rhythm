@@ -1049,6 +1049,14 @@ export async function runUiTests(frame) {
         { kitOffset, swing: offset('#swing'), humanize: offset('#humanize'), master: offset('#master'), meterGap });
     }
     {
+      const shadow = selector => win.getComputedStyle($(selector)).boxShadow;
+      const raised = ['#play', '#record'].every(selector => shadow(selector) !== 'none' && !shadow(selector).includes('inset') && win.getComputedStyle($(selector)).borderTopWidth === '0px');
+      $('#record').click();
+      const sunken = shadow('#record').includes('inset');
+      $('#record').click();
+      check('Play and Record are raised neumorphic buttons and Record is sunken when armed', raised && sunken && !shadow('#record').includes('inset'), [shadow('#play'), shadow('#record')]);
+    }
+    {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
       reset(); mute.click(); solo.click();
