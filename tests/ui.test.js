@@ -405,7 +405,8 @@ export async function runUiTests(frame) {
       check('The Pattern dropdown box shares the Play button bottom edge too', Math.abs(box('#th-pattern').bottom - play.bottom) < 0.6 && box('#th-pattern').height > 0, [box('#th-pattern').bottom, play.bottom]);
       patternControl.hidden = wasHidden;
       const snap = $('#snap').getBoundingClientRect();
-      check('Snap to grid checkbox is a fixed square', Math.abs(snap.width - snap.height) < 0.5 && snap.width <= 16, [snap.width, snap.height]);
+      const snapLabel = $('#snap').closest('label').getBoundingClientRect();
+      check('Snap to grid is a fixed-size switch inside a 44px-tall hit area when touch', $('#snap').getAttribute('role') === 'switch' && Math.abs(snap.width - 38) < 0.5 && Math.abs(snap.height - 22) < 0.5 && snapLabel.height >= snap.height, [snap.width, snap.height, snapLabel.height]);
       const style = getComputedStyle($('#style'));
       check('Dropdowns have rounder corners, a custom chevron and 10px left inner padding',
         parseFloat(style.borderTopLeftRadius) >= 8 && style.backgroundImage.includes('svg') && style.backgroundRepeat.startsWith('no-repeat') && parseFloat(style.paddingLeft) === 10 && parseFloat(style.paddingRight) >= 28, [style.borderTopLeftRadius, style.paddingLeft, style.paddingRight]);

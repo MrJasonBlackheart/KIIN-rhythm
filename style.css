@@ -505,3 +505,10 @@ select:not([multiple]):not([size]) {
   background-repeat: no-repeat, no-repeat; background-position: right 12px center, 0 0; background-size: 10px 6px, 100% 100%;
   box-shadow: -3px -3px 7px rgba(255, 255, 255, .95), 3px 3px 7px rgba(150, 148, 130, .45);
 }
+
+/* Snap to grid as a neumorphic switch: raised light track + knob off, orange track with the knob on the right when on */
+.lock input#snap { box-sizing: border-box; position: relative; width: 38px; height: 22px; min-width: 38px; max-width: 38px; min-height: 22px; max-height: 22px; aspect-ratio: auto; border: 0; border-radius: 11px; display: block; cursor: pointer; background: linear-gradient(145deg, #e4e3da, #f4f3ec); box-shadow: inset 2px 2px 4px rgba(150, 148, 130, .5), inset -2px -2px 4px rgba(255, 255, 255, .9); transition: background .15s; }
+.lock input#snap::before { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; clip-path: none; transform: none; background: linear-gradient(145deg, #fbfaf4, #e4e3da); box-shadow: -1px -1px 3px rgba(255, 255, 255, .95), 2px 2px 4px rgba(120, 118, 100, .5); transition: left .15s; }
+.lock input#snap:checked { background: linear-gradient(145deg, #e0562f, var(--orange)); box-shadow: inset 2px 2px 4px rgba(0, 0, 0, .3), inset -1px -1px 3px rgba(255, 255, 255, .25); }
+.lock input#snap:checked::before { left: 18px; background: #fff; }
+.lock input#snap:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
