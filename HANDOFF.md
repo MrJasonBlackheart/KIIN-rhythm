@@ -184,7 +184,7 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Loop bar (`#loop-bar`, right of Lock): `planEvents`/`planSource` in core.js apply a playback plan of segments. Toggling or picking another bar while playing switches at the next bar line (after already scheduled audio); off resumes the sequence from the viewed bar. Per-track `editBar` is used (Lock on = all tracks). Session-only, not saved, not exported, no MIDI-learn (Lock has none).
 
 ## Dials, solo, loop icon
-- Track dials are 48.4px (10% larger) with captions below. Solo selected style equals Mute. Mute and Solo are exclusive: pressing one clears the other (also via MIDI-learn, since it clicks the same buttons); projects with both set load as soloed only. Undo restores whole consistent states.
+- Track dials are 53.2px (10% larger again, 8px padding above, names 15.4px, track row 131px; originally 48.4px) with captions below. Solo selected style equals Mute. Mute and Solo are exclusive: pressing one clears the other (also via MIDI-learn, since it clicks the same buttons); projects with both set load as soloed only. Undo restores whole consistent states.
 - Loop icon traced from the reference: two chasing arcs with open arrowheads; 1.6 stroke off, 2.6 stroke plus a centre dot on.
 - Transport row: Swing/Humanize/Volume labels and % values use the Kit label style (9px mono, muted, uppercase); their sliders (34px, 44px on touch) and the stereo meter are vertically centered on the Kit/Genre/Pattern dropdown line (test measures it). Track row height is now 118px; the dial caption sits below each 48.4px dial.
 - Play/Record use a neumorphic style (raised gradient + soft light/dark shadows idle; inset shadows when pressed, playing green or armed orange). Shadow strengths are best-guess; tune in style.css (end of file).
@@ -194,3 +194,4 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Randomize moved from the transport row to `.groove-controls`, immediately left of Select.
 - Slider grip lines removed; track 8px (+30%), thumb centred via margin-top -4px (WebKit) / automatic (Firefox). Output meter is sunken with an "Output" label (::before, decorative).
 - Bar boxes: all states sunken; grey when idle, orange when selected, ink when in loop. Dial knobs (::before) are raised neumorphic, arc and pointer unchanged.
+- Idle bar boxes: grey lightened 80% toward white (#f4f5f3→#f9f9f7), still sunken.

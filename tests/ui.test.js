@@ -92,12 +92,12 @@ export async function runUiTests(frame) {
       const name = row.querySelector('.voice-name'), nameBox = name.getBoundingClientRect();
       const mute = row.querySelector('.track-mute').getBoundingClientRect(), solo = row.querySelector('.track-solo').getBoundingClientRect();
       const right = row.firstElementChild.getBoundingClientRect().right;
-      return Math.abs(parseFloat(win.getComputedStyle(name).fontSize) - 14) < 0.01
+      return Math.abs(parseFloat(win.getComputedStyle(name).fontSize) - 15.4) < 0.01
         && mute.left >= nameBox.right && solo.left >= mute.right + 2 && Math.abs(mute.top - solo.top) < 0.5
         && Math.abs(mute.right - solo.left) < 12 && Math.abs((mute.top + mute.bottom) / 2 - (nameBox.top + nameBox.bottom) / 2) < 3
         && solo.right <= right + 0.1;
     });
-    check('All eight names are 14px with mute left of solo, centered on the name', instrumentLayout());
+    check('All eight names are 15.4px with mute left of solo, centered on the name', instrumentLayout());
     const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .note-body, .view-tab')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
@@ -431,7 +431,7 @@ export async function runUiTests(frame) {
       const probe = $('#message').getBoundingClientRect();
       check('Track rows: names stay on one line, M/S align to the last dial, lanes span the M/S-to-dial block, footer matches row height, bars align with the lock button',
         [...doc.querySelectorAll('.voice-name')].every(name => name.scrollWidth <= name.clientWidth)
-        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 16.8) <= 0.5)
+        && Math.abs(box('.track-controls').right - dials[3].right) <= 0.5 && dials.length === 4 && dials.slice(1).every((d, i) => Math.abs(d.left - dials[i].right - 10.4) <= 0.5)
         && (() => { const [m, so] = ['.track-mute', '.track-solo'].map(selector => first.querySelector(selector)).map(b => b.getBoundingClientRect()); return Math.abs(so.left - m.right - 6) <= 0.5; })() && Math.abs(dials[0].left - box('.voice-name').left - 4) <= 1
         && Math.abs(box('.time-lane').top - box('.track-controls button').top) <= 3 && Math.abs(box('.time-lane').bottom - dials[0].bottom - 10) <= 4
         && Math.abs(footer.height - first.getBoundingClientRect().height) <= 1
@@ -1098,7 +1098,7 @@ export async function runUiTests(frame) {
         afterSolo.join() === 'false,true' && afterMute.join() === 'true,false' && s === m2, [afterSolo, afterMute, s, m2]);
       reset();
       const dial = doc.querySelector('.send-dial').getBoundingClientRect(), caption = doc.querySelector('.send-control span').getBoundingClientRect();
-      check('Track dials are 48.4px with labels below them', Math.abs(dial.width - 48.4) < 0.3 && caption.top >= dial.bottom - 0.5, [dial.width, dial.bottom, caption.top]);
+      check('Track dials are 53.2px with labels below them', Math.abs(dial.width - 53.2) < 0.3 && caption.top >= dial.bottom - 0.5, [dial.width, dial.bottom, caption.top]);
     }
     {
       const loopButton = $('#loop-bar'), lockBox = $('#lock').getBoundingClientRect(), loopBox = loopButton.getBoundingClientRect();
