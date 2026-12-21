@@ -589,3 +589,21 @@ input[type="range"]::-moz-range-thumb, #master::-moz-range-thumb, #swing::-moz-r
 .transport .meter { padding: 0 11px; }
 .transport > .slider-control { width: 44px !important; min-width: 44px !important; flex: 0 0 44px !important; justify-items: center; white-space: nowrap; }
 .transport > .slider-control + .slider-control { margin-left: calc(var(--dial-gap) - var(--tgap)); }
+
+/* Transport dials share the per-track dial geometry (--dial-size, --dial-gap): same diameter, arc, knob, pointer, value and caption styling. */
+.transport > .slider-control { grid-template-rows: var(--dial-size) auto !important; width: var(--dial-size) !important; min-width: var(--dial-size) !important; flex: 0 0 var(--dial-size) !important; row-gap: 2px !important; justify-items: center; font: 9px var(--mono) !important; color: var(--ink) !important; text-transform: none !important; text-align: center; margin-top: 0 !important; top: 14px; }
+.transport > .slider-control > .midi-map-host, .transport > .slider-control > .midi-map-host > input[type=range], .transport > .slider-control > .midi-map-host > .dial-face, .transport > .slider-control > .dial-face, .transport > .slider-control > input[type=range] { width: var(--dial-size) !important; height: var(--dial-size) !important; min-height: var(--dial-size); }
+.transport .dial-face::before { inset: 6.84px; }
+.transport .dial-face::after { width: 2.42px; height: 9.68px; top: 9.26px; left: 25.39px; transform-origin: 1.21px 17.34px; }
+.transport > .slider-control > output { font: 8px var(--mono) !important; color: var(--ink) !important; }
+.transport > .slider-control + .slider-control { margin-left: calc(var(--dial-gap) - var(--tgap)); }
+
+/* Kit, Genre, Pattern and Grid selects: 10px text; Kit/Genre/Pattern 15% smaller; Grid matches their height */
+.transport .kit-control select { font-size: 10px; min-height: 28.9px; height: 28.9px; padding: 5.95px 27.2px 5.95px 8.5px; min-width: 72.25px; background-size: 8.5px 5.1px, 100% 100%; background-position: right 10.2px center, 0 0; }
+.transport #global-kit { width: 93.5px; } #style.kit-control select, .transport #style { min-width: 106.25px; width: 117.3px; }
+.pattern-tools .grid-control select { font-size: 10px; min-height: 28.9px; height: 28.9px; }
+.transport > label:has(#global-kit, #style, #th-pattern) { margin-bottom: 2.9px; }
+@media (pointer: coarse), (any-pointer: coarse), (hover: none) {
+  .transport .kit-control select, .pattern-tools .grid-control select { min-height: 44px; height: 44px; }
+  .transport > label:has(#global-kit, #style, #th-pattern) { margin-bottom: 18px; }
+}

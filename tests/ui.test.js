@@ -408,8 +408,8 @@ export async function runUiTests(frame) {
       const snapLabel = $('#snap').closest('label').getBoundingClientRect();
       check('Snap to grid is a fixed-size switch inside a 44px-tall hit area when touch', $('#snap').getAttribute('role') === 'switch' && Math.abs(snap.width - 38) < 0.5 && Math.abs(snap.height - 22) < 0.5 && snapLabel.height >= snap.height, [snap.width, snap.height, snapLabel.height]);
       const style = getComputedStyle($('#style'));
-      check('Dropdowns have rounder corners, a custom chevron and 10px left inner padding',
-        parseFloat(style.borderTopLeftRadius) >= 8 && style.backgroundImage.includes('svg') && style.backgroundRepeat.startsWith('no-repeat') && parseFloat(style.paddingLeft) === 10 && parseFloat(style.paddingRight) >= 28, [style.borderTopLeftRadius, style.paddingLeft, style.paddingRight]);
+      check('Dropdowns have rounder corners, a custom chevron and 8.5px left inner padding',
+        parseFloat(style.borderTopLeftRadius) >= 8 && style.backgroundImage.includes('svg') && style.backgroundRepeat.startsWith('no-repeat') && parseFloat(style.paddingLeft) === 8.5 && parseFloat(style.paddingRight) >= 27, [style.borderTopLeftRadius, style.paddingLeft, style.paddingRight]);
     }
     {
       const squares = [...doc.querySelectorAll('.track')[0].querySelectorAll('.bar-square')];
@@ -1053,6 +1053,16 @@ export async function runUiTests(frame) {
           Math.abs(lane.left - d[3].right - 32.48) <= 0.6 && (g.left < lane.right || Math.abs((lane.left - d[3].right) - (g.left - lane.right)) <= 0.6) && Math.abs((f[1].left - f[0].right) - (d[1].left - d[0].right)) <= 0.6 && Math.abs((f[2].left - f[1].right) - (d[1].left - d[0].right)) <= 0.6
           && rows.every(r => Math.abs(r.left - mb.left - 11) <= 1.5 && Math.abs(mb.right - r.right - 11) <= 1.5), { a: lane.left - d[3].right, b: g.left - lane.right, f: [f[1].left - f[0].right, f[2].left - f[1].right], d: d[1].left - d[0].right, m: rows.map(r => [r.left - mb.left, mb.right - r.right]) });
       }
+      {
+        const sel = ['#global-kit', '#style', '#grid'].map(s => $(s).getBoundingClientRect()), fs = ['#global-kit', '#style', '#grid'].map(s => win.getComputedStyle($(s)).fontSize);
+        const sd = ['#swing', '#humanize', '#master'].map(id => labelOf(id).querySelector('.dial-face').getBoundingClientRect());
+        const td = doc.querySelector('.track .send-dial').getBoundingClientRect();
+        const cap = (win.getComputedStyle(labelOf('#master')).fontSize) === win.getComputedStyle(doc.querySelector('.send-control')).fontSize;
+        const h = win.matchMedia('(pointer: coarse), (any-pointer: coarse), (hover: none)').matches ? 44 : 28.9;
+        check('Transport dials match the track dial size and caption font; Kit/Genre/Grid selects share 10px text and the 15%-smaller height',
+          sd.every(r => Math.abs(r.width - td.width) < 0.3 && Math.abs(r.height - td.height) < 0.3) && cap && fs.every(f => f === '10px') && sel.every(r => Math.abs(r.height - h) < 0.3) && Math.abs(sel[0].width - 93.5) < 0.5,
+          { sd: sd.map(r => r.width), td: td.width, fs, sel: sel.map(r => r.height), cap });
+      }
       const meterGap = mid($('#meter')) - mid($('#master'));
       check('Swing, Humanize and Volume dials hold their value inside the knob with the caption below, centred on the dropdown line',
         ['#swing', '#humanize', '#master'].every(id => dialOk(id) && (win.innerWidth < 900 || Math.abs(mid($(id)) - mid($('#global-kit'))) <= 1.5)) && (win.innerWidth < 900 || Math.abs(meterGap) <= 6),
@@ -1087,7 +1097,7 @@ export async function runUiTests(frame) {
       check('Meter is sunken, unlabelled, 132px wide and as tall as the BPM box', mStyle.boxShadow.includes('inset') && before.content === 'none' && mr.width === 132 && Math.abs(mr.height - $('.tempo').getBoundingClientRect().height) < 0.5, [mStyle.boxShadow, before.content, mr.width, mr.height]);
       const snap = win.getComputedStyle($('#snap'), '::before');
       check('Snap toggle knob is 12.2px in the app background colour', Math.abs(parseFloat(snap.width) - 12.2) < 0.05, [snap.width, snap.backgroundColor]);
-      check('Swing, Humanize and Volume render as 44px dials', ['#swing', '#humanize', '#master'].every(id => { const f = $(id).closest('label').querySelector('.dial-face'); const r = f.getBoundingClientRect(); return r.width === 44 && r.height === 44; }));
+      check('Swing, Humanize and Volume render as 53.2px dials', ['#swing', '#humanize', '#master'].every(id => { const f = $(id).closest('label').querySelector('.dial-face'); const r = f.getBoundingClientRect(); return Math.abs(r.width - 53.2) < 0.3 && Math.abs(r.height - 53.2) < 0.3; }));
     }
     {
       const squares = [...doc.querySelectorAll('.bar-square')], sel = squares.find(q => q.dataset.selected === 'true'), idle = squares.find(q => q.dataset.selected !== 'true' && !q.classList.contains('in-loop'));
