@@ -193,4 +193,4 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - All range sliders use a neumorphic style: inset groove, orange fill (`--fill`, set by a global input listener and a `value` setter hook so programmatic changes update it) and a light raised pill thumb with three grip lines (WebKit and Firefox). Volume's earlier black thumb now follows the reference (light thumb).
 - Randomize moved from the transport row to `.groove-controls`, immediately left of Select.
 - Slider grip lines removed; track 8px (+30%), thumb centred via margin-top -4px (WebKit) / automatic (Firefox). Output meter is sunken with an "Output" label (::before, decorative).
-- Bar boxes: idle = raised grey gradient; selected (orange), mixed and in-loop (ink) = sunken versions of the same colours. Viewed ring, underline and sizes unchanged.
+- Bar boxes: all states sunken; grey when idle, orange when selected, ink when in loop. Dial knobs (::before) are raised neumorphic, arc and pointer unchanged.

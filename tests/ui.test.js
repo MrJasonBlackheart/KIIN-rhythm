@@ -1078,7 +1078,11 @@ export async function runUiTests(frame) {
     }
     {
       const squares = [...doc.querySelectorAll('.bar-square')], sel = squares.find(q => q.dataset.selected === 'true'), idle = squares.find(q => q.dataset.selected !== 'true' && !q.classList.contains('in-loop'));
-      check('Bar boxes are raised when idle and sunken when selected', !!idle && win.getComputedStyle(idle).boxShadow !== 'none' && !win.getComputedStyle(idle).boxShadow.includes('inset') && (!sel || win.getComputedStyle(sel).boxShadow.includes('inset')));
+      check('Bar boxes are sunken', !!idle && win.getComputedStyle(idle).boxShadow !== 'none' && win.getComputedStyle(idle).boxShadow.includes('inset') && (!sel || win.getComputedStyle(sel).boxShadow.includes('inset')));
+    }
+    {
+      const idle = [...doc.querySelectorAll('.bar-square')].find(q => q.dataset.selected !== 'true' && !q.classList.contains('in-loop')), knob = win.getComputedStyle($('.send-dial'), '::before');
+      check('Idle bar boxes are sunken and dial knobs are raised', win.getComputedStyle(idle).boxShadow.includes('inset') && knob.boxShadow !== 'none' && !knob.boxShadow.includes('inset'));
     }
     {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
