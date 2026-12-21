@@ -1059,6 +1059,8 @@ export async function runUiTests(frame) {
     check('The BPM box uses the sunken inset treatment', win.getComputedStyle(doc.querySelector('.tempo')).boxShadow.includes('inset'));
     check('Kit, Genre and Pattern selects use the raised style and keep their chevron',
       ['#global-kit', '#style'].every(id => { const style = win.getComputedStyle($(id)); return style.boxShadow !== 'none' && !style.boxShadow.includes('inset') && style.backgroundImage.includes('svg') && style.backgroundImage.includes('gradient'); }));
+    check('Mute, Solo and the Grid dropdown use the raised neumorphic styles',
+      ['.track-mute', '.track-solo', '#grid'].every(selector => { const style = win.getComputedStyle(doc.querySelector(selector)); return style.boxShadow !== 'none' && style.backgroundImage.includes('gradient'); }));
     {
       const [mute, solo] = ['.track-mute', '.track-solo'].map(selector => doc.querySelector(selector));
       const reset = () => { for (const button of [mute, solo]) if (button.getAttribute('aria-pressed') === 'true') button.click(); };
