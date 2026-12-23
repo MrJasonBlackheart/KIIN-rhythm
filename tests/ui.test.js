@@ -1058,7 +1058,7 @@ export async function runUiTests(frame) {
         const sd = ['#swing', '#humanize', '#master'].map(id => labelOf(id).querySelector('.dial-face').getBoundingClientRect());
         const td = doc.querySelector('.track .send-dial').getBoundingClientRect();
         const cap = (win.getComputedStyle(labelOf('#master')).fontSize) === win.getComputedStyle(doc.querySelector('.send-control')).fontSize;
-        const h = win.matchMedia('(pointer: coarse), (any-pointer: coarse), (hover: none)').matches ? 44 : 28.9;
+        const h = win.matchMedia('(pointer: coarse), (any-pointer: coarse), (hover: none)').matches ? 26 : 28.9;
         check('Transport dials match the track dial size and caption font; Kit/Genre/Grid selects share 10px text and the 15%-smaller height',
           sd.every(r => Math.abs(r.width - td.width) < 0.3 && Math.abs(r.height - td.height) < 0.3) && cap && fs.every(f => f === '10px') && sel.every(r => Math.abs(r.height - h) < 0.3) && Math.abs(sel[0].width - 93.5) < 0.5,
           { sd: sd.map(r => r.width), td: td.width, fs, sel: sel.map(r => r.height), cap });

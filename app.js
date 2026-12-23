@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=36b48d9';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=36b48d9';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=36b48d9';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=36b48d9';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=36b48d9';
-import { MidiOutput } from './midi.js?v=36b48d9';
-import { loadKitSamples } from './kits.js?v=36b48d9';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=36b48d9';
-import { MidiClockSync } from './midi-clock.js?v=36b48d9';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=36b48d9';
-import { download, encodeMidi, encodeWav } from './files.js?v=36b48d9';
+import { TH_PATTERNS } from './triphop.js?v=eaa8717';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=eaa8717';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=eaa8717';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=eaa8717';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=eaa8717';
+import { MidiOutput } from './midi.js?v=eaa8717';
+import { loadKitSamples } from './kits.js?v=eaa8717';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=eaa8717';
+import { MidiClockSync } from './midi-clock.js?v=eaa8717';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=eaa8717';
+import { download, encodeMidi, encodeWav } from './files.js?v=eaa8717';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
