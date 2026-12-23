@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=8477666';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=8477666';
-export { STYLES } from './patterns.js?v=8477666';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=bbecf09';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=bbecf09';
+export { STYLES } from './patterns.js?v=bbecf09';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;

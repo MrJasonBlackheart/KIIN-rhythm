@@ -121,13 +121,15 @@ export async function runTimelineTests(frame) {
     pointer('pointermove', win, { ...touchPoint, clientY: touchPoint.clientY + 25 }, 'touch');
     pointer('pointerup', win, { ...touchPoint, clientY: touchPoint.clientY + 25 }, 'touch');
     body('grid-a').dispatchEvent(new win.MouseEvent('click', { bubbles: true, detail: 1 }));
-    check('Vertical touch scrolling cancels note movement and suppresses accidental deletion', same(await snapshot(), beforeCancel));
+    const afterVertical = await snapshot(), noteBefore = beforeCancel.tracks[0].notes.find(note => note.id === 'grid-a'), noteAfter = afterVertical.tracks[0].notes.find(note => note.id === 'grid-a');
+    check('A vertical touch drag on a note is a note drag (no page scroll): it moves nothing sideways and does not delete the note',
+      noteAfter && afterVertical.tracks[0].notes.length === beforeCancel.tracks[0].notes.length && Math.abs(noteAfter.time - noteBefore.time) < 0.25 && noteAfter.duration === noteBefore.duration);
     pointer('pointerdown', body('grid-a'), point(body('grid-a')), 'touch');
     await wait(() => !$('#note-popover').hidden);
     pointer('pointerup', win, point(body('grid-a')), 'touch');
     body('grid-a').dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
     check('Long-press on a duration block opens its exact note without starting a drag or deleting it',
-      $('#context-notes').value === 'grid-a' && !$('#note-popover').hidden && same(await snapshot(), beforeCancel) && captured === null);
+      $('#context-notes').value === 'grid-a' && !$('#note-popover').hidden && same(await snapshot(), afterVertical) && captured === null);
     $('#note-pitch').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     check('Actual-note contextual editing returns keyboard focus to the note block', $('#note-popover').hidden && doc.activeElement === body('grid-a'));
     $('#note-select').click();

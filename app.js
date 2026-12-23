@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=8477666';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=8477666';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=8477666';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=8477666';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=8477666';
-import { MidiOutput } from './midi.js?v=8477666';
-import { loadKitSamples } from './kits.js?v=8477666';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=8477666';
-import { MidiClockSync } from './midi-clock.js?v=8477666';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=8477666';
-import { download, encodeMidi, encodeWav } from './files.js?v=8477666';
+import { TH_PATTERNS } from './triphop.js?v=bbecf09';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=bbecf09';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=bbecf09';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=bbecf09';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=bbecf09';
+import { MidiOutput } from './midi.js?v=bbecf09';
+import { loadKitSamples } from './kits.js?v=bbecf09';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=bbecf09';
+import { MidiClockSync } from './midi-clock.js?v=bbecf09';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=bbecf09';
+import { download, encodeMidi, encodeWav } from './files.js?v=bbecf09';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -870,13 +870,14 @@ action('#tracks', 'pointerdown', event => {
     document.body.classList.add('note-drag'); noteDragFrame = requestAnimationFrame(scrollNoteGesture);
   }
 });
+// iOS Safari fallback: never let the page scroll while a note gesture is in progress.
+window.addEventListener('touchmove', event => { if (noteGesture && event.cancelable) event.preventDefault(); }, { passive: false });
 action(window, 'pointermove', event => {
   const drag = noteGesture;
   if (!drag || drag.pointerId !== event.pointerId) return;
   const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY, touch = ['touch', 'pen'].includes(drag.pointerType);
   if (!drag.active) {
     if (Math.hypot(dx, dy) <= (touch ? 8 : 4)) return;
-    if (touch && Math.abs(dy) >= Math.abs(dx)) { suppressHeldClick(drag.body, Date.now() + 800); noteGesture = null; return; }
     drag.active = true; abortNoteHold(); cancelNoteHold(); closeNoteMenu(false);
     try { selectionSurface.setPointerCapture(event.pointerId); }
     catch (error) { finishNoteGesture(null, true); throw error; }

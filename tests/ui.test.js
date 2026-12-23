@@ -1103,7 +1103,7 @@ export async function runUiTests(frame) {
     {
       const meter = $('#meter'), mStyle = win.getComputedStyle(meter), before = win.getComputedStyle(meter, '::before');
       const mr = meter.getBoundingClientRect();
-      check('Meter is sunken, unlabelled, 132px wide and as tall as the BPM box', mStyle.boxShadow.includes('inset') && before.content === 'none' && mr.width === 132 && Math.abs(mr.height - $('.tempo').getBoundingClientRect().height) < 0.5, [mStyle.boxShadow, before.content, mr.width, mr.height]);
+      check('Meter is sunken, unlabelled, 158.4px wide and as tall as the BPM box', mStyle.boxShadow.includes('inset') && before.content === 'none' && Math.abs(mr.width - 158.4) < 0.1 && Math.abs(mr.height - $('.tempo').getBoundingClientRect().height) < 0.5, [mStyle.boxShadow, before.content, mr.width, mr.height]);
       const snap = win.getComputedStyle($('#snap'), '::before');
       check('Snap toggle knob is 12.2px in the app background colour', Math.abs(parseFloat(snap.width) - 12.2) < 0.05, [snap.width, snap.backgroundColor]);
       check('Swing, Humanize and Volume render as 53.2px dials', ['#swing', '#humanize', '#master'].every(id => { const f = $(id).closest('label').querySelector('.dial-face'); const r = f.getBoundingClientRect(); return Math.abs(r.width - 53.2) < 0.3 && Math.abs(r.height - 53.2) < 0.3; }));
@@ -1172,7 +1172,7 @@ export async function runUiTests(frame) {
         check('Double-tapping an existing bar on touch removes it', (await snapshot()).tracks.every(item => item.bars === 1));
         tap(sq()[0], 'pointerdown'); tap(sq()[0], 'pointerup'); tap(sq()[0], 'pointerdown'); tap(sq()[0], 'pointerup');
         check('Double-tapping the only bar never removes it', (await snapshot()).tracks.every(item => item.bars === 1));
-        check('Note blocks allow vertical panning only, so horizontal drags are not cancelled', !doc.querySelector('.note-body') || win.getComputedStyle(doc.querySelector('.note-body')).touchAction === 'pan-y');
+        check('Note blocks and their handles take over touch (touch-action none) so dragging a note never scrolls the page', !doc.querySelector('.note-body') || ['.note-body', '.note-block', '.resize-handle'].every(s => win.getComputedStyle(doc.querySelector(s)).touchAction === 'none'));
       }
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: original })], 'bars-restore.json', { type: 'application/json' }));
       await new Promise(resolve => setTimeout(resolve, 400));
