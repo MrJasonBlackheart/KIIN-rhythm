@@ -1162,6 +1162,18 @@ export async function runUiTests(frame) {
       squares[0].click();
       squares[1].dispatchEvent(new win.MouseEvent('click', { bubbles: true, ctrlKey: true }));
       check('Bar view test leaves one bar again', (await snapshot()).tracks.every(item => item.bars === 1));
+      {
+        const tap = (el, type) => el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 5, clientY: 5 }));
+        const sq = () => doc.querySelectorAll('.track')[0].querySelectorAll('.bar-square');
+        for (let i = 0; i < 2; i++) { tap(sq()[1], 'pointerdown'); tap(sq()[1], 'pointerup'); sq()[1].click(); }
+        check('Double-tapping an empty bar on touch adds it but does not remove it again', (await snapshot()).tracks.every(item => item.bars === 2));
+        await new Promise(resolve => setTimeout(resolve, 400));
+        for (let i = 0; i < 2; i++) { tap(sq()[1], 'pointerdown'); tap(sq()[1], 'pointerup'); }
+        check('Double-tapping an existing bar on touch removes it', (await snapshot()).tracks.every(item => item.bars === 1));
+        tap(sq()[0], 'pointerdown'); tap(sq()[0], 'pointerup'); tap(sq()[0], 'pointerdown'); tap(sq()[0], 'pointerup');
+        check('Double-tapping the only bar never removes it', (await snapshot()).tracks.every(item => item.bars === 1));
+        check('Note blocks allow vertical panning only, so horizontal drags are not cancelled', !doc.querySelector('.note-body') || win.getComputedStyle(doc.querySelector('.note-body')).touchAction === 'pan-y');
+      }
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: original })], 'bars-restore.json', { type: 'application/json' }));
       await new Promise(resolve => setTimeout(resolve, 400));
     }

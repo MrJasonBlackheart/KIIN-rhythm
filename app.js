@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=cf902d9';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=cf902d9';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=cf902d9';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=cf902d9';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=cf902d9';
-import { MidiOutput } from './midi.js?v=cf902d9';
-import { loadKitSamples } from './kits.js?v=cf902d9';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=cf902d9';
-import { MidiClockSync } from './midi-clock.js?v=cf902d9';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=cf902d9';
-import { download, encodeMidi, encodeWav } from './files.js?v=cf902d9';
+import { TH_PATTERNS } from './triphop.js?v=36b48d9';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=36b48d9';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=36b48d9';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=36b48d9';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=36b48d9';
+import { MidiOutput } from './midi.js?v=36b48d9';
+import { loadKitSamples } from './kits.js?v=36b48d9';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=36b48d9';
+import { MidiClockSync } from './midi-clock.js?v=36b48d9';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=36b48d9';
+import { download, encodeMidi, encodeWav } from './files.js?v=36b48d9';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -302,12 +302,25 @@ function buildRow(index) {
     const square = document.createElement('button');
     square.type = 'button'; square.className = 'bar-square'; square.dataset.bar = String(bar);
     row.querySelector('.bar-grid').append(square);
-    let longPressed = false;
+    let longPressed = false, doubleTapped = false, firstTap = null;
     onLongPress(square, () => { square.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: selecting, metaKey: !selecting })); longPressed = true; });
-    square.addEventListener('pointerdown', () => { longPressed = false; });
+    square.addEventListener('pointerdown', event => {
+      longPressed = false; doubleTapped = false;
+      if (event.pointerType === 'mouse') return;
+      // Remember whether the bar existed before the first tap, so double-tapping an empty bar to add it never removes it again.
+      if (!firstTap || performance.now() - firstTap.time > 350) firstTap = { time: performance.now(), active: bar < state.tracks[index].bars };
+    });
+    // Touch double-tap removes the bar, exactly like Cmd/Ctrl-click and long-press; the second tap's own click is swallowed.
+    onDoubleTap(square, () => {
+      const wasActive = firstTap?.active; firstTap = null;
+      if (selecting || !wasActive || bar >= state.tracks[index].bars) return;
+      doubleTapped = true;
+      square.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    });
     action(square, 'click', event => {
       const track = state.tracks[index];
       if (event.isTrusted && longPressed) { longPressed = false; return; }
+      if (event.isTrusted && doubleTapped) { doubleTapped = false; return; }
       cancelNoteHold(); closeNoteMenu(false);
       if (selecting && !event.altKey) { if (bar < track.bars) { selectBar(state, bar, index); refreshTargets(); } return; }
       if (bar >= track.bars) {
@@ -766,7 +779,7 @@ window.addEventListener('pointerup', event => {
 });
 window.addEventListener('pointercancel', finishSelectionDrag);
 window.addEventListener('blur', finishSelectionDrag);
-selectionSurface.addEventListener('lostpointercapture', finishSelectionDrag);
+selectionSurface.addEventListener('lostpointercapture', event => { if (event.target === selectionSurface) finishSelectionDrag(event); });
 selectionSurface.addEventListener('click', event => {
   if (!suppressPointerClick || event.detail === 0) return;
   event.preventDefault(); event.stopPropagation();
@@ -876,7 +889,8 @@ action(window, 'pointermove', event => {
 window.addEventListener('pointerup', event => finishNoteGesture(event));
 window.addEventListener('pointercancel', event => finishNoteGesture(event, true));
 window.addEventListener('blur', () => finishNoteGesture(null, true));
-selectionSurface.addEventListener('lostpointercapture', event => finishNoteGesture(event, true));
+// lostpointercapture bubbles: touch's implicit capture on the note ends when we capture on #tracks and must not cancel the drag.
+selectionSurface.addEventListener('lostpointercapture', event => { if (event.target === selectionSurface) finishNoteGesture(event, true); });
 action('#tracks', 'keydown', event => {
   if (selecting) return;
   const block = event.target.closest('.note-block');
