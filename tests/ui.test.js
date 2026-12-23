@@ -1063,6 +1063,15 @@ export async function runUiTests(frame) {
           sd.every(r => Math.abs(r.width - td.width) < 0.3 && Math.abs(r.height - td.height) < 0.3) && cap && fs.every(f => f === '10px') && sel.every(r => Math.abs(r.height - h) < 0.3) && Math.abs(sel[0].width - 93.5) < 0.5,
           { sd: sd.map(r => r.width), td: td.width, fs, sel: sel.map(r => r.height), cap });
       }
+      {
+        const face = labelOf('#humanize').querySelector('.dial-face'), input = $('#humanize'), r = face.getBoundingClientRect(), before = input.value;
+        const fire = (type, y) => face.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: r.left + 20, clientY: y }));
+        let touchAction = win.getComputedStyle(face).touchAction, top = doc.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        try { fire('pointerdown', r.top + 30); fire('pointermove', r.top + 10); fire('pointerup', r.top + 10); } catch (error) { touchAction = String(error); }
+        check('Touch-dragging a transport dial up changes its range input',
+          Number(input.value) > Number(before) && touchAction === 'none', { before, after: input.value, touchAction });
+        input.value = before; input.dispatchEvent(new win.Event('input', { bubbles: true }));
+      }
       const meterGap = mid($('#meter')) - mid($('#master'));
       check('Swing, Humanize and Volume dials hold their value inside the knob with the caption below, centred on the dropdown line',
         ['#swing', '#humanize', '#master'].every(id => dialOk(id) && (win.innerWidth < 900 || Math.abs(mid($(id)) - mid($('#global-kit'))) <= 1.5)) && (win.innerWidth < 900 || Math.abs(meterGap) <= 6),

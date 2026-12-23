@@ -607,3 +607,6 @@ input[type="range"]::-moz-range-thumb, #master::-moz-range-thumb, #swing::-moz-r
   .transport .kit-control select, .pattern-tools .grid-control select { min-height: 44px; height: 44px; }
   .transport > label:has(#global-kit, #style, #th-pattern) { margin-bottom: 18px; }
 }
+
+/* Top row 10% shorter: tighter vertical padding only (controls keep their size) */
+.transport { padding-top: 16.4px; padding-bottom: 16.4px; }

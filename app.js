@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=dd46859';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=dd46859';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=dd46859';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=dd46859';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=dd46859';
-import { MidiOutput } from './midi.js?v=dd46859';
-import { loadKitSamples } from './kits.js?v=dd46859';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=dd46859';
-import { MidiClockSync } from './midi-clock.js?v=dd46859';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=dd46859';
-import { download, encodeMidi, encodeWav } from './files.js?v=dd46859';
+import { TH_PATTERNS } from './triphop.js?v=cf902d9';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=cf902d9';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=cf902d9';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=cf902d9';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=cf902d9';
+import { MidiOutput } from './midi.js?v=cf902d9';
+import { loadKitSamples } from './kits.js?v=cf902d9';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=cf902d9';
+import { MidiClockSync } from './midi-clock.js?v=cf902d9';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=cf902d9';
+import { download, encodeMidi, encodeWav } from './files.js?v=cf902d9';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -1806,11 +1806,11 @@ const sliderFill = input => {
 }
 // Transport dials: the range input stays the real control (keyboard, MIDI-learn, undo); dragging the face vertically drives it.
 for (const face of document.querySelectorAll('.dial-face')) {
-  const input = face.previousElementSibling;
+  const input = face.closest('label').querySelector('input[type=range]');
   let drag = null;
   face.addEventListener('pointerdown', event => {
     if (event.button) return;
-    event.preventDefault(); input.focus({ preventScroll: true }); face.setPointerCapture(event.pointerId);
+    event.preventDefault(); input.focus({ preventScroll: true }); try { face.setPointerCapture(event.pointerId); } catch { /* capture is optional */ }
     drag = { y: event.clientY, value: Number(input.value), changed: false };
   });
   face.addEventListener('pointermove', event => {
