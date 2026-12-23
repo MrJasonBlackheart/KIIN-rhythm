@@ -209,3 +209,4 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Touch double-tap on an existing bar removes it (same Cmd/Ctrl-click path: same guards/undo; not in select mode; doubletap on an empty bar just adds it).
 - Shadows now share dial values: raised `-1px -1px 2px rgba(255,255,255,.95), 1.5px 1.5px 3px rgba(108,106,90,.5)` (Mute/Solo/Grid outside transport use the `rgba(120,118,100,.5)` track-dial variant); sunken (BPM, meter, pressed) `inset 1.5px 1.5px 3px rgba(108,106,90,.5), inset -1px -1px 2px rgba(255,255,255,.95)`.
 - Transport dropdowns (Kit/Genre/Pattern/Grid) are 26px on touch too (user-approved; supersedes the 44px note). On iPad landscape they are flush with the BPM top and bottom-aligned with Play, transport stays 80px.
+- Shadows 10% lighter: dark shadow alpha x0.9 (.5 -> .45) via --raise/--sink and the dial knobs, Mute/Solo, snap toggle; white highlights, offsets, blur and bar-box insets unchanged.
