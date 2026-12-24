@@ -1,10 +1,18 @@
-import { createEngine, MAX_INPUTS } from '../shared/engine-web/client.js?v=f7b0e0c';
+import { createEngine, MAX_INPUTS } from '../shared/engine-web/client.js?v=db8f2a0';
 
 const $ = (id) => document.getElementById(id);
 const log = [];
 let context = null;
 let engine = null;
 let tones = [];
+let playing = false;
+
+function setPlaying(on) {
+  playing = on;
+  $('start').textContent = on ? 'Audio running' : 'Start audio';
+  $('start').disabled = on;
+  $('stop').disabled = !on;
+}
 
 function note(msg) {
   log.push(`${new Date().toISOString().slice(11, 19)} ${msg}`);
@@ -46,13 +54,16 @@ function setTones(n) {
   }
   const g = Math.min(0.12, 0.4 / Math.max(1, n));
   for (const t of tones) t.gain.gain.setTargetAtTime(g, context.currentTime, 0.02);
-  $('tracks-out').textContent = n >= MAX_INPUTS ? `${n} (engine limit)` : String(n);
+  if (n > 0) $('tracks-out').textContent = n >= MAX_INPUTS ? `${n} (engine limit)` : String(n);
   render();
 }
 
 async function start() {
   if (context) {
     if (context.state !== 'running') await context.resume();
+    setTones(Number($('tracks').value));
+    setPlaying(true);
+    note('started');
     return;
   }
   // Created inside the tap handler so iOS lets it run.
@@ -75,8 +86,7 @@ async function start() {
   engine.setLoad(Number($('load').value));
   await context.resume();
   setTones(Number($('tracks').value));
-  $('stop').disabled = false;
-  $('start').textContent = 'Audio running';
+  setPlaying(true);
   note('started');
 }
 
@@ -95,12 +105,13 @@ $('start').addEventListener('click', start);
 $('resume').addEventListener('click', resume);
 $('stop').addEventListener('click', () => {
   setTones(0);
+  setPlaying(false);
   note('tones stopped');
 });
 $('tracks').addEventListener('input', (e) => {
   const n = Number(e.target.value);
   $('tracks-out').textContent = String(n);
-  setTones(n);
+  if (playing) setTones(n);
 });
 $('master').addEventListener('input', (e) => {
   $('master-out').textContent = Number(e.target.value).toFixed(2);

@@ -1,12 +1,12 @@
-import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js?v=f7b0e0c';
+import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js?v=db8f2a0';
 // Tests that exercise per-track lengths start unlocked; the app default (locked) is asserted separately.
 const createState = (...args) => Object.assign(createStateBase(...args), { locked: false, style: 'Backbeat' });
-import { planEvents, planSource } from '../core.js?v=f7b0e0c';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js?v=f7b0e0c';
-import { createMeter, DrumEngine } from '../audio.js?v=f7b0e0c';
-import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js?v=f7b0e0c';
-import { MidiOutput } from '../midi.js?v=f7b0e0c';
-import { runMidiClockTests } from './midi-clock.test.js?v=f7b0e0c';
+import { planEvents, planSource } from '../core.js?v=db8f2a0';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js?v=db8f2a0';
+import { createMeter, DrumEngine } from '../audio.js?v=db8f2a0';
+import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js?v=db8f2a0';
+import { MidiOutput } from '../midi.js?v=db8f2a0';
+import { runMidiClockTests } from './midi-clock.test.js?v=db8f2a0';
 
 export function runTests() {
   const results = [];
