@@ -8,6 +8,8 @@ const version = new URL(import.meta.url).search;
 const assetUrl = (name) => new URL(name, import.meta.url).href.split('?')[0] + version;
 
 export const MAX_INPUTS = 64;
+export { PARAMS, PARAM_INDEX, REVERB_MODES, noteMs } from '../mixer/params.js?v=1ac680e';
+import { PARAM_INDEX } from '../mixer/params.js?v=1ac680e';
 
 export async function createEngine(context, { inputs = MAX_INPUTS } = {}) {
   const [wasmBytes] = await Promise.all([
@@ -56,6 +58,25 @@ export async function createEngine(context, { inputs = MAX_INPUTS } = {}) {
     connect(destination) { node.connect(destination); },
     setMasterGain(gain) { node.port.postMessage({ type: 'master', gain }); },
     setLoad(n) { node.port.postMessage({ type: 'load', n }); },
+    // Effect and master parameters by stable id (see shared/mixer/params.js). Values are clamped by the engine.
+    setParam(id, value) {
+      const index = PARAM_INDEX[id];
+      if (index === undefined) throw new RangeError(`Unknown engine parameter ${id}`);
+      node.port.postMessage({ type: 'param', index, value });
+    },
+    setParams(values) {
+      const list = Object.entries(values).map(([id, v]) => {
+        if (PARAM_INDEX[id] === undefined) throw new RangeError(`Unknown engine parameter ${id}`);
+        return [PARAM_INDEX[id], v];
+      });
+      node.port.postMessage({ type: 'params', list });
+    },
+    // Per-input: 'input.level' | 'input.reverbSend' | 'input.delaySend'.
+    setInputParam(input, id, value) {
+      const index = PARAM_INDEX[id];
+      if (index === undefined || !id.startsWith('input.')) throw new RangeError(`Unknown input parameter ${id}`);
+      node.port.postMessage({ type: 'inputParam', input, index, value });
+    },
     onMeter(fn) { meterListener = fn; },
     get meter() { return last.meter; },
   };

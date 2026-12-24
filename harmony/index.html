@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1e9">
+  <title>Bloom — a chord playground</title>
+  <link rel="stylesheet" href="./style.css?v=1ac680e">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Bloom home"><span class="brandmark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 16C4 16 3 4 9 4S16 10 16 16ZM16 16C16 4 28 3 28 9S22 16 16 16ZM16 16C28 16 29 28 23 28S16 22 16 16ZM16 16C16 28 4 29 4 23S10 16 16 16Z"/></svg></span> bloom<span class="tag">CHORD PLAYGROUND</span></a>
+    <div class="session"><span class="saved-dot"></span><input id="project-name" aria-label="Project name" maxlength="100" value="Untitled session"><span id="save-state">Autosaves in this browser</span></div>
+    <div class="header-actions"><button id="export" title="Save a portable project file (.json)">Save</button><button id="keymap-toggle" class="keymap-toggle" aria-label="Show keyboard map" aria-pressed="false" title="Show keyboard map (/)">Keys</button><button id="help">Guide</button></div>
+  </header>
+  <main>
+    <aside class="tracks-panel">
+      <div class="section-title"><span>YOUR TRACKS</span><span id="track-count">01 / 16</span></div>
+      <div id="tracks"></div>
+      <button id="add-track" class="add-track">＋ Add a track</button>
+      <div class="sidebar-bottom">
+        <div class="section-title">MIDI CONNECTION</div>
+        <button id="connect-midi">Connect MIDI ↗</button>
+        <select id="midi-output" aria-label="MIDI output"><option value="">No output selected</option></select>
+        <p id="midi-state">Optional. Your browser sounds work without a device.</p>
+        <div class="project-actions"><button id="import" title="Open a saved Bloom project file (.json)">Open project</button><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+        <div class="project-actions midi-files"><button id="midi-import">Import MIDI</button><button id="midi-export">Export MIDI</button><input id="midi-file" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></div>
+        <p class="tiny">WEB PROTOTYPE · LOCAL FIRST</p>
+      </div>
+    </aside>
+    <section class="workspace">
+      <section class="transport card" aria-label="Transport">
+        <div class="transport-buttons"><button id="play" class="play" aria-label="Play">▶</button><button id="stop" aria-label="Stop and rewind">■</button><button id="record" aria-label="Record armed track">●</button></div>
+        <div class="position"><strong id="position">01<span> . </span>1</strong><small>BAR / BEAT</small></div>
+        <label class="tempo"><input id="tempo" type="number" min="40" max="240" value="108"> <span>BPM</span></label>
+        <span class="meter">4 / 4</span><div class="transport-divider"></div>
+        <div class="transport-options"><label class="check"><input id="loop" type="checkbox" checked> Live loop</label>
+        <label class="check"><input id="overdub" type="checkbox" checked> Overdub</label>
+        <label class="check"><input id="count-in" type="checkbox" checked> Count-in</label></div>
+      </section>
+      <section class="instrument card">
+        <div class="card-heading"><span class="eyebrow">PERFORM</span></div>
+        <div class="harmony-row">
+          <div class="control-group"><label>CHORD TYPE <span>HOLD OR SELECT</span></label><div id="qualities" class="segmented"></div></div>
+          <div class="control-group"><label>COLOR <span>COMBINE THEM</span></label><div id="modifiers" class="segmented"></div></div>
+          <div class="key-mode"><label class="check"><input id="key-mode" type="checkbox"> Key mode</label><div><select id="key-root" aria-label="Key root"></select><select id="key-scale" aria-label="Key scale"><option value="major">Major</option><option value="minor">Minor</option></select></div></div>
+        </div>
+        <div id="keyboard" class="keyboard" aria-label="Chromatic chord keyboard"></div>
+        <div class="performance-row">
+          <label>PLAY STYLE<select id="performance"><option value="chord">Full chord</option><option value="arp">Arpeggio</option><option value="strum">Strum</option><option value="rhythm">Rhythm</option><option value="harp">Harp cascade</option></select></label>
+          <label>OCTAVE<div class="stepper"><button id="voice-down" aria-label="Lower octave">−</button><output id="voice-value">0</output><button id="voice-up" aria-label="Raise octave">＋</button></div></label>
+          <label>BASS REGISTER<select id="bass"><option value="-2">Deep · C1–B1</option><option value="-1" selected>Low · C2–B2</option><option value="0">Mid · C3–B3</option><option value="off">No bass</option></select></label>
+          <label class="slop-label">Humaness <output id="slop-value">0%</output><input id="slop" aria-label="Humaness" type="range" min="0" max="100" value="0"></label>
+        </div>
+      </section>
+      <section class="harmony-card card" aria-label="Chord bank and followers">
+        <div class="music-heading"><span class="eyebrow">HARMONY</span><button id="edit-bank">Edit bank</button></div>
+        <div id="bank-pads" class="bank-pads" aria-label="Seven saved chords"></div>
+        <div class="progression-controls">
+          <label class="check"><input id="progression-enabled" type="checkbox" checked> Play bank</label>
+          <label>LENGTH <select id="progression-bars" aria-label="Harmony length in bars"></select></label>
+          <label>GRID <select id="progression-grid" aria-label="Harmony editing grid"><option value="0.25">1/16</option><option value="0.5">1/8</option><option value="1" selected>1/4</option></select></label>
+          <label>ZOOM <select id="progression-zoom" aria-label="Harmony timeline zoom"><option value="32">1×</option><option value="64">2×</option><option value="128">4×</option></select></label>
+          <button id="progression-undo" disabled>Undo</button><button id="progression-whole" hidden>Use full bars</button>
+          <span id="progression-source" hidden>Guide priority</span>
+        </div>
+        <div id="harmony-scroll" class="harmony-scroll" tabindex="0" aria-label="Scrollable Harmony timeline">
+          <div id="harmony-timeline" class="harmony-timeline" role="group" aria-label="Draggable chord progression"></div>
+        </div>
+        <div id="chord-editor" class="chord-editor">
+          <label>CHORD <select id="clip-bank" aria-label="Clip saved chord"></select></label>
+          <label>START BEAT <input id="clip-start" aria-label="Clip start beat" type="number" min="0" step=".25"></label>
+          <label>BEATS <input id="clip-duration" aria-label="Clip length in beats" type="number" min=".25" step=".25"></label>
+          <button id="clip-apply">Apply</button><button id="clip-earlier" aria-label="Move chord earlier in order">←</button><button id="clip-later" aria-label="Move chord later in order">→</button><button id="clip-add">Add</button><button id="clip-delete">Delete</button>
+        </div>
+        <p id="timeline-message" class="timeline-message" role="status"></p>
+        <div class="guide-controls">
+          <label class="check"><input id="guide-enabled" type="checkbox"> Guide loop</label>
+          <select id="guide-bars" aria-label="Harmony loop length"></select><span id="guide-count">0 changes</span><button id="clear-guide">Clear guide</button>
+        </div>
+        <details class="follower-details"><summary>Melody &amp; bass</summary>
+          <div class="follower-controls">
+            <label>TRACK ROLE<select id="track-role" aria-label="Track performance role"><option value="chord">Chord</option><option value="melody">Melody follower</option><option value="bass">Bass follower</option></select></label>
+            <label>FOLLOWER OCTAVE<select id="follower-register" aria-label="Follower octave"><option value="-1">−1</option><option value="0">0</option><option value="1">+1</option></select></label>
+          </div>
+          <div id="follower-pads" class="follower-pads" aria-label="Chord-following notes"></div>
+        </details>
+      </section>
+      <section class="sound card">
+        <div class="sound-preset"><span class="eyebrow">SOUND</span><select id="preset" aria-label="Sound preset"></select></div>
+        <div id="synth-controls" class="synth-controls"></div>
+      </section>
+      <section class="effects card" aria-label="Internal audio effects">
+        <span class="eyebrow">EFFECTS</span>
+        <div class="effects-grid">
+          <div class="effect-group"><h3>Reverb</h3>
+            <label>AMOUNT<input data-effect="reverbAmount" aria-label="Reverb amount" type="range" min="0" max="1" step=".01" value="0"><output>Off</output></label>
+            <label>TONE<input data-effect="reverbTone" aria-label="Reverb tone" type="range" min="500" max="12000" step="100" value="6500"><output>6.5 kHz</output></label>
+          </div>
+          <div class="effect-group delay"><h3>Delay</h3>
+            <label>AMOUNT<input data-effect="delayAmount" aria-label="Delay amount" type="range" min="0" max="1" step=".01" value="0"><output>Off</output></label>
+            <label>TIME<input data-effect="delayTime" aria-label="Delay time" type="range" min=".06" max="1" step=".01" value=".32"><output>320 ms</output></label>
+            <label>FEEDBACK<input data-effect="delayFeedback" aria-label="Delay feedback" type="range" min="0" max=".7" step=".01" value=".35"><output>35%</output></label>
+          </div>
+        </div>
+      </section>
+      <section class="roll-card card">
+        <div class="roll-heading"><span class="eyebrow">SEQUENCER</span><div class="roll-tools"><label>LENGTH<select id="bars" aria-label="Track loop bars"></select></label><label>GRID<select id="grid"><option value=".25">1/16</option><option value=".5">1/8</option><option value="1">1/4</option></select></label><button id="draw" class="active">Draw</button><button id="erase">Erase</button><button id="clear-notes">Clear</button></div></div>
+        <details class="pattern-panel"><summary>Track pattern</summary>
+          <div class="pattern-controls">
+            <label class="check"><input id="pattern-enabled" type="checkbox"> Enabled</label>
+            <label>STEP<select id="pattern-division" aria-label="Pattern step length"><option value="0.25">1/16</option><option value="0.5">1/8</option><option value="1">1/4</option></select></label>
+            <label>GATE <output id="pattern-gate-value">65%</output><input id="pattern-gate" aria-label="Pattern gate" type="range" min=".05" max="1" step=".05" value=".65"></label>
+            <label>SWING <output id="pattern-swing-value">0%</output><input id="pattern-swing" aria-label="Pattern swing" type="range" min="0" max=".6" step=".05" value="0"></label>
+          </div><div id="pattern-steps" class="pattern-steps" aria-label="Sixteen rhythm and accent steps"></div>
+        </details>
+        <div class="roll-scroll" id="roll-scroll"><div id="roll" role="application" aria-label="Editable MIDI piano roll"></div></div>
+        <div class="roll-footer"><span id="note-count">0 NOTES</span><span>Draw · drag to move · drag right edge to resize · double-click to delete</span><span id="record-state">Ready to explore</span></div>
+        <div id="note-editor" hidden><label>Pitch <input id="note-pitch" type="number" min="0" max="127"></label><label>Start beat <input id="note-start" type="number" min="0" step=".25"></label><label>Length <input id="note-length" type="number" min=".25" step=".25"></label><label>Velocity <input id="note-velocity" type="number" min="1" max="127"></label><button id="apply-note">Apply</button><button id="delete-note">Delete note</button></div>
+      </section>
+      <footer class="workspace-footer"><span id="status" role="status" aria-live="polite">Hold a root or press Play for the Harmony bank.</span></footer>
+    </section>
+  </main>
+  <dialog id="bank-editor">
+    <button id="close-bank" class="close">Close ×</button><h2>Edit chord bank</h2>
+    <form id="bank-form" class="music-form">
+      <label>SLOT<select id="bank-slot" aria-label="Chord bank slot"></select></label>
+      <label>NAME<input id="bank-name" maxlength="40" required></label>
+      <label>ROOT<select id="bank-root" aria-label="Saved chord root"></select></label>
+      <label>MIDI NOTES<input id="bank-notes" required aria-label="Exact chord MIDI notes" placeholder="60, 64, 67"></label>
+      <div class="dialog-actions"><button type="button" id="bank-capture">Use current chord</button><button type="submit" class="accent">Save chord</button></div>
+      <p id="bank-error" role="alert"></p>
+    </form>
+  </dialog>
+  <dialog id="midi-preview">
+    <button id="close-midi" class="close">Close ×</button><h2>Import MIDI</h2>
+    <p id="midi-summary"></p><ul id="midi-warnings"></ul>
+    <label class="check"><input id="midi-use-tempo" type="checkbox"> <span id="midi-tempo-label">Use file tempo</span></label>
+    <p id="midi-fit" role="status"></p>
+    <div class="dialog-actions"><button id="midi-add">Add tracks</button><button id="midi-replace">Replace tracks</button><button id="midi-bank">Fill bank slots</button></div>
+    <p id="midi-error" role="alert"></p>
+  </dialog>
+  <dialog id="guide">
+    <button id="close-guide" class="close">Close ×</button>
+    <div class="eyebrow">WELCOME TO BLOOM</div>
+    <h2>Small gestures. New directions.</h2>
+    <p>Hold a root to start audio and play, using your mouse, multiple fingers, or A W S E D F T G Y H U J. Play and Record also start audio automatically. Select a type or color with a click; hold it while playing to make a temporary change. Multiple held colors combine. If you release a root before audio finishes starting, that press is canceled rather than sounding late. If your touch browser waits for finger-up to allow audio, tap Play before multi-touch holds.</p>
+    <p>Toggle <strong>Keys</strong> (or press /) to show bindings on the controls without interrupting a held chord. Hold Z/X/C/V for major/minor/suspended/diminished and 1/2/3/4 for 6/♭7/maj7/9; colors combine. Use [ and ] for Octave, − and = for bass options, 5–9 for play styles, K for Key mode, O/P for less/more Humaness, Space for play/pause, R for record and Escape to stop. Bindings use physical QWERTY positions, work with the map hidden, and do not replace typing, field editing or browser shortcuts. Track/sound/effects/MIDI/loop settings and note editing use their normal controls.</p>
+    <p>Key mode uses only the seven roots in your selected scale and builds its diatonic triads. Color modifiers are explicit intervals above the root (6, ♭7, 7, 9), so combined colors may step outside the scale. The Octave control currently rearranges upper chord notes (inversions), rather than moving the whole chord by an octave; bass moves independently.</p>
+    <p>Select a track to play it. Its ARM button chooses the recording destination. Record starts after a four-beat count-in (if enabled), or at the next armed-track loop boundary when already playing. Recording captures one full chosen loop, then automatically stops recording while playback continues. Overdub keeps existing notes. Turn off Live loop for a single pass of the longest track.</p>
+    <p>Draw notes in the sequencer; select one to edit exact pitch, beat, duration and velocity. Changes are heard from the next scheduled note. Each track repeats at its own length. The shared clock is fixed at 4/4. Humaness is preserved in recorded note timing at fine resolution instead of snapping away its human feel; manual edits use your selected grid.</p>
+    <p>Harmony holds seven editable exact-note chords. Edit bank accepts MIDI note numbers and an explicit root; Use current chord captures the current voicing. Bank pads use touch, mouse, or held Enter/Space when focused. They work alongside the root keyboard, and retain their exact notes instead of following the chord-type controls.</p>
+    <p><strong>Play bank</strong> plays the Harmony timeline. Choose 1–16 bars; a shorter length is refused if it would cut clips. Drag a clip body onto another to reorder them, retaining durations and gap spacing; drag into empty space to move it. Drag either edge to trim/extend that boundary without overwriting neighbors. Grid snaps edits; Zoom and horizontal scrolling help with short clips or long arrangements. Touch-scroll the ruler or blank lane. Edits apply on release; Escape/pointer cancel discards the drag, and Undo restores timeline edits. Click a clip to select it without auditioning; use its Start beat/Beats/Chord fields and Apply, order arrows, Add or Delete as keyboard alternatives. Focused edge handles use left/right arrows to resize; a focused body uses arrows to move, Alt+arrows to reorder, and Delete to remove. Ctrl/Cmd+Z inside the editor undoes. Gaps are rests, including for automatic patterns and held followers. Bank pads above still audition/edit saved exact voicings; repeated timeline clips can reference the same saved chord.</p>
+    <p>The orange clip follows the audio clock. Live loop repeats the chosen Harmony length; turn it off for one pass (longer recorded tracks still finish). Empty chord tracks sound each exact voicing, enabled patterns keep their rhythm, and followers follow timed harmony. Recorded tracks play only their stored notes. Record captures generated notes on the armed track for editing/MIDI export; playback alone writes none. An enabled Guide loop takes priority; a held root/bank overrides either. Play bank off excludes the timeline. Save/Open retains clips, length and order. Older equal-length banks migrate without changing timing: unusual 7/14-beat loops keep their exact legacy end until Use full bars is chosen. An existing 28-bar bank is marked legacy and preserved; shorten/remove clips before selecting a new 1–16-bar length.</p>
+    <p>Open Melody &amp; bass, choose a track role, and play B N M , . ; ' for seven chord-tone positions. These follow the active chord, including bank chords, not just the selected key. Bass starts two octaves below melody; Follower octave shifts its register. On follower tracks the root/bank pads change harmony without sounding an extra chord. Multiple tracks share this harmony but keep their own sounds, channels and rhythms. The most recently held root/bank wins; releasing it restores another held chord, or leaves the last chord latched when stopped. Guide loop plays recorded chord changes when no live chord is held. Enable it before recording a take to capture harmony separately from rendered notes.</p>
+    <p>Track pattern is independent on each track. Click each of its 16 steps to cycle rest, note and accent; Step, Gate and Swing control timing. On empty tracks, enabled patterns follow harmony during transport playback: chord roles play the voicing, melody cycles chord tones, bass plays the root. Held pads use the same track pattern. Recording captures the generated notes individually. Once a track contains notes, those notes play as written instead of being generated again; arm and record to add another generated take. Pattern edits never rewrite existing notes.</p>
+    <p>Export MIDI downloads standard .mid note data at the project tempo with each track's channel. Record generated parts first; effects, banks, guide changes and sound settings belong to project JSON, not MIDI export. Import MIDI previews before changing anything: add tracks, explicitly replace tracks, or fill the first bank slots from overlapping note groups (excluding percussion channel 10). The seven-chord extraction uses lowest-note roots for you to edit. No track/16-bar overflow is silently cut. Variable-tempo files require a constant-tempo export for note import; they can still supply bank chords. Non-4/4 files retain quarter-note beat positions within Bloom's 4/4 bars.</p>
+    <p>Effects apply to the combined internal sounds, not external MIDI instruments. Reverb adds a stereo room with adjustable amount and tone. Delay adds filtered repeats with amount, time and feedback. Amount at zero bypasses that effect. Settings save with the project; older projects open dry. Stop or Escape clears effect tails. Effects use their on-screen controls, not computer-keyboard shortcuts.</p>
+    <p>Changes save automatically in this browser. Save downloads a portable Bloom project (.json), not an audio file. Keep that file and use Open project to restore tracks, edited notes, sounds, MIDI channels and performance settings. File downloads are handled by your browser; the app cannot confirm where a download was stored. Playback, held notes and MIDI device connections do not restart when opening a project. Shape controls affect newly played notes. Untouched original factory patches refresh to the new sound defaults; your customized controls, notes and MIDI routing are retained.</p>
+    <p>The 16 instruments use different original voice designs: struck-string piano partials, FM electric tines, layered drifting pads, a physically modeled pluck, bowed and breath-like articulations, distinct bass engines, drawbar organ and inharmonic bells. Acoustic names remain synthesized interpretations, not sampled acoustic libraries. No proprietary recordings or preset assets are used.</p>
+    <p>External MIDI is optional: connect on demand, choose a device, then select MIDI or Both on each track. Desktop Chrome/Edge is recommended. A macOS IAC bus can be configured by you to route to a DAW. This browser app is not an AUv3/Logic plugin, and Web MIDI is not promised on iPhone/iPad Safari.</p>
+    <p>Timing uses the audio clock with lookahead. Background tabs can be throttled; Bloom stops when hidden to prevent stuck notes. Stop or Escape stops all sound and sends all-notes-off on all MIDI channels of the chosen output.</p>
+    <h3>Why these sound controls?</h3>
+    <p>ADSR shapes volume over a note; brightness is low-pass filter cutoff, resonance emphasizes its edge, and width adjusts instrument-appropriate stereo spread, detune or movement.</p>
+    <p class="references"><a href="https://learningsynths.ableton.com/" target="_blank" rel="noreferrer">Ableton · Learning Synths</a><a href="https://moogmusic-help.freshdesk.com/en/support/solutions/articles/69000866774-synthesis-101-an-introduction-to-subtractive-synthesis" target="_blank" rel="noreferrer">Moog · Synthesis 101</a><a href="https://static.roland.com/manuals/s-1_manual_v102/eng/87294861.html" target="_blank" rel="noreferrer">Roland S-1 · Filter</a></p>
+  </dialog>
+  <script type="module" src="./app.js?v=1ac680e"></script>
+</body>
+</html>

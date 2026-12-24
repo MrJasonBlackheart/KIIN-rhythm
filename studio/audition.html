@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KIIN Studio · reverb &amp; delay audition</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./studio.css?v=1ac680e">
+<link rel="stylesheet" href="./audition.css?v=1ac680e">
+</head>
+<body>
+<main>
+  <h1>Reverb &amp; delay audition <small>Phase 2 · KIIN engine vs the effects in Rhythm and Harmony</small></h1>
+  <p class="note">The same dry sound goes through each effect, one after another. Nothing plays until you tap a ▶ button. Keep your volume low first.</p>
+
+  <section class="row">
+    <button id="start" class="big">Start audio</button>
+    <button id="resume" hidden>Resume audio</button>
+    <button id="stop">Stop</button>
+    <a href="./">← Engine test page</a>
+  </section>
+
+  <section class="grid2">
+    <label class="pick"><span>Dry sound</span><select id="source"></select></label>
+    <label class="pick"><span>Amount sent to effect <output id="amount-out">50%</output></span>
+      <input id="amount" type="range" min="0" max="100" value="50"></label>
+  </section>
+
+  <section class="tabs" role="tablist">
+    <button data-tab="reverb" aria-pressed="true">Reverb</button>
+    <button data-tab="delay" aria-pressed="false">Delay</button>
+  </section>
+
+  <section>
+    <div id="systems"></div>
+    <button id="sequence" class="big2">▶▶ Play all in turn</button>
+    <p class="note">Trim each one so they sound equally loud before judging. Harmony's reverb has a fixed 2.8 s tail and its own tone; Rhythm's follows the Decay and Delay controls below.</p>
+  </section>
+
+  <section id="reverb-panel">
+    <h2>KIIN reverb</h2>
+    <div class="grid2">
+      <label class="pick"><span>Mode</span><select id="mode"></select></label>
+      <label class="pick"><span>Preset</span><select id="reverb-preset"></select></label>
+    </div>
+    <label class="check"><input id="freeze" type="checkbox"> Freeze (infinite hold)</label>
+    <div id="reverb-sliders" class="grid"></div>
+  </section>
+
+  <section id="delay-panel" hidden>
+    <h2>KIIN delay</h2>
+    <div class="grid2">
+      <label class="pick"><span>Preset</span><select id="delay-preset"></select></label>
+      <label class="pick"><span>Time handling</span><select id="timemode"><option value="0">Tape (pitch glides)</option><option value="1">Clean (crossfade)</option></select></label>
+    </div>
+    <label class="check"><input id="pingpong" type="checkbox"> Ping-pong</label>
+    <div class="row sync">
+      <label class="pick small"><span>BPM</span><input id="bpm" type="number" inputmode="numeric" min="40" max="240" value="100"></label>
+      <label class="pick small"><span>Note</span>
+        <select id="syncDiv"><option value="4">1/4</option><option value="8" selected>1/8</option><option value="16">1/16</option><option value="2">1/2</option></select></label>
+      <label class="pick small"><span>Feel</span>
+        <select id="syncKind"><option value="straight">Straight</option><option value="dotted" selected>Dotted</option><option value="triplet">Triplet</option></select></label>
+      <button id="sync">Sync delay time</button>
+    </div>
+    <div id="delay-sliders" class="grid"></div>
+  </section>
+
+  <section><pre id="status"></pre></section>
+</main>
+<script type="module" src="./audition.js?v=1ac680e"></script>
+</body>
+</html>

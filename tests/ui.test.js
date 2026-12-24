@@ -129,7 +129,7 @@ export async function runUiTests(frame) {
     }
     {
       // The app starts blank; later checks need the original starter groove.
-      const { createState } = await import('../core.js?v=db8f2a0');
+      const { createState } = await import('../core.js?v=1ac680e');
       const original = JSON.parse(JSON.stringify({ ...createState(), style: 'Backbeat' }));
       const fixture = structuredClone(original); fixture.locked = false;
       const base = fixture.tracks[0].notes[0];
@@ -446,7 +446,7 @@ export async function runUiTests(frame) {
         && ($('#lock').classList.contains('unlocked') ? shackle(true) === 'none' && shackle(false) !== 'none' : shackle(true) !== 'none' && shackle(false) === 'none'));
     }
     {
-      const { DrumEngine } = await import('../audio.js?v=db8f2a0');
+      const { DrumEngine } = await import('../audio.js?v=1ac680e');
       const fake = new DrumEngine({ tempo: 120, tracks: [] }, () => {}, () => {}, null);
       Object.assign(fake, { context: { currentTime: 10, outputLatency: 0.5, baseLatency: 0.01 }, running: true, anchorBeat: 0, anchorTime: 0 });
       const heard = fake.heardBeat;
@@ -709,7 +709,7 @@ export async function runUiTests(frame) {
       kits.kit === '909' && kits.tracks[0].kit === '707' && kits.tracks[0].channel === 16
       && $('#track-kit option[value="707"]').textContent === '707 inspired'
       && [...doc.querySelectorAll('.voice-note')].every(element => element.textContent === '' && win.getComputedStyle(element).display === 'none'));
-    const { encodeWav } = await import('../files.js?v=db8f2a0');
+    const { encodeWav } = await import('../files.js?v=1ac680e');
     const samples = Float32Array.from({ length: 4410 }, (_, i) => Math.sin(i / 44100 * 220 * Math.PI * 2) * 0.5);
     const wav = encodeWav({ numberOfChannels: 1, length: samples.length, sampleRate: 44100, getChannelData: () => samples });
     upload('#sound-file', new win.File([wav], 'test-drum.wav', { type: 'audio/wav' }));
@@ -721,13 +721,13 @@ export async function runUiTests(frame) {
     change('#global-kit', '808');
     check('UI global kit changes preserve custom audio data', same((await snapshot()).tracks[0].sample, custom));
     {
-      const { getKitBuffer, getKitDuration } = await import('../kits.js?v=db8f2a0'), context = new win.OfflineAudioContext(1, 4410, 44100);
+      const { getKitBuffer, getKitDuration } = await import('../kits.js?v=1ac680e'), context = new win.OfflineAudioContext(1, 4410, 44100);
       const voices = ['kick', 'snare', 'clap', 'closed-hat', 'open-hat', 'low-tom', 'rim', 'shaker', 'rev-swell'];
       const sound = voices.every(voice => {
         const data = getKitBuffer(context, 'grit', voice).getChannelData(0);
         return data.every(Number.isFinite) && data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) > 0.02 && getKitDuration('grit', voice) > 0.05;
       });
-      const { loadKitSamples, kitAssetUrl } = await import('../kits.js?v=db8f2a0');
+      const { loadKitSamples, kitAssetUrl } = await import('../kits.js?v=1ac680e');
       const loaded = await loadKitSamples(), kickBuffer = getKitBuffer(context, 'grit', 'kick');
       change('#global-kit', 'grit');
       check('Deep Grit uses the shipped kit.json/WAV samples (44.1 kHz) with kit gain applied', loaded && kickBuffer.sampleRate === 44100 && (await fetch(kitAssetUrl('vinyl_crackle_loop.wav'))).ok
@@ -910,7 +910,7 @@ export async function runUiTests(frame) {
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     key(dial(fxIndex, 'reverb'), 'PageUp');
     contextMenu($(`.note-body[data-note-id="${fxId}"]`));
-    const { effectAmount } = await import('../core.js?v=db8f2a0'), kept = await snapshot(), keptNote = kept.tracks[fxIndex].notes.find(note => note.id === fxId);
+    const { effectAmount } = await import('../core.js?v=1ac680e'), kept = await snapshot(), keptNote = kept.tracks[fxIndex].notes.find(note => note.id === fxId);
     check('Legacy overrides remain explicit and independent of changed track dials, including dry zero',
       $('#note-reverb-value').textContent === '10%' && $('#note-delay-value').textContent === '0%'
       && effectAmount(kept.tracks[fxIndex], keptNote, 'reverb') === 0.1 && effectAmount(kept.tracks[fxIndex], keptNote, 'delay') === 0
@@ -945,7 +945,7 @@ export async function runUiTests(frame) {
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: wet })], 'wet-effects.json', { type: 'application/json' }));
       await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
       check('Save/Open round-trips the new effects and updates the controls', same(await snapshot(), wet) && $('#reverbType').value === 'plate' && $('#tapeSat').value === '0.4' && $('#limiter').checked);
-      const { createOutput } = await import('../audio.js?v=db8f2a0');
+      const { createOutput } = await import('../audio.js?v=1ac680e');
       const render = async (effects, amp = 1.8) => {
         const context = new win.OfflineAudioContext(1, 9600, 48000), out = createOutput(context, 100, effects), osc = context.createOscillator(), level = context.createGain();
         osc.frequency.value = 440; level.gain.value = amp; osc.connect(level); level.connect(out); osc.start();
@@ -959,7 +959,7 @@ export async function runUiTests(frame) {
       check('Master chain: neutral is untouched, crush quantizes, limiter clips below full scale, tape/vinyl render audio',
         !plain.silent && crushed.levels < quiet.levels / 4 && limited.peak <= 0.971 && !tape.silent && tape.peak <= 4, { plain, crushed, limited, tape });
       {
-        const { loadSurface, kitAssetUrl: assetUrl } = await import('../kits.js?v=db8f2a0');
+        const { loadSurface, kitAssetUrl: assetUrl } = await import('../kits.js?v=1ac680e');
         const energy = async (effects, playing) => {
           const context = new win.OfflineAudioContext(1, 48000, 48000);
           createOutput(context, 100, effects, playing);
@@ -1031,7 +1031,7 @@ export async function runUiTests(frame) {
     check('Connect and export controls live in the settings menu sections', ['#connect-midi', '#midi-output', '#export-midi', '#export-wav', '#export-target', '#sync-source', '#save-project'].every(id => $(id)?.closest('#settings-menu'))
       && doc.querySelectorAll('#settings-menu .settings-section').length === 4 && !$('#outputs'));
     {
-      const { createState } = await import('../core.js?v=db8f2a0');
+      const { createState } = await import('../core.js?v=1ac680e');
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: { ...createState(), style: 'Backbeat' } })], 'starter.json', { type: 'application/json' }));
       await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     }

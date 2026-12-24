@@ -35,3 +35,11 @@ The worklet and `.wasm` URLs are derived from the `?v=` on `client.js`'s own URL
 ## Publishing
 
 `node tools/publish.mjs --dest <public-clone> [--sha <short-sha>]` builds the public tree (Rhythm at the root, the suite in `studio/`, `shared/` beside them), adds `?v=<sha>` to every local module, script, link, image and CSS URL, re-points cross-tree imports, and fails if any local URL is left unversioned or unresolved. `node tools/publish.test.mjs` tests it.
+
+## Effects (Phase 2)
+
+- `mixer/params.js` is the single parameter list; `node tools/gen-params.mjs` regenerates `engine/params_gen.h` (`--check` verifies). Only append parameters.
+- `mixer/presets.js`: original-named reverb (Hall/Room/Plate) and delay presets.
+- C++: `engine/dsp.h`, `reverb_core.h` (FDN Hall/Room, Dattorro-style Plate), `reverb.h` (two cores, click-free mode switching), `delay_fx.h`, `engine.cpp`. `shared/engine/build.sh test` runs the native tests (`fx_test`: T60, echo density, decorrelation, clicks, 60 s extremes, CPU).
+- JS: `node shared/mixer/params.test.mjs` and `node shared/engine-web/wasm.test.mjs` (loads the committed .wasm silently in Node).
+- Reserved, not implemented: Vintage, Spring, Bloom reverb modes. Dub extras (ducking, throws) are Phase 6.

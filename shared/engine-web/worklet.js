@@ -27,6 +27,9 @@ class KiinEngineProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'master') x.kiin_set_master_gain(m.gain);
+      else if (m.type === 'param') x.kiin_set_param(m.index | 0, m.value);
+      else if (m.type === 'inputParam') x.kiin_set_input_param(m.input | 0, m.index | 0, m.value);
+      else if (m.type === 'params') for (const [i, v] of m.list) x.kiin_set_param(i | 0, v);
       else if (m.type === 'load') x.kiin_set_load(m.n | 0);
     };
     this.port.postMessage({ type: 'ready', sampleRate, maxInputs: this.maxInputs });
