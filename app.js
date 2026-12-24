@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=ce3b64b';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=ce3b64b';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=ce3b64b';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=ce3b64b';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=ce3b64b';
-import { MidiOutput } from './midi.js?v=ce3b64b';
-import { loadKitSamples } from './kits.js?v=ce3b64b';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=ce3b64b';
-import { MidiClockSync } from './midi-clock.js?v=ce3b64b';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=ce3b64b';
-import { download, encodeMidi, encodeWav } from './files.js?v=ce3b64b';
+import { TH_PATTERNS } from './triphop.js?v=225a73b';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=225a73b';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=225a73b';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=225a73b';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=225a73b';
+import { MidiOutput } from './midi.js?v=225a73b';
+import { loadKitSamples } from './kits.js?v=225a73b';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=225a73b';
+import { MidiClockSync } from './midi-clock.js?v=225a73b';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=225a73b';
+import { download, encodeMidi, encodeWav } from './files.js?v=225a73b';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -45,6 +45,27 @@ function action(selector, event, handler) {
     try { await handler(event); }
     catch (error) { notify(error.message, true); }
   });
+}
+
+// KIIN / Mix: every effect control lives in the shared Mix sheet. If it cannot load, inert controls keep the app running.
+let mixSheet = null, mixUi = null;
+try {
+  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=225a73b');
+  mixSheet = mixUi.createMixSheet('rhythm');
+} catch (error) {
+  const hidden = document.createElement('div');
+  hidden.hidden = true;
+  for (const id of ['reverbType', 'reverbPreset', 'reverbDecay', 'delayTime', 'delayFeedback', 'delayDark', 'tapeSat', 'tapeWow', 'crush', 'noise', 'vinyl', 'limiter']) {
+    const label = document.createElement('label');
+    label.append(`${id} `);
+    const out = document.createElement('output'); out.id = `${id}-value`;
+    const input = document.createElement(id === 'reverbType' || id === 'reverbPreset' ? 'select' : 'input');
+    input.id = id; if (input.tagName === 'INPUT') input.type = id === 'limiter' ? 'checkbox' : 'range';
+    if (input.type === 'range') { input.min = id === 'reverbDecay' ? 0.1 : id === 'delayTime' ? 0.05 : 0; input.max = id === 'reverbDecay' ? 5 : id === 'delayTime' ? 1 : id === 'delayFeedback' ? 0.8 : 1; input.step = 0.01; }
+    if (input.tagName === 'SELECT') input.append(new Option('room', 'room'), new Option('plate', 'plate'), new Option('hall', 'hall'));
+    label.append(out, input); hidden.append(label);
+  }
+  document.body.append(hidden);
 }
 function number(selector, min, max, integer = false) {
   const value = $(selector).valueAsNumber;
@@ -1333,7 +1354,7 @@ function refresh() {
   $('#grid').value = state.grid;
   $('#snap').checked = state.snap;
   for (const name of EFFECT_SLIDERS) { $(`#${name}`).value = state.effects[name]; $(`#${name}-value`).textContent = `${Math.round(state.effects[name] * 100)}%`; }
-  $('#reverbType').value = state.effects.reverbType; $('#limiter').checked = state.effects.limiter;
+  mixSheet?.mix.setValues(state.effects); $('#reverbType').value = state.effects.reverbType; $('#limiter').checked = state.effects.limiter;
   engine.updateEffects();
   for (const name of ['reverbDecay', 'delayTime', 'delayFeedback']) {
     $(`#${name}`).value = state.effects[name];
@@ -1470,26 +1491,13 @@ scroller.addEventListener('touchmove', event => {
 }, { passive: false });
 for (const type of ['touchend', 'touchcancel']) scroller.addEventListener(type, event => { if (event.touches.length < 2) pinch = null; });
 
-// Compose / Effects tabs
-const tabs = [...document.querySelectorAll('.view-tab')];
-function selectTab(tab, focus) {
-  for (const item of tabs) {
-    const active = item === tab;
-    item.setAttribute('aria-selected', String(active));
-    item.tabIndex = active ? 0 : -1;
-    document.getElementById(item.getAttribute('aria-controls')).hidden = !active;
-  }
-  if (focus) tab.focus();
-}
-for (const tab of tabs) {
-  tab.addEventListener('click', () => selectTab(tab, false));
-  tab.addEventListener('keydown', event => {
-    const keys = { ArrowRight: 1, ArrowLeft: -1 };
-    if (event.key in keys) { event.preventDefault(); selectTab(tabs[(tabs.indexOf(tab) + keys[event.key] + tabs.length) % tabs.length], true); }
-    else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); selectTab(tabs[event.key === 'Home' ? 0 : tabs.length - 1], true); }
-  });
-}
-
+// KIIN / Mix button and live link to a Mix tab
+action('#open-mix', 'click', event => mixSheet?.open(event.currentTarget));
+$('#open-mix').hidden = !mixSheet;
+if (mixSheet) import('./shared/mixer-ui/link.js?v=225a73b').then(({ createAppLink }) => {
+  const link = createAppLink({ app: 'rhythm', getValues: () => ({ ...mixSheet.mix.values() }), apply: (key, value) => mixUi.applyControl(mixSheet.mix, key, value) });
+  for (const type of ['input', 'change']) mixSheet.root.addEventListener(type, () => link.announce());
+}).catch(() => {});
 for (const [name, min, max] of [['reverbDecay', 0.1, 5], ['delayTime', 0.05, 1], ['delayFeedback', 0, 0.8]]) action(`#${name}`, 'input', () => {
   state.effects[name] = number(`#${name}`, min, max);
   $(`#${name}-value`).textContent = name === 'delayFeedback' ? `${Math.round(state.effects[name] * 100)}%` : `${state.effects[name]} s`;
@@ -1500,7 +1508,8 @@ for (const name of EFFECT_SLIDERS) action(`#${name}`, 'input', () => {
   $(`#${name}-value`).textContent = `${Math.round(state.effects[name] * 100)}%`;
   engine.updateEffects();
 });
-action('#reverbType', 'change', event => { state.effects.reverbType = event.target.value; engine.updateEffects(); });
+action('#reverbType', 'change', event => { state.effects.reverbType = event.target.value; delete state.effects.reverbPreset; engine.updateEffects(); });
+action('#reverbPreset', 'change', event => { if (event.target.value) state.effects.reverbPreset = event.target.value; else delete state.effects.reverbPreset; engine.updateEffects(); });
 action('#limiter', 'change', event => { state.effects.limiter = event.target.checked; engine.updateEffects(); });
 const settingsMenu = $('#settings-menu'), settingsButton = $('#settings');
 function setSettings(open, restoreFocus = false) {
@@ -2058,3 +2067,4 @@ loadKitSamples().then(loaded => { if (loaded) refresh(); });
 $('#master').value = state.master; syncSliderFills();
 refreshHistoryButtons();
 unlockAudioOnFirstGesture(() => engine.ensureContext().resume().catch(() => {}));
+document.documentElement.dataset.ready = '1';

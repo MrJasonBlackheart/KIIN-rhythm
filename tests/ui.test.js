@@ -98,7 +98,7 @@ export async function runUiTests(frame) {
         && solo.right <= right + 0.1;
     });
     check('All eight names are 15.4px with mute left of solo, centered on the name', instrumentLayout());
-    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .note-body, .view-tab')).every(button => {
+    const roundedButtons = () => [...doc.querySelectorAll('button')].filter(button => !button.matches('.step, .send-dial, .bar-square, .note-body')).every(button => {
       const radius = win.getComputedStyle(button).borderTopLeftRadius;
       return parseFloat(radius) >= 8 && radius === win.getComputedStyle($('#play')).borderTopLeftRadius;
     });
@@ -129,7 +129,7 @@ export async function runUiTests(frame) {
     }
     {
       // The app starts blank; later checks need the original starter groove.
-      const { createState } = await import('../core.js?v=ce3b64b');
+      const { createState } = await import('../core.js?v=225a73b');
       const original = JSON.parse(JSON.stringify({ ...createState(), style: 'Backbeat' }));
       const fixture = structuredClone(original); fixture.locked = false;
       const base = fixture.tracks[0].notes[0];
@@ -446,7 +446,7 @@ export async function runUiTests(frame) {
         && ($('#lock').classList.contains('unlocked') ? shackle(true) === 'none' && shackle(false) !== 'none' : shackle(true) !== 'none' && shackle(false) === 'none'));
     }
     {
-      const { DrumEngine } = await import('../audio.js?v=ce3b64b');
+      const { DrumEngine } = await import('../audio.js?v=225a73b');
       const fake = new DrumEngine({ tempo: 120, tracks: [] }, () => {}, () => {}, null);
       Object.assign(fake, { context: { currentTime: 10, outputLatency: 0.5, baseLatency: 0.01 }, running: true, anchorBeat: 0, anchorTime: 0 });
       const heard = fake.heardBeat;
@@ -709,7 +709,7 @@ export async function runUiTests(frame) {
       kits.kit === '909' && kits.tracks[0].kit === '707' && kits.tracks[0].channel === 16
       && $('#track-kit option[value="707"]').textContent === '707 inspired'
       && [...doc.querySelectorAll('.voice-note')].every(element => element.textContent === '' && win.getComputedStyle(element).display === 'none'));
-    const { encodeWav } = await import('../files.js?v=ce3b64b');
+    const { encodeWav } = await import('../files.js?v=225a73b');
     const samples = Float32Array.from({ length: 4410 }, (_, i) => Math.sin(i / 44100 * 220 * Math.PI * 2) * 0.5);
     const wav = encodeWav({ numberOfChannels: 1, length: samples.length, sampleRate: 44100, getChannelData: () => samples });
     upload('#sound-file', new win.File([wav], 'test-drum.wav', { type: 'audio/wav' }));
@@ -721,13 +721,13 @@ export async function runUiTests(frame) {
     change('#global-kit', '808');
     check('UI global kit changes preserve custom audio data', same((await snapshot()).tracks[0].sample, custom));
     {
-      const { getKitBuffer, getKitDuration } = await import('../kits.js?v=ce3b64b'), context = new win.OfflineAudioContext(1, 4410, 44100);
+      const { getKitBuffer, getKitDuration } = await import('../kits.js?v=225a73b'), context = new win.OfflineAudioContext(1, 4410, 44100);
       const voices = ['kick', 'snare', 'clap', 'closed-hat', 'open-hat', 'low-tom', 'rim', 'shaker', 'rev-swell'];
       const sound = voices.every(voice => {
         const data = getKitBuffer(context, 'grit', voice).getChannelData(0);
         return data.every(Number.isFinite) && data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) > 0.02 && getKitDuration('grit', voice) > 0.05;
       });
-      const { loadKitSamples, kitAssetUrl } = await import('../kits.js?v=ce3b64b');
+      const { loadKitSamples, kitAssetUrl } = await import('../kits.js?v=225a73b');
       const loaded = await loadKitSamples(), kickBuffer = getKitBuffer(context, 'grit', 'kick');
       change('#global-kit', 'grit');
       check('Deep Grit uses the shipped kit.json/WAV samples (44.1 kHz) with kit gain applied', loaded && kickBuffer.sampleRate === 44100 && (await fetch(kitAssetUrl('vinyl_crackle_loop.wav'))).ok
@@ -902,7 +902,7 @@ export async function runUiTests(frame) {
     doc.querySelectorAll('.voice-name')[fxIndex].click(); $('#close-track').click(); contextMenu(fxBody);
     check('Both popups remove effect amount sliders while keeping note pitch/velocity/duration and global effects',
       !$('#track-reverb, #track-delay, #note-reverb, #note-delay') && $('#note-pitch') && $('#note-velocity') && $('#note-duration')
-      && $('.note-effects').hidden && $('#effects input[type="range"]'));
+      && $('.note-effects').hidden && $('.mix-sheet #reverbDecay'));
     $('#close-note').click();
     const legacy = await snapshot(), legacyNote = legacy.tracks[fxIndex].notes.find(note => note.id === fxId);
     legacyNote.reverb = 10; legacyNote.delay = 0;
@@ -910,7 +910,7 @@ export async function runUiTests(frame) {
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     key(dial(fxIndex, 'reverb'), 'PageUp');
     contextMenu($(`.note-body[data-note-id="${fxId}"]`));
-    const { effectAmount } = await import('../core.js?v=ce3b64b'), kept = await snapshot(), keptNote = kept.tracks[fxIndex].notes.find(note => note.id === fxId);
+    const { effectAmount } = await import('../core.js?v=225a73b'), kept = await snapshot(), keptNote = kept.tracks[fxIndex].notes.find(note => note.id === fxId);
     check('Legacy overrides remain explicit and independent of changed track dials, including dry zero',
       $('#note-reverb-value').textContent === '10%' && $('#note-delay-value').textContent === '0%'
       && effectAmount(kept.tracks[fxIndex], keptNote, 'reverb') === 0.1 && effectAmount(kept.tracks[fxIndex], keptNote, 'delay') === 0
@@ -924,8 +924,8 @@ export async function runUiTests(frame) {
     $('#close-note').click();
     input('#reverbDecay', 2.4); input('#delayTime', 0.38); input('#delayFeedback', 0.57);
     const fxSaved = await snapshot();
-    check('Effects section below the grid controls shared sound parameters',
-      $('#effects').compareDocumentPosition($('.sequencer-scroll')) & win.Node.DOCUMENT_POSITION_PRECEDING
+    check('KIIN / Mix holds the shared sound parameters (no Effects tab or section remains in the page)',
+      !$('#effects') && !$('#tab-effects') && $('#open-mix') && $('.mix-sheet') && $('.mix-sheet').hidden
       && same(fxSaved.effects, { reverbDecay: 2.4, delayTime: 0.38, delayFeedback: 0.57, reverbType: 'room', delayDark: 0, crush: 0, noise: 0, vinyl: 0, tapeSat: 0, tapeWow: 0, limiter: false }));
     upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: fxSaved })], 'effects.json', { type: 'application/json' }));
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
@@ -945,7 +945,7 @@ export async function runUiTests(frame) {
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: wet })], 'wet-effects.json', { type: 'application/json' }));
       await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
       check('Save/Open round-trips the new effects and updates the controls', same(await snapshot(), wet) && $('#reverbType').value === 'plate' && $('#tapeSat').value === '0.4' && $('#limiter').checked);
-      const { createOutput } = await import('../audio.js?v=ce3b64b');
+      const { createOutput } = await import('../audio.js?v=225a73b');
       const render = async (effects, amp = 1.8) => {
         const context = new win.OfflineAudioContext(1, 9600, 48000), out = createOutput(context, 100, effects), osc = context.createOscillator(), level = context.createGain();
         osc.frequency.value = 440; level.gain.value = amp; osc.connect(level); level.connect(out); osc.start();
@@ -959,7 +959,7 @@ export async function runUiTests(frame) {
       check('Master chain: neutral is untouched, crush quantizes, limiter clips below full scale, tape/vinyl render audio',
         !plain.silent && crushed.levels < quiet.levels / 4 && limited.peak <= 0.971 && !tape.silent && tape.peak <= 4, { plain, crushed, limited, tape });
       {
-        const { loadSurface, kitAssetUrl: assetUrl } = await import('../kits.js?v=ce3b64b');
+        const { loadSurface, kitAssetUrl: assetUrl } = await import('../kits.js?v=225a73b');
         const energy = async (effects, playing) => {
           const context = new win.OfflineAudioContext(1, 48000, 48000);
           createOutput(context, 100, effects, playing);
@@ -1022,16 +1022,14 @@ export async function runUiTests(frame) {
     check('Lock lengths is an icon toggle reflecting the project state; play and record are icon-only and equal in size',
       $('#lock').getAttribute('aria-pressed') === String((await snapshot()).locked) && $('#lock').textContent.trim() === '' && $('#play').textContent.trim() === '' && !!$('#play svg') && $('#record').textContent.trim().length === 1
       && $('#play').getBoundingClientRect().width === $('#record').getBoundingClientRect().width && $('#play').getBoundingClientRect().height === $('#record').getBoundingClientRect().height, [$('#lock').getAttribute('aria-pressed'), $('#lock').textContent, $('#play').textContent, $('#record').textContent, $('#play').getBoundingClientRect().width, $('#record').getBoundingClientRect().width, $('#play').getBoundingClientRect().height, $('#record').getBoundingClientRect().height]);
-    const composeTab = $('#tab-compose'), effectsTab = $('#tab-effects');
-    composeTab.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    check('Tabs: arrow keys switch to Effects, which holds the global effects section; Compose is hidden',
-      effectsTab.getAttribute('aria-selected') === 'true' && !$('#panel-effects').hidden && $('#panel-compose').hidden && $('#panel-effects').contains($('#effects')));
-    effectsTab.click(); composeTab.click();
-    check('Switching back to Compose restores the tracks', !$('#panel-compose').hidden && $('#panel-effects').hidden && doc.querySelectorAll('.track').length === 8);
+    $('#open-mix').click();
+    check('The Mix button opens the sheet, Escape closes it and focus returns to the button',
+      !$('.mix-sheet').hidden && doc.activeElement === $('.mix-close') && ($('.mix-sheet').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), $('.mix-sheet').hidden) && doc.activeElement === $('#open-mix'));
+    check('Rhythm has no tabs and the tracks stay visible', !doc.querySelector('[role="tab"]') && !$('#panel-compose').hidden && doc.querySelectorAll('.track').length === 8);
     check('Connect and export controls live in the settings menu sections', ['#connect-midi', '#midi-output', '#export-midi', '#export-wav', '#export-target', '#sync-source', '#save-project'].every(id => $(id)?.closest('#settings-menu'))
       && doc.querySelectorAll('#settings-menu .settings-section').length === 4 && !$('#outputs'));
     {
-      const { createState } = await import('../core.js?v=ce3b64b');
+      const { createState } = await import('../core.js?v=225a73b');
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: { ...createState(), style: 'Backbeat' } })], 'starter.json', { type: 'application/json' }));
       await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     }

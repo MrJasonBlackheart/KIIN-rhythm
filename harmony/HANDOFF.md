@@ -67,7 +67,6 @@ return arrays. Additional audio and full-length recording checks:
 
 ```js
 await (await import('./tests/sound.test.js')).runSoundTests()
-await (await import('./tests/effects.test.js')).runEffectsTests()
 await (await import('./tests/browser.test.js')).runSixteenBarTest()
 ```
 
@@ -88,7 +87,7 @@ the Python serving route and extracted file/dependency integrity were checked.
 | `core.js` | DOM-free musical logic, chord/follower/pattern generation, clip editing, loop math, project validation and migrations |
 | `audio.js` | Web Audio/Web MIDI adapter, audio startup, scheduling and note lifetimes |
 | `voices.js` | Sixteen original instrument synthesis designs, voice cleanup, master compressor/limiter |
-| `effects.js` | Internal reverb/delay graph and effect-tail cleanup |
+| `mixer.js` | Routes voices through the shared KIIN engine (reverb/delay returns); dry bypass if it cannot load. Effects UI is in `../shared/mixer-ui` (KIIN / Mix) |
 | `midi-file.js` | Bounded Standard MIDI File import/export |
 | `tests/` | Core, browser, keyboard, music, timeline, project, MIDI and offline sound/effects checks |
 | `package.json`, `README.md` | Optional command shortcuts and detailed operating/reference documentation |

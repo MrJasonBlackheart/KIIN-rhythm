@@ -95,11 +95,15 @@ export const DEFAULT_CONTROLS = {
   quality: 'major', colors: [], voicing: 0, bass: '-1', keyMode: false, keyRoot: 0, keyScale: 'major',
   performance: 'chord', slop: 0, loop: true, overdub: true, countIn: true, grid: .25,
 };
-export const DEFAULT_EFFECTS = { reverbAmount: 0, reverbTone: 6500, delayAmount: 0, delayTime: .32, delayFeedback: .35 };
+export const DEFAULT_EFFECTS = { reverbAmount: 0, reverbTone: 6500, delayAmount: 0, delayTime: .32, delayFeedback: .35, reverbType: 'room', reverbDecay: 2 };
+// Effects are edited in KIIN / Mix. reverbType, reverbDecay and reverbPreset are optional so version 1 projects keep loading.
 export function validateEffects(value) {
   const ranges = { reverbAmount: [0, 1], reverbTone: [500, 12000], delayAmount: [0, 1], delayTime: [.06, 1], delayFeedback: [0, .7] };
   if (!value || Object.entries(ranges).some(([key, [min, max]]) =>
     !Number.isFinite(value[key]) || value[key] < min || value[key] > max)) throw new Error('Invalid reverb or delay settings.');
+  if ((value.reverbType !== undefined && !['hall', 'room', 'plate'].includes(value.reverbType))
+    || (value.reverbDecay !== undefined && !(Number.isFinite(value.reverbDecay) && value.reverbDecay >= .1 && value.reverbDecay <= 5))
+    || (value.reverbPreset !== undefined && !(typeof value.reverbPreset === 'string' && value.reverbPreset.length <= 40))) throw new Error('Invalid reverb or delay settings.');
   return value;
 }
 export function createProject() {

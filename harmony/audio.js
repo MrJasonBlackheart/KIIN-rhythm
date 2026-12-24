@@ -1,6 +1,6 @@
-import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=ce3b64b';
-import { createInstrumentVoice, createMaster } from './voices.js?v=ce3b64b';
-import { createEffects } from './effects.js?v=ce3b64b';
+import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=225a73b';
+import { createInstrumentVoice, createMaster } from './voices.js?v=225a73b';
+import { createMixer } from './mixer.js?v=225a73b';
 
 export class SoundEngine {
   constructor(onStatus) {
@@ -20,9 +20,9 @@ export class SoundEngine {
       if (!Audio) throw new Error('Web Audio is unavailable in this browser.');
       this.context = new Audio({ latencyHint: 'interactive' });
       this.master = createMaster(this.context);
-      this.effects = createEffects(this.context, this.master, this.effectSettings);
+      this.effects = createMixer(this.context, this.master, this.effectSettings);
     }
-    if (this.context.state === 'running') return;
+    if (this.context.state === 'running') { this.effects?.upgrade(); return; }
     let timeout;
     try {
       await Promise.race([
@@ -34,6 +34,7 @@ export class SoundEngine {
     } catch (error) {
       throw new Error(`Audio could not start: ${error.message} Focus the instrument, allow sound for this page, then press a root or Play again.`);
     } finally { clearTimeout(timeout); }
+    this.effects?.upgrade();
     if (this.context.state !== 'running') throw new Error('Audio is paused. Press a root or Play again. If it stays silent, allow audio in your browser and retry.');
   }
   get now() { return this.context?.currentTime ?? 0; }

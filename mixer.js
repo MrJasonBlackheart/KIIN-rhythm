@@ -1,18 +1,20 @@
 // Suite mixer for Rhythm: per-track strips feeding the shared KIIN engine (shared reverb and delay returns).
 // The engine is optional. Rhythm served on its own has no ../shared, so loading fails and audio.js keeps its
 // original per-track convolver/delay path. Live playback and offline export both build the graph here.
-import { DEFAULT_EFFECTS, effectAmount } from './core.js?v=ce3b64b';
+import { DEFAULT_EFFECTS, effectAmount } from './core.js?v=225a73b';
 
 // Engine inputs: 0 = reverb send bus, 1 = delay send bus, 2.. = one dry strip per track.
 const REVERB_INPUT = 0, DELAY_INPUT = 1, FIRST_STRIP = 2;
 
 // Rhythm's effect settings expressed as shared engine parameters. Returns stay at the old 0.5 output level.
+// Loaded with the engine; until then (or without it) the plain mode/decay mapping applies.
+let reverbParams = e => ({ 'reverb.mode': e.reverbType === 'plate' ? 2 : e.reverbType === 'hall' ? 0 : 1, 'reverb.decay': e.reverbDecay });
+
 export function engineParams(settings = DEFAULT_EFFECTS) {
   const e = { ...DEFAULT_EFFECTS, ...settings };
   const ms = Math.min(4000, Math.max(1, e.delayTime * 1000));
   return {
-    'reverb.mode': e.reverbType === 'plate' ? 2 : 1,
-    'reverb.decay': e.reverbDecay,
+    ...reverbParams(e),
     'reverb.level': 0.5,
     'delay.timeL': ms,
     'delay.timeR': ms,
@@ -32,7 +34,8 @@ const SEND_INPUTS = [
 export async function createMixerEffects(context, output, settings = DEFAULT_EFFECTS, { loadEngine } = {}) {
   let createEngine;
   try {
-    createEngine = loadEngine || (await import('./shared/engine-web/client.js?v=ce3b64b')).createEngine;
+    createEngine = loadEngine || (await import('./shared/engine-web/client.js?v=225a73b')).createEngine;
+    reverbParams = (await import('./shared/mixer/reverb-map.js?v=225a73b')).reverbEngineParams;
   } catch { return null; }
   let engine;
   try {

@@ -526,11 +526,14 @@
     try { await engine.render(1); } catch (error) { failed = error.message.includes('16,000'); }
     assert(failed && state.tracks[0].notes.length === 2001, 'Large render did not reject safely');
   });
+  // app.js awaits the Mix module before it finishes starting up.
+  const appReady = async target => { for (let i = 0; i < 200 && target.contentDocument.documentElement.dataset.ready !== '1'; i++) await new Promise(r => setTimeout(r, 50)); };
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1280px;height:900px;border:0';
   frame.src = '../';
   document.body.append(frame);
   await new Promise(resolve => { frame.onload = resolve; });
+  await appReady(frame);
   results.push(...await runUiTests(frame));
   frame.remove();
   const timelineFrame = document.createElement('iframe');
@@ -538,6 +541,7 @@
   timelineFrame.src = '../';
   document.body.append(timelineFrame);
   await new Promise(resolve => { timelineFrame.onload = resolve; });
+  await appReady(timelineFrame);
   results.push(...await runTimelineTests(timelineFrame));
   timelineFrame.remove();
   const interfaceFrame = document.createElement('iframe');
@@ -545,6 +549,7 @@
   interfaceFrame.src = '../';
   document.body.append(interfaceFrame);
   await new Promise(resolve => { interfaceFrame.onload = resolve; });
+  await appReady(interfaceFrame);
   results.push(...await runInterfaceTests(interfaceFrame));
   interfaceFrame.remove();
   window.testResults = results;

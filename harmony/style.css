@@ -254,15 +254,7 @@ details summary::marker { color: var(--blue); }
 .synth-controls input { order: 2; }
 .synth-controls label:nth-child(n+5) output { color: var(--blue); }
 .effects { grid-column: span 5; padding: 24px 0 24px 24px; }
-.effects-grid { display: grid; gap: 22px; margin-top: 24px; }
-.effect-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.effect-group.delay { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.effect-group h3 { display: flex; align-items: center; gap: 7px; grid-column: 1/-1; margin: 0; font-size: 13px; font-weight: 500; }
-.effect-group h3::before { content: ""; width: 5px; height: 10px; background: var(--blue); }
-.effect-group.delay h3::before { background: var(--orange); }
-.effect-group label { display: flex; flex-direction: column; min-width: 0; gap: 7px; color: var(--muted); font: 9px var(--mono); }
-.effect-group input { order: 2; }
-.effect-group output { order: 1; color: var(--ink); font-size: 12px; white-space: nowrap; }
+.effects-note { margin: 18px 0 14px; color: var(--muted); font-size: 13px; }
 
 .roll-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 24px 0 20px; }
 .roll-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 7px; }
@@ -397,11 +389,7 @@ kbd { padding: 1px 3px; border: 1px solid #a1ab96; border-radius: 2px; font: 10p
   .sound-preset select { width: 65%; }
   .bank-pads, .follower-pads { gap: 4px; }
   .bank-pads button, .follower-pads button { font-size: 11px; }
-  .effects-grid { grid-template-columns: 2fr 3fr; gap: 22px; }
-  .effect-group { align-content: start; }
-  .effect-group label { font-size: 8px; }
-  .effect-group output { font-size: 11px; }
-  .pattern-controls { gap: 12px 18px; }
+          .pattern-controls { gap: 12px 18px; }
   .pattern-controls input[type="range"] { width: 80px; }
   .pattern-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .roll-tools { gap: 6px; }

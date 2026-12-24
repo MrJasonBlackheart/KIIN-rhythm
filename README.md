@@ -4,7 +4,7 @@ A standalone, dependency-free drum machine companion. It does not import or modi
 
 ## Run
 
-From this directory, run `python3 -m http.server 4180 --bind 127.0.0.1`, then open <http://127.0.0.1:4180>.
+Rhythm imports `../shared` (the KIIN / Mix effects UI and engine), so serve the repository root: `python3 -m http.server 4180 --bind 127.0.0.1`, then open <http://127.0.0.1:4180/KIIN-rhythm/> (tests: `/KIIN-rhythm/tests/index.html`). All effects controls live in the **KIIN / Mix** sheet (the Mix button) and in `studio/mix.html`; there is no Effects tab.
 Use a current browser with Web Audio support. Press **Play** to enable sound.
 **Space** toggles Play/Stop outside editable controls; held keys do not repeatedly restart playback. **Guide**, beside Open project, opens an accessible quick-start dialog.
 

@@ -189,6 +189,152 @@ connection. Original version-one files remain compatible; absent performance
 settings use the original defaults. Temporary held chord/color changes and the
 key-map overlay are not restored.
 
+Effects live in **KIIN / Mix** (the Mix button, or `studio/mix.html` in another tab): the shared
+engine's reverb (Hall/Room/Plate, presets, decay, amount, tone) and delay (amount, time, feedback) process the
+combined internal sounds, not external MIDI. Settings are stored in the project (`effects`, with optional
+`reverbType`, `reverbDecay`, `reverbPreset`) and in Save/Open; older files open with both effects off. If the
+engine cannot load, Harmony plays dry (no legacy fallback). The old built-in convolver/delay chain was removed,
+so the reverb/delay sound differs from earlier versions. Stop clears notes at once; effect tails ring out.
+Harmony imports `../shared`, so serve the repository root (`python3 -m http.server`, open `/KIIN-harmony/`).
+Humaness retains
+  timing variation at 1/960-beat resolution. Notes ending beyond
+  the loop are clipped at its end. Shrinking a loop trims notes.
+- Space starts/stops, Escape or **Stop** stops all sound. Hidden/unfocused pages
+  stop transport and held notes for safety.
+- Play steps through the seven Harmony bank chords by default, one bar each.
+  **Play bank** turns this off. The Harmony timeline sets the progression length
+  from 1–16 bars, with individually timed chord clips and silent gaps.
+  Empty chord tracks play exact bank voicings, enabled patterns use their own rhythm,
+  and held melody/bass followers follow the same timed harmony. Recorded tracks
+  play only their stored notes. An enabled Guide loop overrides the bank; a held
+  root/bank overrides either. Live loop repeats the progression, or disable it for
+  one complete pass. Record captures generated notes; playback alone writes none.
+  Save/Open retains these settings. Legacy projects with notes, patterns or Guide
+  playback default bank playback off; empty projects default on.
+- Stop or leaving the page also cancels a pending audio/transport start. A browser
+  that does not resume audio within four seconds shows recovery instructions;
+  another intentional root/Play gesture can retry without resetting your project.
+- The first root press enables/resumes audio and starts its note as soon as audio
+  is ready, without waiting for the timer's next pass. Letting go or canceling
+  before startup finishes cancels that press; it will not sound later.
+  If a touch browser waits for finger-up to allow audio, tap Play before multi-touch holds.
+
+### Computer keyboard
+
+The small **Keys** button (or `/`) toggles nonblocking key labels directly on the
+performance controls. It starts off; the bindings work with or without the map.
+Bindings refer to physical QWERTY positions, including on other keyboard layouts.
+
+| Keys | Action |
+|---|---|
+| A W S E D F T G Y H U J | Hold the twelve chromatic roots, C through B |
+| Z / X / C / V | Hold major / minor / suspended / diminished |
+| 1 / 2 / 3 / 4 | Hold 6 / minor seventh / major seventh / ninth; combine freely |
+| [ / ] | Lower / raise the control labeled Octave (currently chord inversions) |
+| − / = | Previous / next bass option, including No bass |
+| 5 / 6 / 7 / 8 / 9 | Full chord / arp / strum / rhythm / harp |
+| K | Toggle Key mode |
+| O / P | Decrease / increase Humaness by 10% |
+| B N M , . ; ' | Hold seven active-chord tones on a melody/bass follower track |
+| Space / R / Escape | Play-pause / record / stop all sound |
+
+Keyboard types/colors temporarily override or add to clicked settings; releasing
+them restores those settings, even when roots remain held. Pointer/touch and
+keyboard holds can combine. Auto-repeat does not retrigger notes or actions.
+Releasing a key still stops its notes after focus moves to an input. Browser
+modifier shortcuts and text/select editing are not intercepted. The piano roll
+keeps its editing keys rather than playing chords; Space on a focused button
+keeps its native activation behavior. Hardware key-rollover limits still apply.
+Track, sound, MIDI, loop settings and note editing retain their normal controls;
+they do not have instrument shortcuts.
+
+The **Octave** label currently retains the original chord-inversion behavior:
+it rearranges upper chord tones, not the entire chord by twelve semitones.
+
+### Harmony, followers and track patterns
+
+The seven **Harmony** pads hold saved exact-note chords. **Edit bank** selects a
+slot, name, root and comma-separated MIDI pitches; **Use current chord** captures
+the current voicing. Hold pads with mouse/touch or focused Enter/Space. Bank notes
+are not rewritten by the chord-type, Color, Octave or bass controls.
+
+The timeline below references those saved slots, including repeated chords.
+Drag either edge to trim/extend a clip without overwriting neighbors. Drag its
+body into a gap to move it, or onto another chord to reorder; reordering retains
+all durations and the existing sequence of gaps. Grid snaps edits, Zoom enlarges
+short clips, and the ruler/blank lane scrolls on touch. Changes apply on release;
+Escape, pointer cancellation or blur cancels the preview. Undo retains the last
+30 timeline edits. A shorter total length is rejected if it would cut any clip.
+Select a clip for numeric start (zero-based beat), duration and chord editing,
+Add/Delete and order arrows. Focused clip bodies move with left/right arrows
+(Alt+arrows reorder); focused edges resize with arrows. Delete removes a focused
+clip, and Ctrl/Cmd+Z inside the lane/editor undoes. Gaps silence automatic
+patterns and held followers. Recorded notes and Guide loops retain precedence.
+
+Old equal-duration banks migrate without timing changes: 7/14-beat loops keep
+their exact legacy endpoint until **Use full bars** explicitly extends it.
+Previously saved 28-bar banks are preserved as a marked legacy exception;
+shorten/remove excess clips before selecting a new length within 1–16 bars.
+All new timeline edits persist in browser autosave and JSON Save/Open.
+
+Open **Melody & bass** and choose the selected track's role. Its seven pads or
+**B N M , . ; '** follow the active chord, not the global scale: melody starts
+around C4, bass two octaves below. **Follower octave** shifts this register;
+unusually sparse chords lower the range if necessary to keep all seven positions
+inside MIDI 0–127. The explicit root is included even in a rootless bank voicing.
+On follower tracks, root/bank pads change harmony without adding chord audio.
+All tracks share the last-held harmony but retain their own sound and MIDI channel.
+Releasing the newest root/bank restores another held chord; otherwise the last
+live chord remains latched.
+
+Enable **Guide loop** before recording to capture harmonic control changes
+separately from rendered MIDI notes. When no live root/bank is held, transport
+follows this saved guide. It has its own 1–16-bar length; existing guide overdubs
+must match the armed track's length. Shortening never silently discards changes:
+use **Clear guide** to start over. Clearing harmony leaves recorded notes intact.
+
+Each track's collapsed **Track pattern** contains 16 independent steps. Click to
+cycle rest → normal velocity 76 → accent 116 → rest. Imported/custom project
+velocities remain intact until that step is edited. Step length, Gate and Swing
+change actual note onsets, durations and velocities. Empty tracks with a pattern
+enabled generate during transport: chords play the guide voicing, bass plays its
+root, melody cycles seven chord-tone positions. Held pads use their track pattern
+instead of the global play style. Record captures generated notes individually,
+including gate/swing timing at 1/960-beat resolution.
+
+**Tracks containing notes play those notes as written**, without generating the
+pattern a second time. Arm and record for another generated take; overdub adds it.
+Pattern edits do not rewrite existing piano-roll notes. Manual holds temporarily
+take over their track's automatic pattern. Old projects default to chord roles,
+disabled patterns and disabled guide playback, retaining their original behavior.
+
+Run `await (await import('./tests/keyboard.test.js')).runKeyboardTests()` in a
+fresh disposable tab to check the bindings, mixed holds, release order, overlays,
+editing guards and safety behavior. Like the browser tests, it edits test settings
+and plays short sounds.
+
+Each track has its own channel (1–16), internal/MIDI/both route, sound, loop length
+and mute state. **Connect MIDI** requests permission only when clicked. Select a
+device explicitly; an external-only track without an output is silent, not silently
+rerouted. Same-channel overlapping MIDI notes are reference-counted. Stop/Escape
+clears queued events and sends all-notes-off/all-sound-off on the selected output.
+Those messages affect other users of that same output too.
+
+**Changes save automatically in localStorage in this browser only.** **Save** in
+the header requests a portable `bloom-project.json` download. **Open project** in
+the sidebar restores that file, after validation. The file includes tracks, edited
+notes, MIDI channels/routing, sounds, tempo and latched performance/loop/grid
+settings, effects, chord bank, guide timeline and independent role/pattern settings.
+It is a complete project, not audio or a Standard MIDI File (.mid).
+
+Downloads are handled by your browser; the app reports a download request, not
+confirmation of a file written to disk. Keep the downloaded file before clearing
+browser storage. Save errors and browser-storage failures are shown explicitly.
+Opening a project never restarts transport, held notes or a physical MIDI
+connection. Original version-one files remain compatible; absent performance
+settings use the original defaults. Temporary held chord/color changes and the
+key-map overlay are not restored.
+
 The **Effects** section processes the combined internal sounds: stereo-room
 reverb (amount and tone) and filtered delay (amount, time and feedback). Each amount
 at zero bypasses its wet signal without changing the dry sound. Feedback is
@@ -198,9 +344,7 @@ instruments. Settings are included in Save/Open and browser autosave; older file
 open with both effects off. Humaness retains the existing timing-variation behavior
 and O/P shortcuts (the stored field remains `slop` for compatibility).
 
-Run `await (await import('./tests/effects.test.js')).runEffectsTests()` to render
-dry/bypassed chords, stereo reverb/tone, timed delay echoes/feedback, tail clearing
-and maximum-effects sixteen-track chord load offline.
+The engine-backed Harmony mixer is covered by `node tools/rhythm-mixer.test.mjs` (see the repository root).
 
 Run `await (await import('./tests/project.test.js')).runProjectTests()` in a
 disposable tab to check full-project file round trips, legacy files, invalid

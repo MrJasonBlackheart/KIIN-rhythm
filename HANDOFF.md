@@ -14,7 +14,7 @@ Extract the ZIP, open a terminal in its parent directory, then run:
 
 ```sh
 cd KIIN-rhythm
-python3 -m http.server 4180 --bind 127.0.0.1
+python3 -m http.server 4180 --bind 127.0.0.1   # run from the REPO ROOT; open /KIIN-rhythm/ (needs ../shared)
 ```
 
 Open <http://127.0.0.1:4180/> in a current browser with Web Audio.
@@ -219,3 +219,10 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - Dry path is bit-exact vs legacy (null test, max diff 0). Reverb/delay character changed (shared Room/Plate/delay returns); muting no longer cuts a ringing tail; Stop keeps the engine so tails ring out. Noise/vinyl loop offsets are fixed, not random.
 - Tests: `tests/mixer.html` via `tools/rhythm-mixer.test.mjs` (needs the repo root served; see the runner header).
 - Native-port notes: the mixer needs only the engine's inputs with level/dry/sends, the reverb/delay returns and the master head; everything else (voices, panner, texture, createOutput chain) is Web Audio nodes listed in the Phase 0 audit.
+
+## KIIN / Mix (Phase 3b)
+
+- The Effects tab is gone. `app.js` dynamically imports `../shared/mixer-ui/mix-ui.js`, builds the Mix sheet (same element ids as the old controls, plus `#reverbPreset`) and wires the same handlers. If the import fails, hidden inert controls keep the app running.
+- `studio/mix.html` is the same panel in a separate tab, linked live over BroadcastChannel (`shared/mixer-ui/link.js`). Effects stay stored per project (`state.effects`, with optional `reverbPreset`; `reverbType` may be `hall`).
+- Rhythm-served-alone no longer works; serve the repo root. Git tag `pre-mix-effects-removal` marks the last build with the Effects tab.
+- Native-port notes: the mixer UI is DOM-only; the engine (`shared/engine`) is C++17 and ports as-is; `mixer.js`/`reverb-map.js` hold the param mapping.

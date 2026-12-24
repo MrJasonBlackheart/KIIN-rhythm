@@ -6,6 +6,8 @@
 <script type="module">
   import { DrumEngine } from '../audio.js';
   import { createMixerEffects, engineParams } from '../mixer.js';
+  import { createMixer as createHarmonyMixer, engineParams as harmonyParams } from '../../KIIN-harmony/mixer.js';
+  import { mountMix, applyControl } from '../../shared/mixer-ui/mix-ui.js';
   import { createState, projectJSON, validateProject, ensureTrackUuids } from '../core.js';
   const results = [];
   const assert = (value, message) => { if (!value) throw new Error(message); };
@@ -73,6 +75,34 @@
       assert(diff < 1e-6, `Two renders differ (${detail.join(', ')})`);
     }
     return detail.join(', ');
+  });
+  await test('Harmony: voices play dry until the engine loads, then through the shared engine; a failed load stays dry', async () => {
+    const context = new OfflineAudioContext(2, 4410, 44100), master = context.createGain();
+    master.connect(context.destination);
+    const mixer = createHarmonyMixer(context, master, { reverbAmount: 0.6, delayAmount: 0.4 });
+    assert(!mixer.ready, 'Ready before upgrade');
+    assert(await mixer.upgrade() === true && mixer.ready, 'Engine did not load');
+    mixer.update({ reverbAmount: 0.2, reverbType: 'plate' }); mixer.clear();
+    const failing = createHarmonyMixer(context, master, {}, { loadEngine: () => { throw new Error('no wasm'); } });
+    assert(await failing.upgrade() === false && !failing.ready, 'Failure not reported');
+    const p = harmonyParams({ reverbAmount: 1, delayAmount: 1, delayTime: 0.5, reverbType: 'hall' });
+    assert(p['reverb.mode'] === 0 && p['reverb.level'] === 0.65 && p['delay.level'] === 0.5 && p['delay.timeL'] === 500, 'Harmony parameter mapping changed');
+  });
+  await test('Mix panel: controls, preset behaviour and external edits', async () => {
+    const host = document.createElement('div'); document.body.append(host);
+    for (const app of ['rhythm', 'harmony']) {
+      const mix = mountMix(host, app), seen = [];
+      mix.root.addEventListener('input', e => seen.push(e.target.dataset.mixKey)); mix.root.addEventListener('change', e => seen.push(e.target.dataset.mixKey));
+      const expected = app === 'rhythm' ? 12 : 8;
+      assert(mix.controls.size === expected, `${app} has ${mix.controls.size} controls`);
+      applyControl(mix, 'reverbType', 'plate');
+      assert(mix.controls.get('reverbPreset').options.length > 1 && [...mix.controls.get('reverbPreset').options].length === 1 + [...mix.controls.get('reverbPreset').options].filter(o => o.value).length, 'Preset list for type');
+      const preset = mix.controls.get('reverbPreset').options[1].value;
+      applyControl(mix, 'reverbPreset', preset);
+      assert(mix.controls.get('reverbPreset').value === preset && mix.controls.get('reverbType').value === 'plate' && seen.includes('reverbDecay'), 'Preset did not write type and decay');
+      mix.setValues({ reverbType: 'hall', reverbDecay: 3 });
+      assert(mix.values().reverbType === 'hall' && mix.values().reverbPreset === '' && mix.values().reverbDecay === 3, 'setValues');
+    }
   });
   await test('Strip trim scales the track and survives the v10 round trip', async () => {
     const state = song(); state.tracks[0].trim = 0.5;

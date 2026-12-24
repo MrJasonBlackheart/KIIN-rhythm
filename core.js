@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=ce3b64b';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=ce3b64b';
-export { STYLES } from './patterns.js?v=ce3b64b';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=225a73b';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=225a73b';
+export { STYLES } from './patterns.js?v=225a73b';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -565,7 +565,7 @@ export function validateProject(value) {
   const migrated = stored && typeof stored === 'object' && stored.noise === undefined && stored.vinyl !== undefined ? { ...stored, noise: stored.vinyl, vinyl: 0 } : stored;
   const effects = migrated && typeof migrated === 'object' ? { ...DEFAULT_EFFECTS, ...migrated } : migrated;
   if (!effects || !number(effects.reverbDecay, 0.1, 5) || !number(effects.delayTime, 0.05, 1) || !number(effects.delayFeedback, 0, 0.8)
-    || !['room', 'plate'].includes(effects.reverbType) || typeof effects.limiter !== 'boolean' || !EFFECT_SLIDERS.every(name => number(effects[name], 0, 1))) fail('invalid effects settings.');
+    || !['room', 'plate', 'hall'].includes(effects.reverbType) || (effects.reverbPreset !== undefined && !(typeof effects.reverbPreset === 'string' && effects.reverbPreset.length <= 40)) || typeof effects.limiter !== 'boolean' || !EFFECT_SLIDERS.every(name => number(effects[name], 0, 1))) fail('invalid effects settings.');
   const style = state.style === undefined ? 'Backbeat' : state.style;
   const master = state.master === undefined ? 100 : state.master;
   if (!number(master, 0, 100)) fail('invalid master volume.');

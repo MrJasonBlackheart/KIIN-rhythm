@@ -43,3 +43,7 @@ The worklet and `.wasm` URLs are derived from the `?v=` on `client.js`'s own URL
 - C++: `engine/dsp.h`, `reverb_core.h` (FDN Hall/Room, Dattorro-style Plate), `reverb.h` (two cores, click-free mode switching), `delay_fx.h`, `engine.cpp`. `shared/engine/build.sh test` runs the native tests (`fx_test`: T60, echo density, decorrelation, clicks, 60 s extremes, CPU).
 - JS: `node shared/mixer/params.test.mjs` and `node shared/engine-web/wasm.test.mjs` (loads the committed .wasm silently in Node).
 - Reserved, not implemented: Vintage, Spring, Bloom reverb modes. Dub extras (ducking, throws) are Phase 6.
+
+## KIIN / Mix UI (Phase 3b)
+
+`mixer-ui/mix-ui.js` builds the effects panel for Rhythm and Harmony (`mountMix`, `createMixSheet`, `applyControl`); `mixer-ui/link.js` syncs a running app with a `studio/mix.html` tab; `mixer/reverb-map.js` maps type/preset/decay to engine params. Harmony's mapping lives in `KIIN-harmony/mixer.js`.

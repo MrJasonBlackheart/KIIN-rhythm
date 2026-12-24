@@ -1,13 +1,17 @@
 import { ROOTS, PRESETS, uid, wrap, clamp, chord, performanceStep, createProject, addTrack, removeTrack,
   putNote, deleteNote, recordNote, loopOccurrences, validateProject, refreshFactorySounds, DEFAULT_CONTROLS, DEFAULT_EFFECTS,
   upgradeMusic, validateChord, followerPitch, guideAt, bankStepAt, bankClipAt, progressionLength, validateProgression,
-  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=ce3b64b';
-import { SoundEngine } from './audio.js?v=ce3b64b';
-import { parseMidi, exportMidi } from './midi-file.js?v=ce3b64b';
+  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=225a73b';
+import { SoundEngine } from './audio.js?v=225a73b';
+import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=225a73b';
+import { createAppLink } from '../shared/mixer-ui/link.js?v=225a73b';
+import { parseMidi, exportMidi } from './midi-file.js?v=225a73b';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'bloom-project-v1';
 const status = message => { $('status').textContent = message; };
+let effectsState = { ...DEFAULT_EFFECTS };
+const mixSheet = createMixSheet('harmony');
 let project = createProject();
 try {
   const saved = localStorage.getItem(STORAGE);
@@ -59,23 +63,14 @@ function restoreControls() {
   for (const [id, key] of [['key-mode', 'keyMode'], ['loop', 'loop'], ['overdub', 'overdub'], ['count-in', 'countIn']])
     $(id).checked = c[key];
   $('slop-value').textContent = `${c.slop}%`;
-  const effects = project.effects || DEFAULT_EFFECTS;
-  document.querySelectorAll('[data-effect]').forEach(control => { control.value = effects[control.dataset.effect]; });
-  updateEffects();
+  effectsState = { ...DEFAULT_EFFECTS, ...project.effects };
+  showEffects();
   liveGuide = copyChord(project.guide.initial); activeGuide = copyChord(liveGuide); lastGuideKind = 'bank';
 }
-function readEffects() {
-  return Object.fromEntries([...document.querySelectorAll('[data-effect]')].map(control => [control.dataset.effect, +control.value]));
-}
-function updateEffects() {
-  const settings = readEffects();
-  engine.setEffects(settings);
-  document.querySelectorAll('[data-effect]').forEach(control => {
-    const value = +control.value, key = control.dataset.effect;
-    control.nextElementSibling.textContent = key === 'delayTime' ? `${Math.round(value * 1000)} ms` :
-      key === 'reverbTone' ? `${(value / 1000).toFixed(1)} kHz` : value ? `${Math.round(value * 100)}%` : 'Off';
-  });
-}
+// Effect settings live in the project; KIIN / Mix (the sheet or a Mix tab) edits them.
+function readEffects() { return { ...effectsState }; }
+function updateEffects() { engine.setEffects(effectsState); }
+function showEffects() { mixSheet.mix.setValues(effectsState); updateEffects(); }
 function button(text, fn, className = '') {
   const b = document.createElement('button'); b.textContent = text; b.className = className; b.onclick = fn; return b;
 }
@@ -986,9 +981,17 @@ $('voice-up').onclick = () => { voicing = Math.min(4, voicing + 1); harmonyChang
 for (const id of ['bass', 'key-mode', 'key-root', 'key-scale', 'performance']) $(id).onchange = () => { harmonyChanged(); save(); };
 for (const id of ['loop', 'overdub', 'count-in']) $(id).onchange = save;
 $('slop').oninput = () => { $('slop-value').textContent = `${$('slop').value}%`; save(); };
-document.querySelectorAll('[data-effect]').forEach(control => {
-  control.oninput = () => { updateEffects(); save(); };
+for (const type of ['input', 'change']) mixSheet.root.addEventListener(type, event => {
+  const key = event.target?.dataset?.mixKey;
+  if (!key) return;
+  const value = mixSheet.mix.values()[key];
+  if (key === 'reverbPreset') { if (value) effectsState.reverbPreset = value; else delete effectsState.reverbPreset; }
+  else { effectsState[key] = value; if (key === 'reverbType') delete effectsState.reverbPreset; }
+  updateEffects(); save(); mixLink.announce();
 });
+$('open-mix').hidden = false;
+$('open-mix').onclick = event => mixSheet.open(event.currentTarget);
+const mixLink = createAppLink({ app: 'harmony', getValues: () => mixSheet.mix.values(), apply: (key, value) => applyControl(mixSheet.mix, key, value) });
 $('draw').onclick = () => { erase = false; $('draw').classList.add('active'); $('erase').classList.remove('active'); };
 $('erase').onclick = () => { erase = true; $('erase').classList.add('active'); $('draw').classList.remove('active'); };
 $('clear-notes').onclick = () => {
