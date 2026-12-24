@@ -1,6 +1,6 @@
-import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=180a41f';
-import { createInstrumentVoice, createMaster } from './voices.js?v=180a41f';
-import { createMixer } from './mixer.js?v=180a41f';
+import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=34765cb';
+import { createInstrumentVoice, createMaster } from './voices.js?v=34765cb';
+import { createMixer } from './mixer.js?v=34765cb';
 
 export class SoundEngine {
   constructor(onStatus) {

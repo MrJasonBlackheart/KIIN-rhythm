@@ -28,5 +28,7 @@
 .mix-card .mix-panel { border-radius: 0; }
 .mix-open { min-height: 44px; padding: 6px 18px; border: 0; border-radius: 8px; background: #e6e5dd; color: #252a27; box-shadow: -1px -1px 2px rgba(255,255,255,.95), 1.5px 1.5px 3px rgba(108,106,90,.45); font: 12px "SFMono-Regular", Consolas, monospace; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .mix-open:active { box-shadow: inset 1.5px 1.5px 3px rgba(108,106,90,.45), inset -1px -1px 2px rgba(255,255,255,.95); }
-.mix-open::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #f2633a; }
+.mix-open:not(.icon-button)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #f2633a; }
 .mix-control input:focus-visible, .mix-control select:focus-visible, .mix-close:focus-visible, .mix-open:focus-visible { outline: 2px solid #246680; outline-offset: 3px; }
+.mix-open.icon-button { min-width: 44px; padding: 0; display: inline-grid; place-items: center; border-radius: 8px; }
+.mix-open.icon-button svg { display: block; }

@@ -1,4 +1,4 @@
-import { createEngine, MAX_INPUTS } from '../shared/engine-web/client.js?v=180a41f';
+import { createEngine, MAX_INPUTS } from '../shared/engine-web/client.js?v=34765cb';
 
 const $ = (id) => document.getElementById(id);
 const log = [];

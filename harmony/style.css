@@ -97,6 +97,7 @@ a { color: var(--blue); text-underline-offset: 3px; }
 .saved-dot { width: 6px; height: 6px; background: var(--blue); border-radius: 50%; }
 .header-actions { display: flex; gap: 7px; }
 .header-actions button { min-width: 58px; background: transparent; }
+.header-actions #open-mix { min-width: 44px; padding: 0; box-shadow: none; border: 1px solid var(--ink); }
 .header-actions #export { color: var(--key); background: var(--ink); border-color: var(--ink); }
 .header-actions #export:hover { background: #404840; }
 

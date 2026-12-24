@@ -1,6 +1,6 @@
 // Harmony's effects now come from the shared KIIN engine (the same reverb and delay as Rhythm, edited in KIIN / Mix).
 // Voices feed `input`. Until the engine is ready, or if it cannot load, `input` plays straight to the master (dry, no effects).
-import { DEFAULT_EFFECTS } from './core.js?v=180a41f';
+import { DEFAULT_EFFECTS } from './core.js?v=34765cb';
 
 // Engine inputs: 0 = reverb return, 1 = delay return, 2 = the dry mix.
 const REVERB_INPUT = 0, DELAY_INPUT = 1, DRY_INPUT = 2;
@@ -43,8 +43,8 @@ export function createMixer(context, destination, initial = DEFAULT_EFFECTS, { l
     upgrade() {
       loading ||= (async () => {
         try {
-          const createEngine = loadEngine || (await import('../shared/engine-web/client.js?v=180a41f')).createEngine;
-          reverbParams = (await import('../shared/mixer/reverb-map.js?v=180a41f')).reverbEngineParams;
+          const createEngine = loadEngine || (await import('../shared/engine-web/client.js?v=34765cb')).createEngine;
+          reverbParams = (await import('../shared/mixer/reverb-map.js?v=34765cb')).reverbEngineParams;
           const made = await createEngine(context, { params: engineParams(settings), inputParams: SEND_INPUTS });
           if (closed) { made.node.disconnect(); return false; }
           engine = made;

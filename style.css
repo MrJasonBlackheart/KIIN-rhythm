@@ -399,6 +399,8 @@ input[type="range"] { touch-action: pan-y; }
 #midi-learn { min-width: 44px; min-height: 44px; border-color: transparent; background: transparent; }
 @media (hover: hover) { #midi-learn:hover { background: #d7dad0; } }
 #midi-learn[aria-pressed="true"] { background: var(--orange); }
+#open-mix { min-width: 44px; min-height: 44px; border-color: transparent; background: transparent; box-shadow: none; }
+@media (hover: hover) { #open-mix:hover { background: #d7dad0; } }
 
 .transport > .master-control input { grid-column: 1 / -1; width: 100%; margin: 0; }
 .transport > .master-control output { color: #a63e23; }
