@@ -1,7 +1,7 @@
 // KIIN / Mix effects panel: one UI for Rhythm, Harmony and the standalone Mix page.
 // Controls carry stable keys (data-mix-key). Rhythm keeps its original element ids and Harmony its
 // data-effect attributes, so each app wires the controls exactly as it always did.
-import { REVERB_TYPES, presetsFor, presetSettings } from '../mixer/reverb-map.js?v=225a73b';
+import { REVERB_TYPES, presetsFor, presetSettings } from '../mixer/reverb-map.js?v=180a41f';
 
 const version = new URL(import.meta.url).search;
 const assetUrl = (name) => new URL(name, import.meta.url).href.split('?')[0] + version;
@@ -172,7 +172,8 @@ export function applyControl(mix, key, value) {
 
 // Where the Mix tab lives relative to the page that opens it (published: /studio/, repo checkout: /KIIN-studio/).
 export function mixPageUrl(app) {
-  const dev = /\/KIIN-(rhythm|harmony)\//.test(location.pathname);
+  // Dev serves the repo root, so shared/ sits at the web root; published copies nest it under the site.
+  const dev = new URL(import.meta.url).pathname.startsWith('/shared/');
   const base = dev ? '../KIIN-studio/' : app === 'rhythm' ? './studio/' : '../studio/';
   return new URL(`${base}mix.html${version}`, location.href).href;
 }

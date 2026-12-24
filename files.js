@@ -1,4 +1,4 @@
-import { eventsInRange, isTrackAudible, trackName } from './core.js?v=225a73b';
+import { eventsInRange, isTrackAudible, trackName } from './core.js?v=180a41f';
 
 const encoder = new TextEncoder();
 const ascii = value => [...encoder.encode(value)];

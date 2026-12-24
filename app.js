@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=225a73b';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=225a73b';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=225a73b';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=225a73b';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=225a73b';
-import { MidiOutput } from './midi.js?v=225a73b';
-import { loadKitSamples } from './kits.js?v=225a73b';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=225a73b';
-import { MidiClockSync } from './midi-clock.js?v=225a73b';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=225a73b';
-import { download, encodeMidi, encodeWav } from './files.js?v=225a73b';
+import { TH_PATTERNS } from './triphop.js?v=180a41f';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=180a41f';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=180a41f';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=180a41f';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=180a41f';
+import { MidiOutput } from './midi.js?v=180a41f';
+import { loadKitSamples } from './kits.js?v=180a41f';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=180a41f';
+import { MidiClockSync } from './midi-clock.js?v=180a41f';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=180a41f';
+import { download, encodeMidi, encodeWav } from './files.js?v=180a41f';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -50,7 +50,7 @@ function action(selector, event, handler) {
 // KIIN / Mix: every effect control lives in the shared Mix sheet. If it cannot load, inert controls keep the app running.
 let mixSheet = null, mixUi = null;
 try {
-  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=225a73b');
+  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=180a41f');
   mixSheet = mixUi.createMixSheet('rhythm');
 } catch (error) {
   const hidden = document.createElement('div');
@@ -1494,7 +1494,7 @@ for (const type of ['touchend', 'touchcancel']) scroller.addEventListener(type, 
 // KIIN / Mix button and live link to a Mix tab
 action('#open-mix', 'click', event => mixSheet?.open(event.currentTarget));
 $('#open-mix').hidden = !mixSheet;
-if (mixSheet) import('./shared/mixer-ui/link.js?v=225a73b').then(({ createAppLink }) => {
+if (mixSheet) import('./shared/mixer-ui/link.js?v=180a41f').then(({ createAppLink }) => {
   const link = createAppLink({ app: 'rhythm', getValues: () => ({ ...mixSheet.mix.values() }), apply: (key, value) => mixUi.applyControl(mixSheet.mix, key, value) });
   for (const type of ['input', 'change']) mixSheet.root.addEventListener(type, () => link.announce());
 }).catch(() => {});

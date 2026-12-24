@@ -1,5 +1,5 @@
 // Frozen copy of Harmony's original reverb/delay (removed from Harmony), kept only as the audition page's "today" comparison.
-import { DEFAULT_EFFECTS, validateEffects } from '../harmony/core.js?v=225a73b';
+import { DEFAULT_EFFECTS, validateEffects } from '../harmony/core.js?v=180a41f';
 
 const impulses = new WeakMap();
 function roomImpulse(c) {

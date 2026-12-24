@@ -1,11 +1,11 @@
 import { ROOTS, PRESETS, uid, wrap, clamp, chord, performanceStep, createProject, addTrack, removeTrack,
   putNote, deleteNote, recordNote, loopOccurrences, validateProject, refreshFactorySounds, DEFAULT_CONTROLS, DEFAULT_EFFECTS,
   upgradeMusic, validateChord, followerPitch, guideAt, bankStepAt, bankClipAt, progressionLength, validateProgression,
-  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=225a73b';
-import { SoundEngine } from './audio.js?v=225a73b';
-import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=225a73b';
-import { createAppLink } from '../shared/mixer-ui/link.js?v=225a73b';
-import { parseMidi, exportMidi } from './midi-file.js?v=225a73b';
+  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=180a41f';
+import { SoundEngine } from './audio.js?v=180a41f';
+import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=180a41f';
+import { createAppLink } from '../shared/mixer-ui/link.js?v=180a41f';
+import { parseMidi, exportMidi } from './midi-file.js?v=180a41f';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'bloom-project-v1';

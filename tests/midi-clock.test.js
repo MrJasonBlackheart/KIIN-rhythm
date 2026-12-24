@@ -1,4 +1,4 @@
-import { ClockEstimator, MidiClockSync } from '../midi-clock.js?v=225a73b';
+import { ClockEstimator, MidiClockSync } from '../midi-clock.js?v=180a41f';
 
 class Port {
   constructor(id, name = id) { Object.assign(this, { id, name, state: 'connected', type: 'input' }); this.listeners = new Set(); }
