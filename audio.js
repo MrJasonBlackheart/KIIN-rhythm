@@ -1,6 +1,7 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=1ac680e';
-import { midiMessages } from './files.js?v=1ac680e';
-import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=1ac680e';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=ce3b64b';
+import { midiMessages } from './files.js?v=ce3b64b';
+import { createMixerEffects } from './mixer.js?v=ce3b64b';
+import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=ce3b64b';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -120,6 +121,10 @@ export function createEffects(context, output, settings = DEFAULT_EFFECTS) {
   };
 }
 
+// Texture loops start at fixed offsets (not random) so live playback and exports are reproducible.
+const TEXTURE_OFFSETS = { crackle: 0.137, hiss: 0.61, surface: 0.293 };
+const textureOffset = kind => TEXTURE_OFFSETS[kind] ?? 0;
+
 export function createNoise(context) {
   const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
   const data = buffer.getChannelData(0);
@@ -232,7 +237,7 @@ export function createOutput(context, master = 100, settings = DEFAULT_EFFECTS, 
         if (want && !part.source) {
           const source = context.createBufferSource(), level = context.createGain();
           source.buffer = buffer; source.loop = true; level.gain.value = 0;
-          source.connect(level); level.connect(gain); source.start(0, Math.random() * buffer.duration);
+          source.connect(level); level.connect(gain); source.start(0, textureOffset(part.kind) * buffer.duration);
           Object.assign(part, { source, level });
         }
         if (part.source) part.level.gain.setTargetAtTime(amount ** layer.curve * part.scale, context.currentTime, 0.03);
@@ -350,7 +355,9 @@ export function triggerVoice(context, output, noise, track, event, time, seconds
   let panner = null;
   if (context.createStereoPanner && event.pan) { panner = context.createStereoPanner(); panner.pan.value = Math.max(-1, Math.min(1, event.pan)); }
   source.connect(gain);
-  if (panner) { gain.connect(panner); panner.connect(output); } else gain.connect(output);
+  // With the mixer engine the dry signal goes through the track's strip; otherwise straight to the master.
+  const destination = effects?.strip?.(track) || output;
+  if (panner) { gain.connect(panner); panner.connect(destination); } else gain.connect(destination);
   setVoiceEnvelope(voice, context.currentTime, chokeTime ?? Infinity);
   if (hat) {
     group[track.id === 'open-hat' ? 'open' : 'closed'].add(voice);
@@ -423,6 +430,8 @@ export class DrumEngine {
     if (this.state.effects.vinyl > 0) await loadSurface();
     if (generation !== this.generation) return false;
     prepareKits(context);
+    await this.upgradeMixer(context);
+    if (generation !== this.generation) return false;
     this.running = true;
     this.master?.fx?.setPlaying(true);
     this.rewind();
@@ -432,7 +441,19 @@ export class DrumEngine {
     return true;
   }
 
+  // Switch to the shared reverb/delay engine once, before any scheduled playback. Falls back to the original effects.
+  async upgradeMixer(context) {
+    if (this.mixerTried) return;
+    this.mixerTried = true;
+    const mixer = await createMixerEffects(context, this.master, this.state.effects);
+    if (!mixer) return;
+    this.effects?.destroy();
+    this.effects = mixer;
+    mixer.syncTracks(this.state.tracks);
+  }
+
   updateEffects() {
+    this.effects?.syncTracks?.(this.state.tracks);
     this.effects?.update(this.state.effects);
     this.master?.fx?.update(this.state.effects);
     if (this.running && this.state.effects.vinyl > 0) loadSurface().then(() => this.running && this.master?.fx?.update(this.state.effects));
@@ -632,8 +653,8 @@ export class DrumEngine {
     for (const source of this.sources) source.stop();
     this.sources.clear();
     this.trackSources.clear();
-    this.effects?.destroy();
-    this.effects = null;
+    // The shared mixer lives as long as the context; only the original per-track effects are rebuilt after Stop.
+    if (!this.effects?.engine) { this.effects?.destroy(); this.effects = null; }
     this.pendingOffs = [];
     this.scheduled.clear();
     this.scheduledTracks.clear();
@@ -657,7 +678,7 @@ export class DrumEngine {
     return buffer;
   }
 
-  async render(bars, trackId = 'all') {
+  async render(bars, trackId = 'all', { mixer = true } = {}) {
     if (!Number.isInteger(bars) || bars < 1 || bars > 64) throw new Error('Export length must be 1-64 whole bars.');
     // An explicit stem deliberately ignores mix mute/solo; collective renders follow the mix.
     const tracks = this.state.tracks.filter(track => trackId === 'all' ? isTrackAudible(this.state, track) : track.id === trackId);
@@ -670,7 +691,7 @@ export class DrumEngine {
     const context = new OfflineAudioContext(2, Math.ceil(duration * 44100), 44100);
     const output = createOutput(context, this.state.master, this.state.effects);
     const noise = createNoise(context);
-    const effects = createEffects(context, output, this.state.effects);
+    const effects = (mixer && await createMixerEffects(context, output, this.state.effects)) || createEffects(context, output, this.state.effects);
     // Offline has the complete timeline; avoid retaining/revisiting every historical hat hit.
     const closedHats = events.filter(event => event.kind === 'note' && event.trackId === 'closed-hat').map(event => event.time);
     const openHats = new Set(events.filter(event => event.kind === 'note' && event.trackId === 'open-hat').map(event => event.time));

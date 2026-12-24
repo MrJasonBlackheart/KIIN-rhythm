@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=1ac680e';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=1ac680e';
-export { STYLES } from './patterns.js?v=1ac680e';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=ce3b64b';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=ce3b64b';
+export { STYLES } from './patterns.js?v=ce3b64b';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -522,7 +522,7 @@ export function validateProject(value) {
   const fail = text => { throw new Error(`Invalid project: ${text}`); };
   const number = (value, min, max, integer = false) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value));
   const string = (value, max = 200) => typeof value === 'string' && value.length <= max;
-  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7, 8, 9].includes(value.version) || !value.state) fail('unsupported format or version.');
+  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7, 8, 9, 10].includes(value.version) || !value.state) fail('unsupported format or version.');
   const state = value.state;
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
   if (!Array.isArray(state.tracks) || state.tracks.length < 1 || state.tracks.length > MAX_TRACKS) fail(`between 1 and ${MAX_TRACKS} tracks are required.`);
@@ -595,6 +595,10 @@ export function validateProject(value) {
     if (!number(volume, 0, 100)) fail('invalid track volume.');
     const pan = track.pan === undefined ? 50 : track.pan;
     if (!number(pan, 0, 100)) fail('invalid track pan.');
+    // v10 (additive): a stable mixer identity beside the legacy id, and a strip trim (1 = unity).
+    if (track.uuid !== undefined && !(typeof track.uuid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(track.uuid))) fail('invalid track uuid.');
+    const trim = track.trim === undefined ? 1 : track.trim;
+    if (!number(trim, 0, 2)) fail('invalid track trim.');
     const tweak = {};
     for (const [name, low, high, integer] of [['tune', -12, 12, true], ['decay', 20, 150, true], ['swingAmt', 0, 100, true], ['offset', -MICRO_MS, MICRO_MS, true]]) {
       tweak[name] = track[name] === undefined ? TRACK_DEFAULTS[name] : track[name];
@@ -646,12 +650,17 @@ export function validateProject(value) {
     }
     const useSample = value.version < 4 ? Boolean(sample) : track.useSample;
     if (typeof useSample !== 'boolean' || (useSample && !sample)) fail('invalid custom sound selection.');
-    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, ...tweak, automation, notes, controllers };
+    return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, ...(track.uuid !== undefined ? { uuid: track.uuid } : {}), ...(trim !== 1 ? { trim } : {}), ...tweak, automation, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
   return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: Object.fromEntries(Object.keys(DEFAULT_EFFECTS).map(name => [name, effects[name]])), midiBindings, fills, autoFill, tracks };
 }
 
+// Mixer identity: Save calls this so every saved track gets a UUID once; the legacy id stays for MIDI-learn and hat choke.
+export function ensureTrackUuids(state, make = () => globalThis.crypto.randomUUID()) {
+  for (const track of state.tracks) if (!track.uuid) track.uuid = make();
+}
+
 export function projectJSON(state) {
-  return JSON.stringify({ format: 'bloom-rhythm', version: 9, state });
+  return JSON.stringify({ format: 'bloom-rhythm', version: 10, state });
 }

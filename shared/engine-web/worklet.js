@@ -6,7 +6,7 @@ const METER_HZ = 30;
 class KiinEngineProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
-    const { wasmBytes, inputs } = options.processorOptions;
+    const { wasmBytes, inputs, params, inputParams } = options.processorOptions;
     const instance = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes), {});
     const x = (this.x = instance.exports);
     x.kiin_init(sampleRate);
@@ -24,6 +24,9 @@ class KiinEngineProcessor extends AudioWorkletProcessor {
     this.meterEvery = Math.max(128, Math.round(sampleRate / METER_HZ));
     this.sinceMeter = 0;
     this.blocks = 0;
+    // Initial values applied before the first block: lets an offline render start fully configured.
+    for (const [i, v] of params || []) x.kiin_set_param(i | 0, v);
+    for (const [n, i, v] of inputParams || []) x.kiin_set_input_param(n | 0, i | 0, v);
     this.port.onmessage = (e) => {
       const m = e.data;
       if (m.type === 'master') x.kiin_set_master_gain(m.gain);

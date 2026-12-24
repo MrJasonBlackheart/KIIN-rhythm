@@ -1,4 +1,4 @@
-import { MidiLearn } from '../midi-learn.js?v=1ac680e';
+import { MidiLearn } from '../midi-learn.js?v=ce3b64b';
 
 class MockTarget {
   constructor() { this.listeners = new Map(); }

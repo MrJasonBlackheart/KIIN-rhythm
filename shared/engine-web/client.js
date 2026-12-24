@@ -8,10 +8,10 @@ const version = new URL(import.meta.url).search;
 const assetUrl = (name) => new URL(name, import.meta.url).href.split('?')[0] + version;
 
 export const MAX_INPUTS = 64;
-export { PARAMS, PARAM_INDEX, REVERB_MODES, noteMs } from '../mixer/params.js?v=1ac680e';
-import { PARAM_INDEX } from '../mixer/params.js?v=1ac680e';
+export { PARAMS, PARAM_INDEX, REVERB_MODES, noteMs } from '../mixer/params.js?v=ce3b64b';
+import { PARAM_INDEX } from '../mixer/params.js?v=ce3b64b';
 
-export async function createEngine(context, { inputs = MAX_INPUTS } = {}) {
+export async function createEngine(context, { inputs = MAX_INPUTS, params = {}, inputParams = [] } = {}) {
   const [wasmBytes] = await Promise.all([
     fetch(assetUrl('./kiin-engine.wasm')).then((r) => {
       if (!r.ok) throw new Error(`kiin-engine.wasm: HTTP ${r.status}`);
@@ -26,7 +26,15 @@ export async function createEngine(context, { inputs = MAX_INPUTS } = {}) {
     channelCount: 2,
     channelCountMode: 'explicit',
     channelInterpretation: 'speakers',
-    processorOptions: { wasmBytes, inputs },
+    processorOptions: {
+      wasmBytes, inputs,
+      params: Object.entries(params).map(([id, v]) => {
+        if (PARAM_INDEX[id] === undefined) throw new RangeError(`Unknown engine parameter ${id}`);
+        return [PARAM_INDEX[id], v];
+      }),
+      // [input, id, value] triples, e.g. [3, 'input.reverbSend', 1]
+      inputParams: inputParams.map(([n, id, v]) => [n, PARAM_INDEX[id], v]),
+    },
   });
   let meterListener = null;
   const last = { meter: null };
@@ -71,7 +79,7 @@ export async function createEngine(context, { inputs = MAX_INPUTS } = {}) {
       });
       node.port.postMessage({ type: 'params', list });
     },
-    // Per-input: 'input.level' | 'input.reverbSend' | 'input.delaySend'.
+    // Per-input: 'input.level' | 'input.reverbSend' | 'input.delaySend' | 'input.dry'.
     setInputParam(input, id, value) {
       const index = PARAM_INDEX[id];
       if (index === undefined || !id.startsWith('input.')) throw new RangeError(`Unknown input parameter ${id}`);

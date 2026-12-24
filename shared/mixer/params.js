@@ -47,6 +47,7 @@ export const PARAMS = [
   p('input.level', 'input', 0, 4, 1, 'x', 'linear', 20),
   p('input.reverbSend', 'input', 0, 1, 0, '', 'linear', 20),
   p('input.delaySend', 'input', 0, 1, 0, '', 'linear', 20),
+  p('input.dry', 'input', 0, 1, 1, '', 'linear', 20), // 0 = send-only input (sends still fed)
 ];
 
 export const REVERB_MODES = ['Hall', 'Room', 'Plate', 'Vintage', 'Spring', 'Bloom'];

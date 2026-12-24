@@ -1,4 +1,4 @@
-import { DEFAULT_EFFECTS, validateEffects } from './core.js?v=1ac680e';
+import { DEFAULT_EFFECTS, validateEffects } from './core.js?v=ce3b64b';
 
 const impulses = new WeakMap();
 function roomImpulse(c) {

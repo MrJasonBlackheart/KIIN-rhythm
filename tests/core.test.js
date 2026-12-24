@@ -1,12 +1,12 @@
-import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js?v=1ac680e';
+import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, ensureTrackUuids, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js?v=ce3b64b';
 // Tests that exercise per-track lengths start unlocked; the app default (locked) is asserted separately.
 const createState = (...args) => Object.assign(createStateBase(...args), { locked: false, style: 'Backbeat' });
-import { planEvents, planSource } from '../core.js?v=1ac680e';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js?v=1ac680e';
-import { createMeter, DrumEngine } from '../audio.js?v=1ac680e';
-import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js?v=1ac680e';
-import { MidiOutput } from '../midi.js?v=1ac680e';
-import { runMidiClockTests } from './midi-clock.test.js?v=1ac680e';
+import { planEvents, planSource } from '../core.js?v=ce3b64b';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js?v=ce3b64b';
+import { createMeter, DrumEngine } from '../audio.js?v=ce3b64b';
+import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js?v=ce3b64b';
+import { MidiOutput } from '../midi.js?v=ce3b64b';
+import { runMidiClockTests } from './midi-clock.test.js?v=ce3b64b';
 
 export function runTests() {
   const results = [];
@@ -904,6 +904,27 @@ export function runTests() {
     midi.flush();
     assert(errors.some(error => error.includes('device lost')) && sent.some(data => data[0] === 0xb1 && data[1] === 120));
     assert(midi.reconnectCleanup.has('bad')); equal(midi.used.size, 0);
+  });
+  test('v10 adds a track UUID and strip trim additively: saved once, kept on reload, neutral when missing, validated', () => {
+    const state = createState();
+    assert(JSON.parse(projectJSON(state)).state.tracks.every(track => track.uuid === undefined), 'Serialising alone leaves the state untouched');
+    ensureTrackUuids(state);
+    const saved = JSON.parse(projectJSON(state));
+    assert(saved.version === 10 && saved.state.tracks.every(track => /^[0-9a-f-]{36}$/.test(track.uuid) && track.trim === undefined), 'Save assigns a UUID and omits neutral trim');
+    const again = JSON.parse(projectJSON(state));
+    assert(again.state.tracks.every((track, i) => track.uuid === saved.state.tracks[i].uuid), 'UUID is stable across saves');
+    const loaded = validateProject(JSON.parse(projectJSON(state)));
+    assert(loaded.tracks.every((track, i) => track.uuid === saved.state.tracks[i].uuid && track.id === state.tracks[i].id), 'UUID survives reload beside the legacy id');
+    state.tracks[0].trim = 1.5;
+    assert(validateProject(JSON.parse(projectJSON(state))).tracks[0].trim === 1.5, 'Trim round-trips');
+    const v9 = JSON.parse(projectJSON(createState())); v9.version = 9; v9.state.tracks.forEach(track => { delete track.uuid; delete track.trim; });
+    const old = validateProject(v9);
+    assert(old.tracks.every(track => track.uuid === undefined && track.trim === undefined), 'v9 files load with neutral mixer fields');
+    for (const [field, value] of [['trim', 2.5], ['trim', 'x'], ['uuid', 'not-a-uuid']]) {
+      const bad = JSON.parse(projectJSON(createState())); bad.state.tracks[0][field] = value;
+      let rejected = false; try { validateProject(bad); } catch { rejected = true; }
+      assert(rejected, `Invalid ${field} is rejected`);
+    }
   });
   test('Track volume, master and recorded automation scale events and round-trip; old files load with defaults', () => {
     const state = createState(seeded(7));

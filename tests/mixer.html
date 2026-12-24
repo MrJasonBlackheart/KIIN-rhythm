@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Rhythm mixer checks</title></head>
+<body><h1>Rhythm mixer checks</h1><pre id="results">Running...</pre>
+<!-- Needs the repository root as the web root (it loads ../shared). Run: node tools/rhythm-mixer.test.mjs -->
+<script type="module">
+  import { DrumEngine } from '../audio.js';
+  import { createMixerEffects, engineParams } from '../mixer.js';
+  import { createState, projectJSON, validateProject, ensureTrackUuids } from '../core.js';
+  const results = [];
+  const assert = (value, message) => { if (!value) throw new Error(message); };
+  async function test(name, fn) { try { const detail = await fn(); results.push({ name, passed: true, detail }); } catch (error) { results.push({ name, passed: false, error: error.message }); } }
+  const song = () => {
+    const state = createState(); state.tempo = 120;
+    state.tracks.forEach(track => { track.notes = []; });
+    state.tracks[0].notes = [{ id: 'k', time: 0, pitch: 36, velocity: 110, duration: 0.5 }, { id: 'k2', time: 2, pitch: 36, velocity: 90, duration: 0.5 }];
+    state.tracks[2].notes = [{ id: 's', time: 1, pitch: 38, velocity: 100, duration: 0.25 }];
+    state.tracks[3].notes = [{ id: 'h', time: 0.5, pitch: 42, velocity: 80, duration: 0.1 }];
+    state.tracks[3].pan = 20;
+    return state;
+  };
+  const renderer = state => new DrumEngine(state, () => {}, error => { throw error; });
+  const maxDiff = (a, b) => { let m = 0; for (let c = 0; c < 2; c++) { const x = a.getChannelData(c), y = b.getChannelData(c); for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - y[i])); } return m; };
+  const energy = (buffer, from = 0) => { const d = buffer.getChannelData(0); let s = 0; for (let i = Math.floor(from * buffer.sampleRate); i < d.length; i++) s += d[i] ** 2; return s; };
+  const diffEnergy = (a, b, from) => { const x = a.getChannelData(0), y = b.getChannelData(0); let s = 0; for (let i = Math.floor(from * a.sampleRate); i < x.length; i++) s += (x[i] - y[i]) ** 2; return s; };
+  const peak = buffer => Math.max(...[0, 1].map(c => buffer.getChannelData(c).reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
+
+  await test('The shared engine loads for an offline context', async () => {
+    const context = new OfflineAudioContext(2, 4410, 44100), mixer = await createMixerEffects(context, context.destination);
+    assert(mixer && mixer.engine, 'Engine did not load');
+    assert(engineParams({}) ['reverb.mode'] === 1 && engineParams({ reverbType: 'plate' })['reverb.mode'] === 2, 'Reverb type maps to a mode');
+  });
+  await test('Live engine adopts the mixer once, keeps it across Stop, and updates settings (no notes played)', async () => {
+    const state = song(), engine = renderer(state), context = engine.ensureContext();
+    await engine.upgradeMixer(context);
+    assert(engine.effects?.engine, 'Live engine did not switch to the mixer');
+    const mixer = engine.effects;
+    state.effects.reverbType = 'plate'; engine.updateEffects(); engine.stop();
+    assert(engine.effects === mixer, 'Stop dropped the mixer');
+    assert(mixer.strip(state.tracks[0]) === mixer.strip(state.tracks[0]), 'Strip is not stable per track');
+    await engine.destroy();
+  });
+  await test('Dry render through the strips null-tests against the original path', async () => {
+    const state = song();
+    const legacy = await renderer(state).render(2, 'all', { mixer: false }), mixed = await renderer(state).render(2);
+    assert(energy(legacy) > 1e-3, 'Legacy render is silent');
+    const diff = maxDiff(legacy, mixed);
+    assert(diff < 1e-6, `Dry render differs from the original by ${diff}`);
+    return `max difference ${diff}`;
+  });
+  await test('Shared reverb and delay returns replace the per-track ones and stay finite', async () => {
+    const state = song(); state.tracks[2].reverb = 80; state.tracks[2].delay = 60;
+    const id = state.tracks[2].id, dry = await renderer(song()).render(2, id), mixed = await renderer(state).render(2, id), legacy = await renderer(state).render(2, id, { mixer: false });
+    const wet = diffEnergy(mixed, dry, 1.2);
+    assert(wet > 1e-3, `Sends add no tail (${wet})`);
+    for (const c of [0, 1]) for (const v of mixed.getChannelData(c)) if (!Number.isFinite(v)) throw new Error('Non-finite sample');
+    const wetLegacy = diffEnergy(legacy, dry, 1.2);
+    return `added tail vs original path: ${(10 * Math.log10(wet / wetLegacy)).toFixed(1)} dB, peak ${peak(mixed).toFixed(2)} vs ${peak(legacy).toFixed(2)}`;
+  });
+  await test('Per-note send overrides still reach the engine returns', async () => {
+    const state = song(); state.tracks[2].reverb = 0; state.tracks[2].notes[0].reverb = 100;
+    const id = state.tracks[2].id, none = await renderer(song()).render(2, id), over = await renderer(state).render(2, id);
+    const wet = diffEnergy(over, none, 1.3);
+    assert(wet > 1e-3, `Note-level reverb override lost (${wet})`);
+  });
+  await test('Exports are reproducible, including noise and vinyl texture', async () => {
+    const detail = [];
+    for (const [label, effects, options] of [['noise', { noise: 0.6 }, undefined], ['vinyl', { vinyl: 0.4 }, undefined], ['both, original path', { noise: 0.6, vinyl: 0.4 }, { mixer: false }], ['both', { noise: 0.6, vinyl: 0.4 }, undefined]]) {
+      const state = song(); Object.assign(state.effects, effects);
+      const a = await renderer(state).render(1, 'all', options), b = await renderer(state).render(1, 'all', options);
+      assert(energy(a) > 0, 'Silent');
+      const diff = maxDiff(a, b); detail.push(`${label} ${diff}`);
+      assert(diff < 1e-6, `Two renders differ (${detail.join(', ')})`);
+    }
+    return detail.join(', ');
+  });
+  await test('Strip trim scales the track and survives the v10 round trip', async () => {
+    const state = song(); state.tracks[0].trim = 0.5;
+    const full = await renderer(song()).render(1), half = await renderer(state).render(1);
+    ensureTrackUuids(state);
+    const loaded = validateProject(JSON.parse(projectJSON(state)));
+    assert(loaded.tracks[0].trim === 0.5 && loaded.tracks[0].uuid === state.tracks[0].uuid, 'Fields lost');
+    assert(peak(half) < peak(full) * 0.9, 'Trim had no effect');
+  });
+  document.getElementById('results').textContent = results.map(r => `${r.passed ? 'PASS' : 'FAIL'} ${r.name}${r.error ? ': ' + r.error : ''}${r.detail ? ' (' + r.detail + ')' : ''}`).join('\n') + `\nDONE ${results.filter(r => r.passed).length}/${results.length}`;
+</script>
+</body>
+</html>

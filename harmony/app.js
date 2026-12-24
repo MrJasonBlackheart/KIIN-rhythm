@@ -1,9 +1,9 @@
 import { ROOTS, PRESETS, uid, wrap, clamp, chord, performanceStep, createProject, addTrack, removeTrack,
   putNote, deleteNote, recordNote, loopOccurrences, validateProject, refreshFactorySounds, DEFAULT_CONTROLS, DEFAULT_EFFECTS,
   upgradeMusic, validateChord, followerPitch, guideAt, bankStepAt, bankClipAt, progressionLength, validateProgression,
-  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=1ac680e';
-import { SoundEngine } from './audio.js?v=1ac680e';
-import { parseMidi, exportMidi } from './midi-file.js?v=1ac680e';
+  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=ce3b64b';
+import { SoundEngine } from './audio.js?v=ce3b64b';
+import { parseMidi, exportMidi } from './midi-file.js?v=ce3b64b';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'bloom-project-v1';

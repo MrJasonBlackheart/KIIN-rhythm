@@ -1,5 +1,5 @@
-import { createState, projectJSON } from '../core.js?v=1ac680e';
-import { MidiOutput } from '../midi.js?v=1ac680e';
+import { createState, projectJSON } from '../core.js?v=ce3b64b';
+import { MidiOutput } from '../midi.js?v=ce3b64b';
 
 export async function runInterfaceTests(frame) {
   const win = frame.contentWindow, doc = win.document, results = [];
@@ -23,6 +23,7 @@ export async function runInterfaceTests(frame) {
   let blob;
   win.URL.createObjectURL = value => { blob = value; return oldURL.call(win.URL, value); };
   win.HTMLAnchorElement.prototype.click = function () { if (!this.download) oldClick.call(this); };
+  const canon = value => JSON.stringify(value, (key, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
   const snapshot = async () => { $('#save-project').click(); return JSON.parse(await blob.text()); };
   const open = async project => {
     const data = new win.DataTransfer();
@@ -164,8 +165,8 @@ export async function runInterfaceTests(frame) {
       && (await snapshot()).state.tracks[0].reverb === 25 && $('#swing').value === '60');
     const saved = await snapshot();
     await open(saved);
-    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 9
-      && JSON.stringify((await snapshot()).state) === JSON.stringify(saved.state) && $('#midi-learn').getAttribute('aria-pressed') === 'false' && requests.length === 1);
+    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 10
+      && canon((await snapshot()).state) === canon(saved.state) && $('#midi-learn').getAttribute('aria-pressed') === 'false' && requests.length === 1);
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
     overlay('track:snare:delay').click(); send([0xb0, 7, 64]);
     check('Source conflicts explicitly reassign one binding instead of multiplying it', $('#message').textContent.includes('reassigned from Kick reverb')

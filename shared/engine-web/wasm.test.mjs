@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PARAM_INDEX, PARAM_COUNT } from '../mixer/params.js?v=1ac680e';
+import { PARAM_INDEX, PARAM_COUNT } from '../mixer/params.js?v=ce3b64b';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const x = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(dir, 'kiin-engine.wasm'))), {}).exports;
