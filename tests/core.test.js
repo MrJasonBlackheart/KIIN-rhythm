@@ -1,12 +1,12 @@
-import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, ensureTrackUuids, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS } from '../core.js?v=c6a31e9';
+import { writeAutomation, trackParam, clearAutomation, hasAutomation, createState as createStateBase, STYLES, effectAmount, setLength, setLocked, positionAt, randomize, selectBar, selectBars, selectStep, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, eventsInRange, setNoteTime, setGrid, gridInterval, resizeNote, selectNote, tieGroups, tieSelectedNotes, makeNote, validateProject, projectJSON, ensureTrackUuids, addTrack, removeTrack, renameTrack, trackName, MAX_TRACKS, switchPattern } from '../core.js?v=28e7b81';
 // Tests that exercise per-track lengths start unlocked; the app default (locked) is asserted separately.
 const createState = (...args) => Object.assign(createStateBase(...args), { locked: false, style: 'Backbeat' });
-import { planEvents, planSource } from '../core.js?v=c6a31e9';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js?v=c6a31e9';
-import { createMeter, DrumEngine } from '../audio.js?v=c6a31e9';
-import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js?v=c6a31e9';
-import { MidiOutput } from '../midi.js?v=c6a31e9';
-import { runMidiClockTests } from './midi-clock.test.js?v=c6a31e9';
+import { planEvents, planSource } from '../core.js?v=28e7b81';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT } from '../meter.js?v=28e7b81';
+import { createMeter, DrumEngine } from '../audio.js?v=28e7b81';
+import { encodeMidi, midiMessages, variableLength, encodeWav } from '../files.js?v=28e7b81';
+import { MidiOutput } from '../midi.js?v=28e7b81';
+import { runMidiClockTests } from './midi-clock.test.js?v=28e7b81';
 
 export function runTests() {
   const results = [];
@@ -905,12 +905,43 @@ export function runTests() {
     assert(errors.some(error => error.includes('device lost')) && sent.some(data => data[0] === 0xb1 && data[1] === 120));
     assert(midi.reconnectCleanup.has('bad')); equal(midi.used.size, 0);
   });
+  test('v11 patterns: four independent patterns in one file, old projects load as pattern 1, round-trip, export follows the active pattern', () => {
+    const state = createState();
+    const kick = () => state.tracks[0];
+    const before = kick().notes.length;
+    assert(before > 0 && state.pattern === 0 && state.patterns.length === 4);
+    const old = JSON.parse(projectJSON(state)); old.version = 10; delete old.state.pattern; delete old.state.patterns;
+    const loadedOld = validateProject(old);
+    assert(loadedOld.pattern === 0 && loadedOld.patterns.every(slot => slot === null) && loadedOld.tracks[0].notes.length === before, 'v10 loads as pattern 1 with the rest empty');
+    switchPattern(state, 2);
+    assert(state.pattern === 2 && kick().notes.length === 0 && kick().bars === 1, 'Empty pattern');
+    setLength(state, 0, 3); kick().notes.push(makeNote(kick(), 9.5));
+    const mid = kick().notes.length;
+    switchPattern(state, 0);
+    assert(kick().notes.length === before && kick().bars === 1, 'Pattern 1 untouched by edits to pattern 3');
+    const reloaded = validateProject(JSON.parse(projectJSON(state)));
+    assert(reloaded.pattern === 0 && reloaded.patterns[2].kick.notes.length === mid && reloaded.patterns[2].kick.bars === 3 && reloaded.patterns[0] === null, 'Round trip keeps inactive patterns');
+    switchPattern(reloaded, 2);
+    assert(reloaded.tracks[0].notes.length === mid && reloaded.tracks[0].bars === 3);
+    const bad = JSON.parse(projectJSON(state)); bad.state.patterns[1] = { kick: { ...bad.state.patterns[2].kick, notes: [{ id: 'x', time: 99, pitch: 1, velocity: 1, duration: 1 }] } };
+    let rejected = false; try { validateProject(bad); } catch { rejected = true; }
+    assert(rejected, 'Invalid stored pattern data is rejected');
+  });
+  test('A queued pattern switch lands exactly on the next loop boundary while playing', () => {
+    const state = createState(Math.random, { blank: true });
+    const engine = new DrumEngine(state, { onPosition() {}, onError: error => { throw error; } });
+    Object.assign(engine, { context: { currentTime: 0.5 }, running: true, anchorBeat: 0, anchorTime: 0, effects: {}, fromBeat: 0.9 });
+    let appliedAt = null;
+    engine.queueSwitch(4, () => { appliedAt = engine.fromBeat; switchPattern(state, 1); });
+    for (let time = 0.5; time < 4; time += 0.05) { engine.context.currentTime = time; engine.schedule(); }
+    assert(appliedAt === 4 && state.pattern === 1 && !engine.pendingSwitch, `applied at ${appliedAt}`);
+  });
   test('v10 adds a track UUID and strip trim additively: saved once, kept on reload, neutral when missing, validated', () => {
     const state = createState();
     assert(JSON.parse(projectJSON(state)).state.tracks.every(track => track.uuid === undefined), 'Serialising alone leaves the state untouched');
     ensureTrackUuids(state);
     const saved = JSON.parse(projectJSON(state));
-    assert(saved.version === 10 && saved.state.tracks.every(track => /^[0-9a-f-]{36}$/.test(track.uuid) && track.trim === undefined), 'Save assigns a UUID and omits neutral trim');
+    assert(saved.version === 11 && saved.state.tracks.every(track => /^[0-9a-f-]{36}$/.test(track.uuid) && track.trim === undefined), 'Save assigns a UUID and omits neutral trim');
     const again = JSON.parse(projectJSON(state));
     assert(again.state.tracks.every((track, i) => track.uuid === saved.state.tracks[i].uuid), 'UUID is stable across saves');
     const loaded = validateProject(JSON.parse(projectJSON(state)));

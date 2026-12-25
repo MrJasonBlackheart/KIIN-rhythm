@@ -229,3 +229,9 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 
 ## Grid zoom-out overview
 Zoom now goes below 1 (min 1/longest loop). Below 1 the lanes show a read-only overview of every bar (`.zoomed-out`, `renderOverview` in app.js); tapping a bar views it and returns to zoom 1. Edit at zoom >= 1.
+
+## Patterns (project format v11)
+- Four patterns per file; the `Pattern` boxes sit in the randomizer row (`.pattern-box`, styled as bar squares). The active pattern lives in `state.tracks`; other slots are in `state.patterns[i]` as per-track snapshots (bars, editBar, selection, notes, controllers, automation) keyed by track id. `state.pattern` is the active index. Everything else (tracks setup, sounds, effects, tempo, swing, fills) is project-wide.
+- v10 and older load as pattern 1 with patterns 2-4 empty; v11 is additive. Undo snapshots include patterns.
+- Switching: immediate when stopped; while playing `engine.queueSwitch` applies it exactly on the next loop boundary (longest loop), so nothing is cut mid-bar. Clicking the pending or active box cancels; stopping applies a pending switch.
+- Rule from the owner: never add instructional text unless asked.

@@ -1,8 +1,8 @@
 // Run: node KIIN-studio/audition.test.mjs
 import assert from 'node:assert/strict';
-import { SOURCES } from './dry-sources.js?v=c6a31e9';
-import { PARAMS } from '../shared/mixer/params.js?v=c6a31e9';
-import { REVERB_PRESETS, DELAY_PRESETS } from '../shared/mixer/presets.js?v=c6a31e9';
+import { SOURCES } from './dry-sources.js?v=28e7b81';
+import { PARAMS } from '../shared/mixer/params.js?v=28e7b81';
+import { REVERB_PRESETS, DELAY_PRESETS } from '../shared/mixer/presets.js?v=28e7b81';
 
 for (const [id, s] of Object.entries(SOURCES)) {
   for (const sr of [44100, 48000]) {

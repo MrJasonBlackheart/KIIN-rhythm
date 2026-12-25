@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PARAMS, PARAM_INDEX, noteMs, IMPLEMENTED_REVERB_MODES } from './params.js?v=c6a31e9';
+import { PARAMS, PARAM_INDEX, noteMs, IMPLEMENTED_REVERB_MODES } from './params.js?v=28e7b81';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 

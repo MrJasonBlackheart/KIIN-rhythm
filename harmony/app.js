@@ -1,11 +1,11 @@
 import { ROOTS, PRESETS, uid, wrap, clamp, chord, performanceStep, createProject, addTrack, removeTrack,
   putNote, deleteNote, recordNote, loopOccurrences, validateProject, refreshFactorySounds, DEFAULT_CONTROLS, DEFAULT_EFFECTS,
   upgradeMusic, validateChord, followerPitch, guideAt, bankStepAt, bankClipAt, progressionLength, validateProgression,
-  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=c6a31e9';
-import { SoundEngine } from './audio.js?v=c6a31e9';
-import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=c6a31e9';
-import { createAppLink } from '../shared/mixer-ui/link.js?v=c6a31e9';
-import { parseMidi, exportMidi } from './midi-file.js?v=c6a31e9';
+  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=28e7b81';
+import { SoundEngine } from './audio.js?v=28e7b81';
+import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=28e7b81';
+import { createAppLink } from '../shared/mixer-ui/link.js?v=28e7b81';
+import { parseMidi, exportMidi } from './midi-file.js?v=28e7b81';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'bloom-project-v1';
@@ -426,7 +426,7 @@ function renderSound() {
     ['delaySend', 'DELAY SEND', 0, 1, .01, 1, v => `${Math.round(v * 100)}%`],
   ];
   const note = document.createElement('p'); note.className = 'strip-note';
-  note.textContent = external ? 'MIDI only: this track makes no internal sound, so pan and sends have no effect. Use Internal or Both.' : '';
+  note.textContent = external ? 'MIDI only' : '';
   note.hidden = !external; $('synth-controls').append(note);
   for (const [key, name, min, max, step, neutral, format] of strip) {
     const label = document.createElement('label'); label.textContent = name;

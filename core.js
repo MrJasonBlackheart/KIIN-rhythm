@@ -1,9 +1,10 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=c6a31e9';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=c6a31e9';
-export { STYLES } from './patterns.js?v=c6a31e9';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=28e7b81';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=28e7b81';
+export { STYLES } from './patterns.js?v=28e7b81';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
+export const PATTERNS = 4;
 export const GRIDS = [4, 8, 16, 32, 64];
 export const MAX_DURATION = 128;
 // The first three are the original effects. The rest are additive and neutral (off) so older projects sound unchanged.
@@ -100,6 +101,7 @@ export function createState(random = Math.random, { blank = false } = {}) {
       }
       return track;
     }),
+    pattern: 0, patterns: Array(PATTERNS).fill(null),
   };
 }
 
@@ -154,6 +156,25 @@ export function setLength(state, index, bars) {
     track.selectedSteps = track.selectedSteps.filter(step => step < bars * selectionUnits(state));
     track.selectedNotes = track.selectedNotes.filter(id => track.notes.some(note => note.id === id && note.time < bars * 4));
   }
+}
+
+// Patterns: the active pattern lives in state.tracks; the other slots hold per-track snapshots of the editable
+// pattern data (notes, loop length, automation, controllers). Everything else is project-wide.
+const PATTERN_FIELDS = ['bars', 'editBar', 'selectedSteps', 'selectedNotes', 'notes', 'controllers', 'automation'];
+const emptyPatternData = bars => ({ bars, editBar: 0, selectedSteps: [], selectedNotes: [], notes: [], controllers: [], automation: {} });
+const patternData = track => structuredClone(Object.fromEntries(PATTERN_FIELDS.map(field => [field, track[field]])));
+export function switchPattern(state, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= PATTERNS) throw new RangeError(`Choose a pattern from 1 to ${PATTERNS}.`);
+  state.patterns ||= Array(PATTERNS).fill(null);
+  state.pattern ??= 0;
+  if (index === state.pattern) return false;
+  state.patterns[state.pattern] = Object.fromEntries(state.tracks.map(track => [track.id, patternData(track)]));
+  const next = state.patterns[index];
+  state.patterns[index] = null;
+  const bars = state.locked ? Object.values(next || {})[0]?.bars ?? 1 : 1;
+  for (const track of state.tracks) Object.assign(track, next?.[track.id] ? structuredClone(next[track.id]) : emptyPatternData(next?.[track.id]?.bars ?? bars));
+  state.pattern = index;
+  return true;
 }
 
 export function setLocked(state, locked) {
@@ -522,8 +543,11 @@ export function validateProject(value) {
   const fail = text => { throw new Error(`Invalid project: ${text}`); };
   const number = (value, min, max, integer = false) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max && (!integer || Number.isInteger(value));
   const string = (value, max = 200) => typeof value === 'string' && value.length <= max;
-  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7, 8, 9, 10].includes(value.version) || !value.state) fail('unsupported format or version.');
+  if (value?.format !== 'bloom-rhythm' || ![2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(value.version) || !value.state) fail('unsupported format or version.');
   const state = value.state;
+  const pattern = state.pattern === undefined ? 0 : state.pattern;
+  const rawPatterns = state.patterns === undefined ? Array(PATTERNS).fill(null) : state.patterns;
+  if (!number(pattern, 0, PATTERNS - 1, true) || !Array.isArray(rawPatterns) || rawPatterns.length !== PATTERNS) fail('invalid patterns.');
   const bindings = state.midiBindings === undefined && value.version < 6 ? [] : state.midiBindings;
   if (!Array.isArray(state.tracks) || state.tracks.length < 1 || state.tracks.length > MAX_TRACKS) fail(`between 1 and ${MAX_TRACKS} tracks are required.`);
   const rawFills = state.fills === undefined ? [] : state.fills;
@@ -653,7 +677,15 @@ export function validateProject(value) {
     return { id: track.id, ...(extra ? { voice: track.voice, name: track.name } : track.name !== undefined ? { name: track.name } : {}), bars: track.bars, editBar: track.editBar, selectedSteps, selectedNotes: [...selectedNotes], kit: track.kit, muted, soloed, channel: track.channel, output: 'global', sample, useSample, ...sends, volume, pan, ...(track.uuid !== undefined ? { uuid: track.uuid } : {}), ...(trim !== 1 ? { trim } : {}), ...tweak, automation, notes, controllers };
   });
   if (state.locked && tracks.some(track => track.bars !== tracks[0].bars)) fail('locked lengths disagree.');
-  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: Object.fromEntries(Object.keys(DEFAULT_EFFECTS).map(name => [name, effects[name]])), midiBindings, fills, autoFill, tracks };
+  const patterns = rawPatterns.map((slot, index) => {
+    if (slot === null || index === pattern) return null;
+    if (!slot || typeof slot !== 'object' || Array.isArray(slot)) fail('invalid pattern.');
+    const firstBars = Object.values(slot)[0]?.bars;
+    const view = { format: value.format, version: 11, state: { ...state, pattern: 0, patterns: undefined, tracks: state.tracks.map(raw => ({ ...raw, sample: null, useSample: false, ...(slot[raw.id] ?? emptyPatternData(state.locked && Number.isInteger(firstBars) ? firstBars : 1)) })) } };
+    const checked = validateProject(view);
+    return Object.fromEntries(checked.tracks.map(track => [track.id, Object.fromEntries(PATTERN_FIELDS.map(field => [field, track[field]]))]));
+  });
+  return { tempo: state.tempo, locked: state.locked, kit: state.kit, style, swing: state.swing, humanize: state.humanize, seed: state.seed, snap: state.snap, grid, selectionResolution: resolution, midiOutput: state.midiOutput, exportBars: state.exportBars, master, effects: Object.fromEntries(Object.keys(DEFAULT_EFFECTS).map(name => [name, effects[name]])), midiBindings, fills, autoFill, tracks, pattern, patterns };
 }
 
 // Mixer identity: Save calls this so every saved track gets a UUID once; the legacy id stays for MIDI-learn and hat choke.
@@ -662,5 +694,5 @@ export function ensureTrackUuids(state, make = () => globalThis.crypto.randomUUI
 }
 
 export function projectJSON(state) {
-  return JSON.stringify({ format: 'bloom-rhythm', version: 10, state });
+  return JSON.stringify({ format: 'bloom-rhythm', version: 11, state });
 }

@@ -1,5 +1,5 @@
-import { createState, projectJSON } from '../core.js?v=c6a31e9';
-import { MidiOutput } from '../midi.js?v=c6a31e9';
+import { createState, projectJSON } from '../core.js?v=28e7b81';
+import { MidiOutput } from '../midi.js?v=28e7b81';
 
 export async function runInterfaceTests(frame) {
   const win = frame.contentWindow, doc = win.document, results = [];
@@ -165,7 +165,7 @@ export async function runInterfaceTests(frame) {
       && (await snapshot()).state.tracks[0].reverb === 25 && $('#swing').value === '60');
     const saved = await snapshot();
     await open(saved);
-    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 10
+    check('Project mappings round-trip without restoring Learn or re-requesting permission', saved.version === 11
       && canon((await snapshot()).state) === canon(saved.state) && $('#midi-learn').getAttribute('aria-pressed') === 'false' && requests.length === 1);
     $('#midi-learn').click(); await wait(() => !$('#midi-learn').disabled);
     overlay('track:snare:delay').click(); send([0xb0, 7, 64]);

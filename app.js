@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=c6a31e9';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=c6a31e9';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=c6a31e9';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=c6a31e9';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=c6a31e9';
-import { MidiOutput } from './midi.js?v=c6a31e9';
-import { loadKitSamples } from './kits.js?v=c6a31e9';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=c6a31e9';
-import { MidiClockSync } from './midi-clock.js?v=c6a31e9';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=c6a31e9';
-import { download, encodeMidi, encodeWav } from './files.js?v=c6a31e9';
+import { TH_PATTERNS } from './triphop.js?v=28e7b81';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=28e7b81';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, switchPattern, PATTERNS, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=28e7b81';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=28e7b81';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=28e7b81';
+import { MidiOutput } from './midi.js?v=28e7b81';
+import { loadKitSamples } from './kits.js?v=28e7b81';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=28e7b81';
+import { MidiClockSync } from './midi-clock.js?v=28e7b81';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=28e7b81';
+import { download, encodeMidi, encodeWav } from './files.js?v=28e7b81';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -51,7 +51,7 @@ function action(selector, event, handler) {
 // KIIN / Mix: every effect control lives in the shared Mix sheet. If it cannot load, inert controls keep the app running.
 let mixSheet = null, mixUi = null;
 try {
-  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=c6a31e9');
+  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=28e7b81');
   mixSheet = mixUi.createMixSheet('rhythm');
 } catch (error) {
   const hidden = document.createElement('div');
@@ -1336,7 +1336,34 @@ function refreshEditor() {
   refreshControllerFields();
   refreshRoutes();
 }
+let pendingPattern = null;
+function refreshPatternBoxes() {
+  document.querySelectorAll('.pattern-box').forEach((box, index) => {
+    const active = index === (state.pattern ?? 0);
+    box.classList.toggle('in-loop', active); box.classList.toggle('viewed', active);
+    box.classList.toggle('playing', pendingPattern === index);
+    box.setAttribute('aria-pressed', String(active));
+    box.setAttribute('aria-label', `Pattern ${index + 1}${active ? ', editing' : ''}${pendingPattern === index ? ', switching at the end of the loop' : ''}`);
+  });
+}
+function selectPattern(index) {
+  cancelNoteHold(); closeNoteMenu(false); finishNoteGesture(null, true); finishSelectionDrag();
+  if (index === (state.pattern ?? 0) || index === pendingPattern) { engine.cancelSwitch(); pendingPattern = null; refreshPatternBoxes(); return; }
+  const apply = () => {
+    pendingPattern = null;
+    switchPattern(state, index);
+    editorIndex = Math.min(editorIndex, state.tracks.length - 1); resetZoom();
+    refresh();
+  };
+  if (engine.running) {
+    pendingPattern = index;
+    engine.queueSwitch(Math.max(...state.tracks.map(track => track.bars)) * 4, apply);
+    refreshPatternBoxes();
+  } else apply();
+}
+document.querySelectorAll('.pattern-box').forEach((box, index) => action(box, 'click', () => selectPattern(index)));
 function refresh() {
+  refreshPatternBoxes();
   document.documentElement.style.setProperty('--grid-steps', state.grid);
   if (zoom < 1) { zoom = Math.max(zoom, zoomMin()); applyZoom(); }
   state.tracks.forEach((track, index) => {
@@ -1541,7 +1568,7 @@ for (const type of ['touchend', 'touchcancel']) scroller.addEventListener(type, 
 // KIIN / Mix button and live link to a Mix tab
 action('#open-mix', 'click', event => mixSheet?.open(event.currentTarget));
 $('#open-mix').hidden = !mixSheet;
-if (mixSheet) import('./shared/mixer-ui/link.js?v=c6a31e9').then(({ createAppLink }) => {
+if (mixSheet) import('./shared/mixer-ui/link.js?v=28e7b81').then(({ createAppLink }) => {
   const link = createAppLink({ app: 'rhythm', getValues: () => ({ ...mixSheet.mix.values() }), apply: (key, value) => mixUi.applyControl(mixSheet.mix, key, value) });
   for (const type of ['input', 'change']) mixSheet.root.addEventListener(type, () => link.announce());
 }).catch(() => {});

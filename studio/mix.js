@@ -1,6 +1,6 @@
 // KIIN / Mix tab: shows the effects of whichever app is open and sends edits to it over the link.
-import { mountMix, applyControl, loadMixStyles } from '../shared/mixer-ui/mix-ui.js?v=c6a31e9';
-import { createMixClient } from '../shared/mixer-ui/link.js?v=c6a31e9';
+import { mountMix, applyControl, loadMixStyles } from '../shared/mixer-ui/mix-ui.js?v=28e7b81';
+import { createMixClient } from '../shared/mixer-ui/link.js?v=28e7b81';
 
 loadMixStyles();
 const host = document.querySelector('#mix-host'), nav = document.querySelector('#apps'), status = document.querySelector('#status');

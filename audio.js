@@ -1,7 +1,7 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=c6a31e9';
-import { midiMessages } from './files.js?v=c6a31e9';
-import { createMixerEffects } from './mixer.js?v=c6a31e9';
-import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=c6a31e9';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=28e7b81';
+import { midiMessages } from './files.js?v=28e7b81';
+import { createMixerEffects } from './mixer.js?v=28e7b81';
+import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=28e7b81';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -598,11 +598,18 @@ export class DrumEngine {
       const now = this.context.currentTime;
       const secondsPerBeat = 60 / this.state.tempo;
       const currentBeat = this.anchorBeat + (now - this.anchorTime) / secondsPerBeat;
-      const endBeat = this.anchorBeat + (now + 0.1 - this.anchorTime) / secondsPerBeat;
+      let endBeat = this.anchorBeat + (now + 0.1 - this.anchorTime) / secondsPerBeat;
+      // A queued pattern switch lands exactly on its loop boundary: plan up to it, switch, then plan the rest.
+      const pending = this.pendingSwitch;
+      const crossing = Boolean(pending) && endBeat >= pending.beat;
+      if (crossing) endBeat = pending.beat;
       // A stalled timer (busy main thread, throttled tab) must not silently drop notes that were due
       // meanwhile: play them late, but give up on anything older than the grace window.
       const from = Math.max(this.fromBeat, currentBeat - LATE_GRACE_SECONDS / secondsPerBeat, 0);
-      if (endBeat <= from) return;
+      if (endBeat <= from) {
+        if (crossing) { this.pendingSwitch = null; pending.apply(); this.schedule(); }
+        return;
+      }
       const tracks = this.state.tracks.filter(track => isTrackAudible(this.state, track));
       const events = planEvents(this.state, from, endBeat, tracks, this.fills, this.plan).filter(event => !this.scheduled.has(event.token));
       const notes = events.filter(event => event.kind === 'note');
@@ -637,11 +644,19 @@ export class DrumEngine {
       }
       this.fromBeat = endBeat;
       this.fills = this.fills.filter(item => item.start + 8 > currentBeat);
+      if (crossing) { this.pendingSwitch = null; pending.apply(); this.schedule(); }
     } catch (error) {
       this.stop();
       this.onError(error);
     }
   }
+
+  // Runs apply() on the next multiple of lengthBeats (the pattern loop) so the change lands between loops.
+  queueSwitch(lengthBeats, apply) {
+    const beat = Math.max(this.fromBeat, this.beat);
+    this.pendingSwitch = { beat: Math.ceil(beat / lengthBeats - 1e-9) * lengthBeats, apply };
+  }
+  cancelSwitch() { this.pendingSwitch = null; }
 
   animate() {
     if (!this.running) return;
@@ -664,11 +679,14 @@ export class DrumEngine {
   stop() {
     this.generation++;
     this.running = false;
+    const pending = this.pendingSwitch;
+    this.pendingSwitch = null;
     this.master?.fx?.setPlaying(false);
     clearInterval(this.timer);
     cancelAnimationFrame(this.frame);
     this.clearSound();
     this.onPosition(null);
+    pending?.apply();
   }
 
   async decode(bytes) {
