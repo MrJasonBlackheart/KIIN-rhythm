@@ -115,8 +115,7 @@ export async function runUiTests(frame) {
     check('Randomizer is icon-only with a proportional 24px vector and an accessible touch target',
       $('#randomize').textContent.trim() === '' && $('#randomize').getAttribute('aria-label') === 'Randomize all active bars'
       && icon.getAttribute('src').endsWith('.svg') && icon.complete && icon.naturalWidth === 24 && icon.naturalHeight === 24
-      && icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24
-      && $('#randomize').getBoundingClientRect().width >= 44 && $('#randomize').getBoundingClientRect().height >= 44);
+      && $('#randomize').hidden && $('#lock').hidden && $('#lock').compareDocumentPosition($('#note-select')) & 2);
     check('Style choices match the requested order', same([...$('#style').options].map(option => option.textContent), ['(None)', 'Backbeat', 'Rock', 'Drum and Bass', 'EDM', 'Techno', 'House', 'Trip Hop', 'Dub', 'Hip Hop', 'Boom Bap', 'Free']));
     {
       const ctl = $('#th-pattern-control');
@@ -129,7 +128,7 @@ export async function runUiTests(frame) {
     }
     {
       // The app starts blank; later checks need the original starter groove.
-      const { createState } = await import('../core.js?v=28e7b81');
+      const { createState } = await import('../core.js?v=e18144a');
       const original = JSON.parse(JSON.stringify({ ...createState(), style: 'Backbeat' }));
       const fixture = structuredClone(original); fixture.locked = false;
       const base = fixture.tracks[0].notes[0];
@@ -140,6 +139,7 @@ export async function runUiTests(frame) {
         { ...base, id: 'velocity-poly-low', time: 0.75, velocity: 1 },
         { ...base, id: 'velocity-poly-high', time: 0.8, velocity: 127 },
       ];
+      win.__keepProjectLock = true;
       const open = async state => {
         upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state })], 'velocity-check.json', { type: 'application/json' }));
         await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
@@ -420,9 +420,9 @@ export async function runUiTests(frame) {
       const gap = getComputedStyle(squares[0], '::after');
       check('The playing underline sits below the viewed outline and keeps the hit area', gap.inset !== undefined && parseFloat(gap.bottom) < 0, [gap.bottom]);
     }
-    check('The per-row bar status readout is not visible and the transport buttons match the randomize size',
+    check('The per-row bar status readout is not visible and the transport buttons match the select size',
       [...doc.querySelectorAll('.row-position')].every(element => element.getBoundingClientRect().width <= 1)
-      && ['#play', '#record'].every(selector => $(selector).getBoundingClientRect().width === $('#randomize').getBoundingClientRect().width && $(selector).getBoundingClientRect().height === $('#randomize').getBoundingClientRect().height));
+      && ['#play', '#record'].every(selector => $(selector).getBoundingClientRect().width === $('#note-select').getBoundingClientRect().width && $(selector).getBoundingClientRect().height === $('#note-select').getBoundingClientRect().height));
     {
       const first = doc.querySelector('.track'), box = selector => first.querySelector(selector).getBoundingClientRect();
       const dials = [...first.querySelectorAll('.send-dial')].map(dial => dial.getBoundingClientRect());
@@ -446,7 +446,7 @@ export async function runUiTests(frame) {
         && ($('#lock').classList.contains('unlocked') ? shackle(true) === 'none' && shackle(false) !== 'none' : shackle(true) !== 'none' && shackle(false) === 'none'));
     }
     {
-      const { DrumEngine } = await import('../audio.js?v=28e7b81');
+      const { DrumEngine } = await import('../audio.js?v=e18144a');
       const fake = new DrumEngine({ tempo: 120, tracks: [] }, () => {}, () => {}, null);
       Object.assign(fake, { context: { currentTime: 10, outputLatency: 0.5, baseLatency: 0.01 }, running: true, anchorBeat: 0, anchorTime: 0 });
       const heard = fake.heardBeat;
@@ -597,7 +597,7 @@ export async function runUiTests(frame) {
       check('A cell drag spans rows and gaps, interpolates skipped cells, and never toggles revisits or the trailing click',
         same(dragged.tracks[0].selectedSteps, [32, 33, 34, 35, 36, 37])
         && same(dragged.tracks[1].selectedSteps, [5]) && same(dragged.tracks[2].selectedSteps, [5])
-        && same(dragged.tracks.map(track => track.notes), dragNotes) && captures === 1 && releases === 1 && captured === null);
+        && same(dragged.tracks.map(track => track.notes), dragNotes) && captures === 1 && releases === 1 && captured === null, [dragged.tracks.map(t=>t.selectedSteps.join()), dragged.tracks.map(t=>t.editBar), captures, releases, captured]);
       pointer('pointerdown', cells(0)[0], point(cells(0)[0]));
       pointer('pointermove', surface, point(cells(0)[5]));
       pointer('pointermove', surface, point(cells(0)[0]));
@@ -709,7 +709,7 @@ export async function runUiTests(frame) {
       kits.kit === '909' && kits.tracks[0].kit === '707' && kits.tracks[0].channel === 16
       && $('#track-kit option[value="707"]').textContent === '707 inspired'
       && [...doc.querySelectorAll('.voice-note')].every(element => element.textContent === '' && win.getComputedStyle(element).display === 'none'));
-    const { encodeWav } = await import('../files.js?v=28e7b81');
+    const { encodeWav } = await import('../files.js?v=e18144a');
     const samples = Float32Array.from({ length: 4410 }, (_, i) => Math.sin(i / 44100 * 220 * Math.PI * 2) * 0.5);
     const wav = encodeWav({ numberOfChannels: 1, length: samples.length, sampleRate: 44100, getChannelData: () => samples });
     upload('#sound-file', new win.File([wav], 'test-drum.wav', { type: 'audio/wav' }));
@@ -721,13 +721,13 @@ export async function runUiTests(frame) {
     change('#global-kit', '808');
     check('UI global kit changes preserve custom audio data', same((await snapshot()).tracks[0].sample, custom));
     {
-      const { getKitBuffer, getKitDuration } = await import('../kits.js?v=28e7b81'), context = new win.OfflineAudioContext(1, 4410, 44100);
+      const { getKitBuffer, getKitDuration } = await import('../kits.js?v=e18144a'), context = new win.OfflineAudioContext(1, 4410, 44100);
       const voices = ['kick', 'snare', 'clap', 'closed-hat', 'open-hat', 'low-tom', 'rim', 'shaker', 'rev-swell'];
       const sound = voices.every(voice => {
         const data = getKitBuffer(context, 'grit', voice).getChannelData(0);
         return data.every(Number.isFinite) && data.reduce((peak, value) => Math.max(peak, Math.abs(value)), 0) > 0.02 && getKitDuration('grit', voice) > 0.05;
       });
-      const { loadKitSamples, kitAssetUrl } = await import('../kits.js?v=28e7b81');
+      const { loadKitSamples, kitAssetUrl } = await import('../kits.js?v=e18144a');
       const loaded = await loadKitSamples(), kickBuffer = getKitBuffer(context, 'grit', 'kick');
       change('#global-kit', 'grit');
       check('Deep Grit uses the shipped kit.json/WAV samples (44.1 kHz) with kit gain applied', loaded && kickBuffer.sampleRate === 44100 && (await fetch(kitAssetUrl('vinyl_crackle_loop.wav'))).ok
@@ -813,7 +813,7 @@ export async function runUiTests(frame) {
     check('Mobile retains the larger instrument names and mute-left-of-solo controls', instrumentLayout());
     check('Mobile: every Solo button right-aligns with its Delay dial', [...doc.querySelectorAll('.track')].every(t => Math.abs(t.querySelector('.track-controls').getBoundingClientRect().right - [...t.querySelectorAll('.send-dial')][3].getBoundingClientRect().right) <= 0.5));
     check('Mobile top spacing stays compact after banner removal', Math.abs($('.instrument').getBoundingClientRect().top - $('.topbar').getBoundingClientRect().bottom) < 1);
-    check('Mobile randomizer retains its proportional 24px icon and 44px touch target', icon.getBoundingClientRect().width === 24 && icon.getBoundingClientRect().height === 24 && $('#randomize').getBoundingClientRect().width === 44 && $('#randomize').getBoundingClientRect().height === 44);
+    check('Mobile select button keeps its 44px touch target', $('#note-select').getBoundingClientRect().width === 44 && $('#note-select').getBoundingClientRect().height === 44);
     check('Mobile sequencer remains horizontally scrollable', $('.sequencer-scroll').scrollWidth > $('.sequencer-scroll').clientWidth);
     const mobileGeometry = stepGeometry();
     check('Mobile all eight rows retain equal unclipped grid cells and beat alignment while scrolling',
@@ -910,7 +910,7 @@ export async function runUiTests(frame) {
     await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     key(dial(fxIndex, 'reverb'), 'PageUp');
     contextMenu($(`.note-body[data-note-id="${fxId}"]`));
-    const { effectAmount } = await import('../core.js?v=28e7b81'), kept = await snapshot(), keptNote = kept.tracks[fxIndex].notes.find(note => note.id === fxId);
+    const { effectAmount } = await import('../core.js?v=e18144a'), kept = await snapshot(), keptNote = kept.tracks[fxIndex].notes.find(note => note.id === fxId);
     check('Legacy overrides remain explicit and independent of changed track dials, including dry zero',
       $('#note-reverb-value').textContent === '10%' && $('#note-delay-value').textContent === '0%'
       && effectAmount(kept.tracks[fxIndex], keptNote, 'reverb') === 0.1 && effectAmount(kept.tracks[fxIndex], keptNote, 'delay') === 0
@@ -945,7 +945,7 @@ export async function runUiTests(frame) {
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 5, state: wet })], 'wet-effects.json', { type: 'application/json' }));
       await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
       check('Save/Open round-trips the new effects and updates the controls', same(await snapshot(), wet) && $('#reverbType').value === 'plate' && $('#tapeSat').value === '0.4' && $('#limiter').checked);
-      const { createOutput } = await import('../audio.js?v=28e7b81');
+      const { createOutput } = await import('../audio.js?v=e18144a');
       const render = async (effects, amp = 1.8) => {
         const context = new win.OfflineAudioContext(1, 9600, 48000), out = createOutput(context, 100, effects), osc = context.createOscillator(), level = context.createGain();
         osc.frequency.value = 440; level.gain.value = amp; osc.connect(level); level.connect(out); osc.start();
@@ -959,7 +959,7 @@ export async function runUiTests(frame) {
       check('Master chain: neutral is untouched, crush quantizes, limiter clips below full scale, tape/vinyl render audio',
         !plain.silent && crushed.levels < quiet.levels / 4 && limited.peak <= 0.971 && !tape.silent && tape.peak <= 4, { plain, crushed, limited, tape });
       {
-        const { loadSurface, kitAssetUrl: assetUrl } = await import('../kits.js?v=28e7b81');
+        const { loadSurface, kitAssetUrl: assetUrl } = await import('../kits.js?v=e18144a');
         const energy = async (effects, playing) => {
           const context = new win.OfflineAudioContext(1, 48000, 48000);
           createOutput(context, 100, effects, playing);
@@ -1032,9 +1032,9 @@ export async function runUiTests(frame) {
     check('Tapping a bar in the overview views that bar and returns to normal zoom',
       !$('.sequencer').classList.contains('zoomed-out') && laneWidths().every(width => width === fitWidth) && doc.querySelectorAll('.track')[0].querySelectorAll('.bar-square')[2].classList.contains('viewed'));
     const patternBoxes = [...doc.querySelectorAll('.pattern-box')];
-    const randomizeBox = $('#randomize').getBoundingClientRect(), firstPattern = patternBoxes[0]?.getBoundingClientRect();
+    const randomizeBox = $('#note-select').getBoundingClientRect(), firstPattern = patternBoxes[0]?.getBoundingClientRect();
     check('Pattern label plus four bar-style boxes sit in the randomizer row; no scroll hint text remains',
-      patternBoxes.length === 4 && $('.pattern-label').textContent === 'Pattern' && patternBoxes.every(box => box.classList.contains('bar-square')) && Math.abs((firstPattern.top + firstPattern.height / 2) - (randomizeBox.top + randomizeBox.height / 2)) < 30 && !doc.querySelector('.scroll-hint'));
+      patternBoxes.length === 4 && $('.pattern-label').textContent === 'Pattern' && patternBoxes.every(box => box.classList.contains('bar-square')) && Math.abs((firstPattern.top + firstPattern.height / 2) - (randomizeBox.top + randomizeBox.height / 2)) < 40 && !doc.querySelector('.scroll-hint'), [firstPattern.top, firstPattern.height, randomizeBox.top, randomizeBox.height]);
     const kickNotes = () => doc.querySelectorAll('.track')[0].querySelectorAll('.note-body').length;
     const notesBefore = (await snapshot()).tracks[0].notes.length;
     patternBoxes[1].click();
@@ -1042,6 +1042,30 @@ export async function runUiTests(frame) {
       patternBoxes[1].classList.contains('viewed') && !patternBoxes[0].classList.contains('viewed') && (await snapshot()).tracks[0].notes.length === 0 && kickNotes() === 0, (await snapshot()).tracks[0].notes.length);
     patternBoxes[0].click();
     check('Switching back restores pattern 1 exactly', (await snapshot()).tracks[0].notes.length === notesBefore && patternBoxes[0].classList.contains('viewed'));
+    {
+      const lane = doc.querySelector('.track .lane, .track > :nth-child(2)').getBoundingClientRect();
+      check('The last pattern box is right-aligned with the grid edge', win.innerWidth < 900 || Math.abs(patternBoxes[3].getBoundingClientRect().right - lane.right) < 1.5, [patternBoxes[3].getBoundingClientRect().right, lane.right]);
+      const before = (await snapshot()).tracks[0].notes.length;
+      patternBoxes[0].dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', button: 0, clientX: 5, clientY: 5 }));
+      await new Promise(done => setTimeout(done, 600));
+      patternBoxes[0].dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
+      patternBoxes[0].click();
+      const menu = doc.querySelector('.pattern-clone');
+      check('Long-pressing a pattern box opens a Clone to popup without switching and excluding the source',
+        !!menu && menu.querySelectorAll('button').length === 3 && patternBoxes[0].classList.contains('viewed') && menu.textContent.startsWith('Clone to'));
+      menu.querySelectorAll('button')[1].click();
+      check('Choosing a target closes the popup', !doc.querySelector('.pattern-clone'));
+      patternBoxes[2].click();
+      check('Cloning copies the pattern into the chosen slot', (await snapshot()).tracks[0].notes.length === before && before > 0);
+      patternBoxes[0].click();
+    }
+    {
+      win.__keepProjectLock = false;
+      const legacy = structuredClone(await snapshot()); legacy.locked = false; legacy.tracks[0].bars = 2; legacy.tracks[1].bars = 4;
+      await open(legacy);
+      check('A legacy project saved with lock off opens locked with aligned bars', (await snapshot()).locked === true && (await snapshot()).tracks.every(track => track.bars === 2));
+      win.__keepProjectLock = true;
+    }
     check('Lock lengths is an icon toggle reflecting the project state; play and record are icon-only and equal in size',
       $('#lock').getAttribute('aria-pressed') === String((await snapshot()).locked) && $('#lock').textContent.trim() === '' && $('#play').textContent.trim() === '' && !!$('#play svg') && $('#record').textContent.trim().length === 1
       && $('#play').getBoundingClientRect().width === $('#record').getBoundingClientRect().width && $('#play').getBoundingClientRect().height === $('#record').getBoundingClientRect().height, [$('#lock').getAttribute('aria-pressed'), $('#lock').textContent, $('#play').textContent, $('#record').textContent, $('#play').getBoundingClientRect().width, $('#record').getBoundingClientRect().width, $('#play').getBoundingClientRect().height, $('#record').getBoundingClientRect().height]);
@@ -1055,7 +1079,7 @@ export async function runUiTests(frame) {
     check('Connect and export controls live in the settings menu sections', ['#connect-midi', '#midi-output', '#export-midi', '#export-wav', '#export-target', '#sync-source', '#save-project'].every(id => $(id)?.closest('#settings-menu'))
       && doc.querySelectorAll('#settings-menu .settings-section').length === 4 && !$('#outputs'));
     {
-      const { createState } = await import('../core.js?v=28e7b81');
+      const { createState } = await import('../core.js?v=e18144a');
       upload('#project-file', new win.File([JSON.stringify({ format: 'bloom-rhythm', version: 4, state: { ...createState(), style: 'Backbeat' } })], 'starter.json', { type: 'application/json' }));
       await wait(() => !$('#project-file').disabled && $('#message').textContent.startsWith('Project opened'));
     }

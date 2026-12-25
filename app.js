@@ -1,14 +1,14 @@
-import { TH_PATTERNS } from './triphop.js?v=28e7b81';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=28e7b81';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, switchPattern, PATTERNS, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=28e7b81';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=28e7b81';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=28e7b81';
-import { MidiOutput } from './midi.js?v=28e7b81';
-import { loadKitSamples } from './kits.js?v=28e7b81';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=28e7b81';
-import { MidiClockSync } from './midi-clock.js?v=28e7b81';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=28e7b81';
-import { download, encodeMidi, encodeWav } from './files.js?v=28e7b81';
+import { TH_PATTERNS } from './triphop.js?v=e18144a';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=e18144a';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, switchPattern, clonePattern, PATTERNS, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=e18144a';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=e18144a';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=e18144a';
+import { MidiOutput } from './midi.js?v=e18144a';
+import { loadKitSamples } from './kits.js?v=e18144a';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=e18144a';
+import { MidiClockSync } from './midi-clock.js?v=e18144a';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=e18144a';
+import { download, encodeMidi, encodeWav } from './files.js?v=e18144a';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
@@ -51,7 +51,7 @@ function action(selector, event, handler) {
 // KIIN / Mix: every effect control lives in the shared Mix sheet. If it cannot load, inert controls keep the app running.
 let mixSheet = null, mixUi = null;
 try {
-  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=28e7b81');
+  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=e18144a');
   mixSheet = mixUi.createMixSheet('rhythm');
 } catch (error) {
   const hidden = document.createElement('div');
@@ -1361,8 +1361,61 @@ function selectPattern(index) {
     refreshPatternBoxes();
   } else apply();
 }
-document.querySelectorAll('.pattern-box').forEach((box, index) => action(box, 'click', () => selectPattern(index)));
+// Right-align the last pattern box with the grid's right edge (the boxes carry a 4px margin).
+function alignPatterns() {
+  const group = $('.pattern-switch'), lane = document.querySelector('.track > :nth-child(2), .ruler > :nth-child(2)');
+  if (!group || !lane) return;
+  group.style.setProperty('--pattern-shift', '0px');
+  const controls = group.parentElement.getBoundingClientRect(), box = group.getBoundingClientRect();
+  const wrapped = box.top > $('#note-select').getBoundingClientRect().bottom || box.bottom < $('#note-select').getBoundingClientRect().top;
+  const shift = wrapped ? 0 : Math.max(0, $('#note-select').getBoundingClientRect().left - 8 - 4 - lane.getBoundingClientRect().right);
+  group.style.setProperty('--pattern-shift', `${shift || 0}px`);
+}
+window.addEventListener('resize', alignPatterns);
+document.querySelector('.sequencer-scroll')?.addEventListener('scroll', alignPatterns, { passive: true });
+requestAnimationFrame(alignPatterns);
+let cloneMenu = null;
+function closeCloneMenu() { cloneMenu?.remove(); cloneMenu = null; }
+function openCloneMenu(from) {
+  closeCloneMenu();
+  const anchor = document.querySelectorAll('.pattern-box')[from].getBoundingClientRect();
+  const menu = document.createElement('div'); menu.className = 'pattern-clone'; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Clone to');
+  menu.append(Object.assign(document.createElement('span'), { textContent: 'Clone to' }));
+  for (let to = 0; to < PATTERNS; to++) {
+    if (to === from) continue;
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: String(to + 1) });
+    button.setAttribute('aria-label', `Pattern ${to + 1}`);
+    button.addEventListener('click', () => {
+      closeCloneMenu(); cancelNoteHold(); closeNoteMenu(false); finishNoteGesture(null, true); finishSelectionDrag();
+      if (clonePattern(state, from, to) && to === state.pattern) { engine.refreshPattern(new Set(state.tracks.map(track => track.id))); resetZoom(); }
+      refresh();
+    });
+    menu.append(button);
+  }
+  document.body.append(menu); cloneMenu = menu;
+  const box = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(innerWidth - box.width - 8, anchor.left + anchor.width / 2 - box.width / 2))}px`;
+  menu.style.top = `${Math.max(8, anchor.top - box.height - 10)}px`;
+  menu.querySelector('button')?.focus({ preventScroll: true });
+}
+document.addEventListener('pointerdown', event => { if (cloneMenu && !cloneMenu.contains(event.target)) closeCloneMenu(); }, true);
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && cloneMenu) { event.preventDefault(); closeCloneMenu(); } });
+document.querySelectorAll('.pattern-box').forEach((box, index) => {
+  let timer = 0, origin = null, held = false;
+  const cancel = () => { clearTimeout(timer); timer = 0; origin = null; };
+  box.addEventListener('pointerdown', event => {
+    if (event.button) return;
+    held = false; cancel(); origin = { x: event.clientX, y: event.clientY };
+    timer = setTimeout(() => { cancel(); held = true; openCloneMenu(index); }, 500);
+  });
+  box.addEventListener('pointermove', event => { if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) cancel(); });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) box.addEventListener(type, cancel);
+  box.addEventListener('contextmenu', event => event.preventDefault());
+  box.addEventListener('click', event => { if (held) { held = false; event.preventDefault(); event.stopImmediatePropagation(); return; } }, true);
+  action(box, 'click', () => selectPattern(index));
+});
 function refresh() {
+  requestAnimationFrame(alignPatterns);
   refreshPatternBoxes();
   document.documentElement.style.setProperty('--grid-steps', state.grid);
   if (zoom < 1) { zoom = Math.max(zoom, zoomMin()); applyZoom(); }
@@ -1568,7 +1621,7 @@ for (const type of ['touchend', 'touchcancel']) scroller.addEventListener(type, 
 // KIIN / Mix button and live link to a Mix tab
 action('#open-mix', 'click', event => mixSheet?.open(event.currentTarget));
 $('#open-mix').hidden = !mixSheet;
-if (mixSheet) import('./shared/mixer-ui/link.js?v=28e7b81').then(({ createAppLink }) => {
+if (mixSheet) import('./shared/mixer-ui/link.js?v=e18144a').then(({ createAppLink }) => {
   const link = createAppLink({ app: 'rhythm', getValues: () => ({ ...mixSheet.mix.values() }), apply: (key, value) => mixUi.applyControl(mixSheet.mix, key, value) });
   for (const type of ['input', 'change']) mixSheet.root.addEventListener(type, () => link.announce());
 }).catch(() => {});
@@ -1710,6 +1763,7 @@ action('#project-file', 'change', async event => {
     const raw = JSON.parse(await file.text());
     const rerouted = raw?.state?.tracks?.some(track => track.output && track.output !== 'global');
     const next = validateProject(raw);
+    if (!window.__keepProjectLock) setLocked(next, true); // bars are always locked; tests set the flag to exercise unlocked states
     const samples = new Map();
     notify('Opening project and decoding its custom sounds...');
     for (const track of next.tracks) if (track.sample) samples.set(track.id, await engine.decode(dataBytes(track.sample.data)));

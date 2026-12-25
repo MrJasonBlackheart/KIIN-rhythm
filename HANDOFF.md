@@ -235,3 +235,9 @@ Zoom now goes below 1 (min 1/longest loop). Below 1 the lanes show a read-only o
 - v10 and older load as pattern 1 with patterns 2-4 empty; v11 is additive. Undo snapshots include patterns.
 - Switching: immediate when stopped; while playing `engine.queueSwitch` applies it exactly on the next loop boundary (longest loop), so nothing is cut mid-bar. Clicking the pending or active box cancels; stopping applies a pending switch.
 - Rule from the owner: never add instructional text unless asked.
+
+## Pattern clone, lock and randomize changes
+- Long-press (500 ms, touch or mouse) a pattern box to open a "Clone to" popup (`openCloneMenu` in app.js) listing the other patterns; choosing one runs `clonePattern(state, from, to)` (core.js), overwriting the target. Undo covers it through the history fingerprint.
+- `#randomize` and `#lock` are `hidden` in index.html (code, MIDI-learn targets and tests intact). To restore Randomize, remove its `hidden` attribute.
+- Bars are always locked: opening a project calls `setLocked(next, true)` (aligns bars to the first track). `window.__keepProjectLock` is a test-only escape hatch.
+- The pattern group is right-aligned to the grid edge by `alignPatterns()` (sets `--pattern-shift`); it stays left on wrapped (mobile) layouts.

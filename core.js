@@ -1,6 +1,6 @@
-import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=28e7b81';
-import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=28e7b81';
-export { STYLES } from './patterns.js?v=28e7b81';
+import { TH_PATTERNS, ROLES, LAID_BACK_MS, FILL_ROLES, FILL_LIMITS, builtinFills } from './triphop.js?v=e18144a';
+import { STYLES, createStylePhrase, generateStyleBar, starterVelocity } from './patterns.js?v=e18144a';
+export { STYLES } from './patterns.js?v=e18144a';
 
 export const STEPS = 16;
 export const MAX_BARS = 16;
@@ -174,12 +174,27 @@ export function switchPattern(state, index) {
   const bars = state.locked ? Object.values(next || {})[0]?.bars ?? 1 : 1;
   for (const track of state.tracks) Object.assign(track, next?.[track.id] ? structuredClone(next[track.id]) : emptyPatternData(next?.[track.id]?.bars ?? bars));
   state.pattern = index;
+  if (state.locked && state.tracks.some(track => track.bars !== state.tracks[0].bars)) setLength(state, 0, state.tracks[0].bars);
+  return true;
+}
+
+// Copies pattern `from` over pattern `to` (either may be the active one).
+export function clonePattern(state, from, to) {
+  for (const index of [from, to]) if (!Number.isInteger(index) || index < 0 || index >= PATTERNS) throw new RangeError(`Choose a pattern from 1 to ${PATTERNS}.`);
+  state.patterns ||= Array(PATTERNS).fill(null);
+  state.pattern ??= 0;
+  if (from === to) return false;
+  const source = from === state.pattern ? Object.fromEntries(state.tracks.map(track => [track.id, patternData(track)])) : structuredClone(state.patterns[from]);
+  if (to === state.pattern) {
+    for (const track of state.tracks) Object.assign(track, source?.[track.id] ? structuredClone(source[track.id]) : emptyPatternData(1));
+    if (state.locked && state.tracks.some(track => track.bars !== state.tracks[0].bars)) setLength(state, 0, state.tracks[0].bars);
+  } else state.patterns[to] = source;
   return true;
 }
 
 export function setLocked(state, locked) {
   state.locked = Boolean(locked);
-  if (state.locked) setLength(state, 0, state.tracks[0].bars);
+  if (state.locked && state.tracks.some(track => track.bars !== state.tracks[0].bars)) setLength(state, 0, state.tracks[0].bars);
 }
 
 export function positionAt(track, tick) {

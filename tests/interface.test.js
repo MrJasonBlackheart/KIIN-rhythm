@@ -1,5 +1,5 @@
-import { createState, projectJSON } from '../core.js?v=28e7b81';
-import { MidiOutput } from '../midi.js?v=28e7b81';
+import { createState, projectJSON } from '../core.js?v=e18144a';
+import { MidiOutput } from '../midi.js?v=e18144a';
 
 export async function runInterfaceTests(frame) {
   const win = frame.contentWindow, doc = win.document, results = [];

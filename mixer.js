@@ -1,7 +1,7 @@
 // Suite mixer for Rhythm: per-track strips feeding the shared KIIN engine (shared reverb and delay returns).
 // The engine is optional. Rhythm served on its own has no ../shared, so loading fails and audio.js keeps its
 // original per-track convolver/delay path. Live playback and offline export both build the graph here.
-import { DEFAULT_EFFECTS, effectAmount } from './core.js?v=28e7b81';
+import { DEFAULT_EFFECTS, effectAmount } from './core.js?v=e18144a';
 
 // Engine inputs: 0 = reverb send bus, 1 = delay send bus, 2.. = one dry strip per track.
 const REVERB_INPUT = 0, DELAY_INPUT = 1, FIRST_STRIP = 2;
@@ -34,8 +34,8 @@ const SEND_INPUTS = [
 export async function createMixerEffects(context, output, settings = DEFAULT_EFFECTS, { loadEngine } = {}) {
   let createEngine;
   try {
-    createEngine = loadEngine || (await import('./shared/engine-web/client.js?v=28e7b81')).createEngine;
-    reverbParams = (await import('./shared/mixer/reverb-map.js?v=28e7b81')).reverbEngineParams;
+    createEngine = loadEngine || (await import('./shared/engine-web/client.js?v=e18144a')).createEngine;
+    reverbParams = (await import('./shared/mixer/reverb-map.js?v=e18144a')).reverbEngineParams;
   } catch { return null; }
   let engine;
   try {

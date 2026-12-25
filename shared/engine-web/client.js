@@ -8,8 +8,8 @@ const version = new URL(import.meta.url).search;
 const assetUrl = (name) => new URL(name, import.meta.url).href.split('?')[0] + version;
 
 export const MAX_INPUTS = 64;
-export { PARAMS, PARAM_INDEX, REVERB_MODES, noteMs } from '../mixer/params.js?v=28e7b81';
-import { PARAM_INDEX } from '../mixer/params.js?v=28e7b81';
+export { PARAMS, PARAM_INDEX, REVERB_MODES, noteMs } from '../mixer/params.js?v=e18144a';
+import { PARAM_INDEX } from '../mixer/params.js?v=e18144a';
 
 export async function createEngine(context, { inputs = MAX_INPUTS, params = {}, inputParams = [] } = {}) {
   const [wasmBytes] = await Promise.all([

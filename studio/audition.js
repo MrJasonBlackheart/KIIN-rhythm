@@ -1,10 +1,10 @@
-import { createEngine, PARAMS, PARAM_INDEX, noteMs } from '../shared/engine-web/client.js?v=28e7b81';
-import { REVERB_PRESETS, DELAY_PRESETS, presetValues } from '../shared/mixer/presets.js?v=28e7b81';
-import { createEffects as createRhythmEffects } from '../audio.js?v=28e7b81';
-import { DEFAULT_EFFECTS as RHYTHM_DEFAULTS } from '../core.js?v=28e7b81';
-import { createEffects as createHarmonyEffects } from './legacy-harmony-effects.js?v=28e7b81';
-import { DEFAULT_EFFECTS as HARMONY_DEFAULTS } from '../harmony/core.js?v=28e7b81';
-import { SOURCES } from './dry-sources.js?v=28e7b81';
+import { createEngine, PARAMS, PARAM_INDEX, noteMs } from '../shared/engine-web/client.js?v=e18144a';
+import { REVERB_PRESETS, DELAY_PRESETS, presetValues } from '../shared/mixer/presets.js?v=e18144a';
+import { createEffects as createRhythmEffects } from '../audio.js?v=e18144a';
+import { DEFAULT_EFFECTS as RHYTHM_DEFAULTS } from '../core.js?v=e18144a';
+import { createEffects as createHarmonyEffects } from './legacy-harmony-effects.js?v=e18144a';
+import { DEFAULT_EFFECTS as HARMONY_DEFAULTS } from '../harmony/core.js?v=e18144a';
+import { SOURCES } from './dry-sources.js?v=e18144a';
 
 const $ = (id) => document.getElementById(id);
 const byId = Object.fromEntries(PARAMS.map((p) => [p.id, p]));

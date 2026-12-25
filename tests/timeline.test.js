@@ -106,7 +106,7 @@ export async function runTimelineTests(frame) {
     keyboardEdge.focus();
     keyboardEdge.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
     edited = (await snapshot()).tracks[0].notes.find(note => note.id === 'grid-a');
-    const { soundDuration } = await import('../audio.js?v=28e7b81');
+    const { soundDuration } = await import('../audio.js?v=e18144a');
     check('Keyboard-accessible edge sliders resize to the grid without exceeding source sound',
       keyboardEdge.getAttribute('role') === 'slider' && near(edited.duration, soundDuration(moved.tracks[0], { ...edited, duration: 1.5 }, moved.tempo, moved.kit)));
     keyboardEdge.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
@@ -201,7 +201,7 @@ export async function runTimelineTests(frame) {
     $('#close-note').click(); row(0).querySelector('.voice-name').click();
     const context = new win.OfflineAudioContext(1, 9600, 48000), sample = context.createBuffer(1, 9600, 48000);
     sample.getChannelData(0).fill(0.25, 0, 4800);
-    const { encodeWav } = await import('../files.js?v=28e7b81'), transfer = new win.DataTransfer();
+    const { encodeWav } = await import('../files.js?v=e18144a'), transfer = new win.DataTransfer();
     transfer.items.add(new win.File([encodeWav(sample)], 'short-with-silence.wav', { type: 'audio/wav' }));
     $('#sound-file').files = transfer.files; $('#sound-file').dispatchEvent(new win.Event('change', { bubbles: true }));
     await wait(() => !$('#sound-file').disabled && $('#message').textContent.startsWith('Loaded short-with-silence'));
@@ -232,7 +232,7 @@ export async function runTimelineTests(frame) {
       { id: 'groove-hidden', time: 12, duration: 0.5, velocity: 80, pitch: 36 },
     ];
     await open(groove);
-    const { eventsInRange } = await import('../core.js?v=28e7b81');
+    const { eventsInRange } = await import('../core.js?v=e18144a');
     const scheduledGeometry = async () => {
       const state = await snapshot(), track = state.tracks[0], start = track.editBar * 4;
       const bounds = row(0).querySelector('.time-lane').getBoundingClientRect();

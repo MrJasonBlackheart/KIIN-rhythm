@@ -649,3 +649,8 @@ button { -webkit-touch-callout: none; }
 .pattern-switch { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
 .pattern-label { font: 10px var(--mono); color: var(--ink); }
 .pattern-box { margin: 0 4px; flex: none; }
+#randomize[hidden], #lock[hidden] { display: none !important; }
+.pattern-switch { margin-right: var(--pattern-shift, 0px); }
+.pattern-clone { position: fixed; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--paper); box-shadow: var(--raise); font: 10px var(--mono); color: var(--ink); }
+.pattern-clone button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; font: 12px var(--mono); color: var(--ink); background: var(--paper); box-shadow: var(--raise); }
+.pattern-box { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
