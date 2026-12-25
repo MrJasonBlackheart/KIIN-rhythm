@@ -177,3 +177,9 @@ Preserve the compact original Bloom identity and current labels (Perform,
 Humaness, Color, Sequencer). Its visual references are not an affiliation or a
 copy of another company's product. No PR or redesign is implied by this transfer.
 The repository contains no separate LICENSE file; this package does not add one.
+
+## Track strips (Phase 4)
+- Each track has an optional `uuid`, `pan` (-1..1), `reverbSend` and `delaySend` (0..1); missing values are neutral (centre, 0) and v1 projects load unchanged. Invalid values are rejected.
+- `mixer.js`: every track strip is one shared-engine input (input gain, then StereoPanner, then engine). Dry stays identical to the direct path (null test in `tests/sound.test.js`).
+- Panic: the engine has no tail reset, so `clear()` swaps in a fresh engine and fades the old one out.
+- Tracks routed only to external MIDI show their strip sliders disabled with a note.

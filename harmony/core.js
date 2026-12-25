@@ -41,6 +41,7 @@ export function refreshFactorySounds(project) {
   return project;
 }
 let counter = 0;
+export const trackUuid = () => (globalThis.crypto?.randomUUID?.() ?? `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(-12)}`);
 export const uid = () => `${Date.now().toString(36)}-${counter++}`;
 export const wrap = (value, length) => ((value % length) + length) % length;
 export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -78,7 +79,7 @@ export function performanceStep(notes, mode, step, slop = 0, random = Math.rando
 }
 export function createTrack(index = 0) {
   return { id: uid(), name: `Track ${String(index + 1).padStart(2, '0')}`, channel: index + 1, route: 'internal',
-    preset: 0, synth: { ...PRESETS[0] }, bars: 4, mute: false, volume: .65, notes: [],
+    uuid: trackUuid(), preset: 0, synth: { ...PRESETS[0] }, bars: 4, mute: false, volume: .65, notes: [],
     role: 'chord', register: 0, pattern: createPattern() };
 }
 export function addTrack(project) {
@@ -175,7 +176,7 @@ export function upgradeMusic(project) {
   project.progression ??= createProgression(!project.guide.enabled && !project.tracks.some(t => t.notes.length || t.pattern?.enabled));
   if (project.progression.beats !== undefined) project.progression = createProgression(project.progression.enabled, project.progression.beats);
   project.progression.clips.sort((a, b) => a.start - b.start);
-  for (const t of project.tracks) { t.role ??= 'chord'; t.register ??= 0; t.pattern ??= createPattern(); }
+  for (const t of project.tracks) { t.role ??= 'chord'; t.register ??= 0; t.pattern ??= createPattern(); t.uuid ??= trackUuid(); }
   return project;
 }
 export function validateChord(value) {
@@ -318,7 +319,7 @@ export function validateProject(value) {
         !Number.isFinite(c.slop) || c.slop < 0 || c.slop > 100 || ![.25, .5, 1].includes(c.grid) ||
         ['keyMode', 'loop', 'overdub', 'countIn'].some(k => typeof c[k] !== 'boolean')) fail();
   }
-  const ids = new Set();
+  const ids = new Set(), uuids = new Set();
   for (const t of value.tracks) {
     if (!t || typeof t.id !== 'string' || ids.has(t.id) || typeof t.name !== 'string' || t.name.length > 80 ||
         !Number.isInteger(t.channel) || t.channel < 1 || t.channel > 16 ||
@@ -326,6 +327,11 @@ export function validateProject(value) {
         !Number.isInteger(t.preset) || !PRESETS[t.preset] || typeof t.mute !== 'boolean' ||
         !Number.isFinite(t.volume) || t.volume < 0 || t.volume > 1 || !Array.isArray(t.notes) || t.notes.length > 10000) fail();
     ids.add(t.id);
+    // Optional mixer-strip fields (absent in older projects: centre pan, sends at full, as before).
+    if (t.uuid !== undefined && (typeof t.uuid !== 'string' || !/^[0-9a-f-]{8,64}$/i.test(t.uuid) || uuids.has(t.uuid))) fail();
+    if (t.uuid) uuids.add(t.uuid);
+    if (t.pan !== undefined && (!Number.isFinite(t.pan) || t.pan < -1 || t.pan > 1)) fail();
+    for (const k of ['reverbSend', 'delaySend']) if (t[k] !== undefined && (!Number.isFinite(t[k]) || t[k] < 0 || t[k] > 1)) fail();
     if (t.role !== undefined && !['chord', 'melody', 'bass'].includes(t.role)) fail();
     if (t.register !== undefined && (!Number.isInteger(t.register) || t.register < -1 || t.register > 1)) fail();
     if (t.pattern !== undefined) {

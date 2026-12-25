@@ -226,3 +226,6 @@ Per-row loop-length and view-bar menus were replaced by a 2 x 8 grid of `.bar-sq
 - `studio/mix.html` is the same panel in a separate tab, linked live over BroadcastChannel (`shared/mixer-ui/link.js`). Effects stay stored per project (`state.effects`, with optional `reverbPreset`; `reverbType` may be `hall`).
 - Rhythm-served-alone no longer works; serve the repo root. Git tag `pre-mix-effects-removal` marks the last build with the Effects tab.
 - Native-port notes: the mixer UI is DOM-only; the engine (`shared/engine`) is C++17 and ports as-is; `mixer.js`/`reverb-map.js` hold the param mapping.
+
+## Grid zoom-out overview
+Zoom now goes below 1 (min 1/longest loop). Below 1 the lanes show a read-only overview of every bar (`.zoomed-out`, `renderOverview` in app.js); tapping a bar views it and returns to zoom 1. Edit at zoom >= 1.

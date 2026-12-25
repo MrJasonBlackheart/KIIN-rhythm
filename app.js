@@ -1,20 +1,21 @@
-import { TH_PATTERNS } from './triphop.js?v=34765cb';
-import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=34765cb';
-import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=34765cb';
-import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=34765cb';
-import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=34765cb';
-import { MidiOutput } from './midi.js?v=34765cb';
-import { loadKitSamples } from './kits.js?v=34765cb';
-import { MidiLearn, describeMessage } from './midi-learn.js?v=34765cb';
-import { MidiClockSync } from './midi-clock.js?v=34765cb';
-import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=34765cb';
-import { download, encodeMidi, encodeWav } from './files.js?v=34765cb';
+import { TH_PATTERNS } from './triphop.js?v=c6a31e9';
+import { createMeterState, stepMeter, dbToFraction, METER_HOT, METER_FLOOR } from './meter.js?v=c6a31e9';
+import { AUTOMATION_PARAMS, trackParam, writeAutomation, clearAutomation, hasAutomation, midiTargets, EFFECT_SLIDERS, createState, VOICES, addTrack, removeTrack, renameTrack, trackName, voiceOf, isExtraTrack, MAX_TRACKS, STEPS, MAX_BARS, MAX_DURATION, STYLES, setLength, setLocked, positionAt, randomize, applyTripHopPattern, MICRO_MS, notesInBar, makeNote, setNoteTime, setGrid, gridInterval, selectionUnits, resizeNote, selectNote, selectBar, setStepSelection, selectedInBar, noteStep, selectionCount, isTrackAudible, validateProject, projectJSON, ensureTrackUuids, renderedNoteTime, uid, fillLibrary, ensureFillTracks } from './core.js?v=c6a31e9';
+import { FILL_ROLES, FILL_LIMITS } from './triphop.js?v=c6a31e9';
+import { DrumEngine, soundDuration, soundLengths } from './audio.js?v=c6a31e9';
+import { MidiOutput } from './midi.js?v=c6a31e9';
+import { loadKitSamples } from './kits.js?v=c6a31e9';
+import { MidiLearn, describeMessage } from './midi-learn.js?v=c6a31e9';
+import { MidiClockSync } from './midi-clock.js?v=c6a31e9';
+import { onLongPress, onDoubleTap, unlockAudioOnFirstGesture } from './input.js?v=c6a31e9';
+import { download, encodeMidi, encodeWav } from './files.js?v=c6a31e9';
 
 let state = createState(Math.random, { blank: true });
 const $ = selector => document.querySelector(selector);
 const play = $('#play');
 const rows = [];
 let selecting = false;
+let zoom = 1;
 let currentTick = null;
 let starting = false;
 let editorIndex = 0;
@@ -50,7 +51,7 @@ function action(selector, event, handler) {
 // KIIN / Mix: every effect control lives in the shared Mix sheet. If it cannot load, inert controls keep the app running.
 let mixSheet = null, mixUi = null;
 try {
-  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=34765cb');
+  mixUi = await import('./shared/mixer-ui/mix-ui.js?v=c6a31e9');
   mixSheet = mixUi.createMixSheet('rhythm');
 } catch (error) {
   const hidden = document.createElement('div');
@@ -1337,6 +1338,7 @@ function refreshEditor() {
 }
 function refresh() {
   document.documentElement.style.setProperty('--grid-steps', state.grid);
+  if (zoom < 1) { zoom = Math.max(zoom, zoomMin()); applyZoom(); }
   state.tracks.forEach((track, index) => {
     if (rows[index].steps.length !== state.grid) rebuildGrid(index);
     refreshBarSquares(index);
@@ -1454,22 +1456,67 @@ action('#grid', 'change', event => {
 action('#snap', 'change', event => { state.snap = event.target.checked; });
 
 // View zoom: one shared zoom for every lane; the visible column width never changes, the sequencer scrolls instead.
-const ZOOM_MIN = 1, ZOOM_MAX = 16, LANE_GUTTER = 260.8;
-let zoom = 1;
+// Zoom 1 shows the viewed bar. Below 1 the lanes become a read-only overview of all bars (down to 1/longest loop,
+// where every bar fits the visible width); tapping a bar in the overview views that bar again at zoom 1.
+const ZOOM_MAX = 16, LANE_GUTTER = 260.8;
 const scroller = $('.sequencer-scroll');
+const overviewBars = () => Math.max(1, ...state.tracks.map(track => track.bars));
+const zoomMin = () => 1 / overviewBars();
+function applyZoom() {
+  const sequencer = $('.sequencer');
+  const overview = zoom < 1;
+  sequencer.classList.toggle('zoomed-out', overview);
+  sequencer.style.setProperty('--zoom', String(overview ? Math.max(1, overviewBars() * zoom) : zoom));
+  if (overview) renderOverview();
+}
+function renderOverview() {
+  const total = overviewBars();
+  state.tracks.forEach((track, index) => {
+    const row = rows[index];
+    let layer = row.timeline.querySelector('.overview');
+    if (!layer) {
+      layer = document.createElement('div'); layer.className = 'overview';
+      layer.addEventListener('click', event => {
+        const bounds = layer.getBoundingClientRect(), current = state.tracks.findIndex(item => item.id === track.id);
+        const bar = Math.min(overviewBars() - 1, Math.max(0, Math.floor((event.clientX - bounds.left) / bounds.width * overviewBars())));
+        if (current < 0 || bar >= state.tracks[current].bars) return;
+        const wasSelecting = selecting; selecting = false;
+        rows[current].barSquares[bar].click();
+        selecting = wasSelecting;
+        setZoom(1);
+      });
+      row.timeline.append(layer);
+    }
+    layer.replaceChildren();
+    for (let bar = 0; bar < total; bar++) {
+      const cell = document.createElement('div');
+      cell.className = `ov-bar${bar >= track.bars ? ' off' : ''}${bar === track.editBar ? ' viewed' : ''}`;
+      cell.style.left = `${bar / total * 100}%`; cell.style.width = `${100 / total}%`;
+      layer.append(cell);
+    }
+    for (const note of track.notes) {
+      const time = noteTime(track, note);
+      if (time >= track.bars * 4) continue;
+      const mark = document.createElement('div'); mark.className = 'ov-note';
+      mark.style.left = `${time / (total * 4) * 100}%`;
+      mark.style.width = `max(2px, ${Math.min(noteLength(track, note), track.bars * 4 - time) / (total * 4) * 100}%)`;
+      layer.append(mark);
+    }
+  });
+}
 function setZoom(next, clientX) {
-  const value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
+  const value = Math.min(ZOOM_MAX, Math.max(zoomMin(), next));
   if (Math.abs(value - zoom) < 0.001) return;
   const box = scroller.getBoundingClientRect(), lane = rows[0]?.timeline.getBoundingClientRect();
   const anchor = clientX === undefined ? box.left + box.width / 2 : clientX;
   const fraction = lane && lane.width ? (anchor - lane.left) / lane.width : 0;
   zoom = value;
-  $('.sequencer').style.setProperty('--zoom', String(zoom));
+  applyZoom();
   const fresh = rows[0]?.timeline.getBoundingClientRect();
   if (fresh && lane) scroller.scrollLeft += fresh.left + fraction * fresh.width - anchor;
-  if (zoom === 1) scroller.scrollLeft = 0;
+  if (zoom <= 1 && $('.sequencer').style.getPropertyValue('--zoom') === '1') scroller.scrollLeft = 0;
 }
-function resetZoom() { zoom = 1; $('.sequencer').style.setProperty('--zoom', '1'); scroller.scrollLeft = 0; }
+function resetZoom() { zoom = 1; applyZoom(); scroller.scrollLeft = 0; }
 scroller.addEventListener('wheel', event => {
   if (!event.ctrlKey) return;
   event.preventDefault();
@@ -1494,7 +1541,7 @@ for (const type of ['touchend', 'touchcancel']) scroller.addEventListener(type, 
 // KIIN / Mix button and live link to a Mix tab
 action('#open-mix', 'click', event => mixSheet?.open(event.currentTarget));
 $('#open-mix').hidden = !mixSheet;
-if (mixSheet) import('./shared/mixer-ui/link.js?v=34765cb').then(({ createAppLink }) => {
+if (mixSheet) import('./shared/mixer-ui/link.js?v=c6a31e9').then(({ createAppLink }) => {
   const link = createAppLink({ app: 'rhythm', getValues: () => ({ ...mixSheet.mix.values() }), apply: (key, value) => mixUi.applyControl(mixSheet.mix, key, value) });
   for (const type of ['input', 'change']) mixSheet.root.addEventListener(type, () => link.announce());
 }).catch(() => {});

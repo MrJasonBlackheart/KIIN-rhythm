@@ -1,11 +1,11 @@
 import { ROOTS, PRESETS, uid, wrap, clamp, chord, performanceStep, createProject, addTrack, removeTrack,
   putNote, deleteNote, recordNote, loopOccurrences, validateProject, refreshFactorySounds, DEFAULT_CONTROLS, DEFAULT_EFFECTS,
   upgradeMusic, validateChord, followerPitch, guideAt, bankStepAt, bankClipAt, progressionLength, validateProgression,
-  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=34765cb';
-import { SoundEngine } from './audio.js?v=34765cb';
-import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=34765cb';
-import { createAppLink } from '../shared/mixer-ui/link.js?v=34765cb';
-import { parseMidi, exportMidi } from './midi-file.js?v=34765cb';
+  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=c6a31e9';
+import { SoundEngine } from './audio.js?v=c6a31e9';
+import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=c6a31e9';
+import { createAppLink } from '../shared/mixer-ui/link.js?v=c6a31e9';
+import { parseMidi, exportMidi } from './midi-file.js?v=c6a31e9';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'bloom-project-v1';
@@ -102,7 +102,7 @@ function renderTracks() {
         e.stopPropagation();
         if (project.tracks.length === 1) { status('Keep at least one track.'); return; }
         if (recording?.trackId === t.id) finishRecording();
-        quiet(t); removeTrack(project, t.id);
+        quiet(t); removeTrack(project, t.id); engine.removeTrack(t);
         if (armed === t.id) armed = project.tracks[0].id;
         if (selected === t.id) selected = project.tracks[0].id;
         save(); renderAll();
@@ -119,7 +119,7 @@ function renderTracks() {
     for (const [v, text] of [['internal', 'Internal'], ['external', 'MIDI'], ['both', 'Both']]) route.append(option(v, text));
     route.value = t.route;
     route.onchange = () => {
-      quiet(t); t.route = route.value; save();
+      quiet(t); t.route = route.value; save(); if (t.id === selected) renderSound();
       if (t.route !== 'internal' && !engine.output) status('No MIDI output selected. Connect a MIDI device; choose Both to retain internal sound.');
     };
     routing.onclick = e => e.stopPropagation();
@@ -418,6 +418,26 @@ function renderSound() {
     input.oninput = () => { track().synth[key] = +input.value; output.textContent = format(input.value); save(); };
     label.append(output, input); $('synth-controls').append(label);
   }
+  // Mixer strip: pan and the shared-effect sends, stored on the track (optional fields; defaults centre / full).
+  const external = track().route === 'external';
+  const strip = [
+    ['pan', 'PAN', -1, 1, .01, 0, v => (+v === 0 ? 'C' : `${Math.round(Math.abs(v) * 100)}${v < 0 ? 'L' : 'R'}`)],
+    ['reverbSend', 'REVERB SEND', 0, 1, .01, 1, v => `${Math.round(v * 100)}%`],
+    ['delaySend', 'DELAY SEND', 0, 1, .01, 1, v => `${Math.round(v * 100)}%`],
+  ];
+  const note = document.createElement('p'); note.className = 'strip-note';
+  note.textContent = external ? 'MIDI only: this track makes no internal sound, so pan and sends have no effect. Use Internal or Both.' : '';
+  note.hidden = !external; $('synth-controls').append(note);
+  for (const [key, name, min, max, step, neutral, format] of strip) {
+    const label = document.createElement('label'); label.textContent = name;
+    const value = track()[key] ?? neutral;
+    const output = document.createElement('output'); output.textContent = format(value);
+    const input = document.createElement('input'); input.type = 'range'; input.min = min; input.max = max; input.step = step;
+    input.value = value; input.disabled = external; input.dataset.strip = key; input.setAttribute('aria-label', name);
+    input.oninput = () => { track()[key] = +input.value; output.textContent = format(input.value); engine.setTrackMix(track()); save(); };
+    input.ondblclick = () => { input.value = neutral; input.oninput(); };
+    label.append(output, input); $('synth-controls').append(label);
+  }
 }
 function updateHarmony() {
   document.querySelectorAll('#qualities button').forEach(b => {
@@ -546,6 +566,7 @@ function releaseRoot(id) {
   const h = held.get(id);
   if (h) { releaseVoices(h); held.delete(id); if (h.kind !== 'follower') refreshGuide(true); updateHarmony(); renderFollowers(); if (recording?.dirty) renderRoll(); }
 }
+function dropStrips() { for (const t of project.tracks) engine.removeTrack(t); }
 function quiet(t = track()) {
   cancelAuto(t.id);
   for (const [id, h] of held) if (h.trackId === t.id) {
@@ -1043,7 +1064,7 @@ $('import-file').onchange = async () => {
   try {
     if (file.size > 10 * 1024 * 1024) throw new Error('Project file exceeds 10 MB.');
     const next = upgradeMusic(refreshFactorySounds(validateProject(JSON.parse(await file.text()))));
-    stopTransport(); project = next; selected = project.tracks[0].id; armed = selected; selectedNote = null;
+    stopTransport(); dropStrips(); project = next; selected = project.tracks[0].id; armed = selected; selectedNote = null;
     restoreControls();
     const browserSaved = save();
     renderAll(); updateHarmony();
@@ -1128,7 +1149,7 @@ function applyMidi(replace) {
     const tempo = $('midi-use-tempo').checked ? pendingMidi.tempo : project.tempo;
     const next = { ...project, tempo, tracks: replace ? tracks : [...project.tracks, ...tracks] };
     validateProject(next);
-    stopTransport(); project = next; selected = tracks[0].id; armed = selected; selectedNote = null;
+    stopTransport(); if (replace) dropStrips(); project = next; selected = tracks[0].id; armed = selected; selectedNote = null;
     const browserSaved = save(); renderAll(); updateHarmony(); $('midi-preview').close();
     status(`MIDI tracks ${replace ? 'replaced' : 'added'} with editable notes.${browserSaved ? ' Saved in this browser.' : ' Browser autosave failed; use Save for a project file.'}`);
   } catch (error) { $('midi-error').textContent = error.message; }

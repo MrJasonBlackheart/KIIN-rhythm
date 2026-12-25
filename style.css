@@ -639,3 +639,12 @@ input[type="range"]::-moz-range-thumb, #master::-moz-range-thumb, #swing::-moz-r
 /* Touch: no sticky grey boxes; hover styling only on real hover devices */
 * { -webkit-tap-highlight-color: transparent; }
 button { -webkit-touch-callout: none; }
+
+/* Zoomed-out overview: every bar of every loop in one read-only view; tap a bar to view it. */
+.overview { position: absolute; inset: 0; display: none; touch-action: pan-x pan-y; cursor: pointer; z-index: 3; }
+.sequencer.zoomed-out .overview { display: block; }
+.sequencer.zoomed-out .step, .sequencer.zoomed-out .note-layer, .sequencer.zoomed-out .playhead { visibility: hidden; pointer-events: none; }
+.ov-bar { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); box-sizing: border-box; }
+.ov-bar.off { background: #25292710; }
+.ov-bar.viewed { background: #f2633a14; box-shadow: inset 0 0 0 1px var(--orange); }
+.ov-note { position: absolute; top: 34%; height: 32%; border-radius: 2px; background: #252a27; }

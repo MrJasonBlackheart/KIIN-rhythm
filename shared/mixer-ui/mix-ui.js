@@ -1,7 +1,7 @@
 // KIIN / Mix effects panel: one UI for Rhythm, Harmony and the standalone Mix page.
 // Controls carry stable keys (data-mix-key). Rhythm keeps its original element ids and Harmony its
 // data-effect attributes, so each app wires the controls exactly as it always did.
-import { REVERB_TYPES, presetsFor, presetSettings } from '../mixer/reverb-map.js?v=34765cb';
+import { REVERB_TYPES, presetsFor, presetSettings } from '../mixer/reverb-map.js?v=c6a31e9';
 
 const version = new URL(import.meta.url).search;
 const assetUrl = (name) => new URL(name, import.meta.url).href.split('?')[0] + version;

@@ -1,6 +1,6 @@
-import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=34765cb';
-import { createInstrumentVoice, createMaster } from './voices.js?v=34765cb';
-import { createMixer } from './mixer.js?v=34765cb';
+import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=c6a31e9';
+import { createInstrumentVoice, createMaster } from './voices.js?v=c6a31e9';
+import { createMixer } from './mixer.js?v=c6a31e9';
 
 export class SoundEngine {
   constructor(onStatus) {
@@ -42,6 +42,9 @@ export class SoundEngine {
     this.effectSettings = { ...validateEffects(settings) };
     this.effects?.update(this.effectSettings);
   }
+  // Live edit of a track's pan and sends from its stored fields.
+  setTrackMix(track) { this.effects?.setStrip(track); }
+  removeTrack(track) { this.effects?.removeStrip(track); }
   note(track, pitch, time, duration = Infinity, velocity = 90) {
     const id = uid();
     const snapshot = { ...track, synth: { ...track.synth } };
@@ -76,7 +79,7 @@ export class SoundEngine {
     const voice = { track: e.track, pitch: e.pitch, start: e.time };
     if (e.track.route !== 'external') {
       voice.sound = createInstrumentVoice(this.context, e.track, e.pitch, e.velocity,
-        Math.max(e.time, this.now), this.effects?.input || this.master, () => this.audioVoices.delete(voice));
+        Math.max(e.time, this.now), this.effects ? this.effects.strip(e.track) : this.master, () => this.audioVoices.delete(voice));
       this.audioVoices.add(voice);
     }
     if (e.track.route !== 'internal' && this.output) {
