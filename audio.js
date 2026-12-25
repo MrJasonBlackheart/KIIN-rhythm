@@ -1,7 +1,7 @@
-import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=e18144a';
-import { midiMessages } from './files.js?v=e18144a';
-import { createMixerEffects } from './mixer.js?v=e18144a';
-import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=e18144a';
+import { DEFAULT_EFFECTS, taper, trackParam, effectAmount, eventsInRange, planEvents, planSource, isTrackAudible, renderedNoteTime, voiceOf } from './core.js?v=980d7b2';
+import { midiMessages } from './files.js?v=980d7b2';
+import { createMixerEffects, suiteHost } from './mixer.js?v=980d7b2';
+import { getKitBuffer, getKitDuration, getVinylBuffer, prepareKits, loadKitSamples, loadSurface } from './kits.js?v=980d7b2';
 
 const sampleEnds = new WeakMap();
 export function soundDuration(track, note, tempo, globalKit, sample) {
@@ -407,7 +407,7 @@ export class DrumEngine {
     const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AudioContext) throw new Error('This browser does not support Web Audio. Try a current browser.');
     if (!this.context) {
-      this.context = new AudioContext();
+      this.context = suiteHost()?.getContext() || new AudioContext();
       this.master = createOutput(this.context, this.state.master, this.state.effects, false);
       this.noise = createNoise(this.context);
       this.context.onstatechange = () => {
@@ -439,6 +439,16 @@ export class DrumEngine {
     this.timer = setInterval(() => this.schedule(), 25);
     this.animate();
     return true;
+  }
+
+  // Suite: get everything loaded and wired so a shared start time can be honoured.
+  async prepare() {
+    const context = this.ensureContext();
+    await context.resume();
+    await loadKitSamples();
+    if (this.state.effects.vinyl > 0) await loadSurface();
+    prepareKits(context);
+    await this.upgradeMixer(context);
   }
 
   // Switch to the shared reverb/delay engine once, before any scheduled playback. Falls back to the original effects.
@@ -525,7 +535,7 @@ export class DrumEngine {
     this.anchorBeat = 0;
     this.fromBeat = 0;
     this.fills = this.armedFills.splice(0).map(fill => ({ fill, start: 0 }));
-    this.anchorTime = (this.context?.currentTime || 0) + 0.045;
+    this.anchorTime = suiteHost()?.takeStart() ?? (this.context?.currentTime || 0) + 0.045;
     this.onPosition(null);
     if (this.running) this.schedule();
   }

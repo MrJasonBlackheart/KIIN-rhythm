@@ -1,0 +1,27 @@
+:root { --paper: #f2f1e9; --ink: #252a27; --orange: #f2633a; --raise: 4px 4px 9px rgba(37,42,39,.2), -4px -4px 9px rgba(255,255,255,.85); --sunk: inset 2px 2px 5px rgba(37,42,39,.2), inset -2px -2px 5px rgba(255,255,255,.85); }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 13px ui-monospace, Menlo, monospace; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: var(--raise); font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button[aria-pressed="true"], button[aria-selected="true"] { box-shadow: var(--sunk); }
+button svg { width: 22px; height: 22px; fill: currentColor; vertical-align: middle; }
+#play[aria-pressed="true"] { color: var(--orange); }
+.bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+.bpm { display: flex; align-items: center; gap: 6px; }
+.bpm input { width: 72px; height: 44px; border: 0; border-radius: 10px; background: var(--paper); box-shadow: var(--sunk); text-align: center; font: inherit; color: var(--ink); }
+#state { margin-left: auto; opacity: .7; }
+.tabs { display: flex; gap: 10px; padding: 6px 16px 10px; }
+.tabs button { padding: 0 18px; }
+main { position: relative; flex: 1; min-height: 0; }
+.pane { position: absolute; inset: 0; overflow: auto; visibility: visible; }
+.pane[aria-hidden="true"] { visibility: hidden; pointer-events: none; }
+.pane iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--paper); }
+#pane-mix { display: flex; flex-direction: column; }
+#pane-mix iframe { flex: 1; min-height: 480px; }
+.groups { display: grid; gap: 14px; padding: 8px 16px; }
+.group { padding: 10px 14px 12px; border-radius: 14px; box-shadow: var(--raise); }
+.group-head { display: flex; align-items: center; gap: 12px; }
+.group-head strong { width: 70px; }
+.group-head input[type=range] { flex: 1; min-height: 44px; accent-color: var(--orange); }
+.group-head output { width: 44px; text-align: right; }
+.group-tracks { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; opacity: .75; }

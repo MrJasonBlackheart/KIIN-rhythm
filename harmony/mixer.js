@@ -1,6 +1,11 @@
 // Harmony's effects now come from the shared KIIN engine (the same reverb and delay as Rhythm, edited in KIIN / Mix).
 // Voices feed `input`. Until the engine is ready, or if it cannot load, `input` plays straight to the master (dry, no effects).
-import { DEFAULT_EFFECTS } from './core.js?v=e18144a';
+import { DEFAULT_EFFECTS } from './core.js?v=980d7b2';
+
+// The suite page (KIIN-studio) owns one AudioContext and one engine and hosts this app in a frame.
+export function suiteHost() {
+  try { return window.parent !== window ? window.parent.__kiinHost || null : null; } catch { return null; }
+}
 
 // Every track strip is one engine input (a 16-track project uses 17 of the 64): dry + reverb send + delay send.
 const NEUTRAL_STRIP = { pan: 0, reverbSend: 1, delaySend: 1 };
@@ -119,8 +124,9 @@ export function createMixer(context, destination, initial = DEFAULT_EFFECTS, { l
   };
   const outs = new Map();
   async function build() {
-    const createEngine = loadEngine || (await import('../shared/engine-web/client.js?v=e18144a')).createEngine;
-    reverbParams = (await import('../shared/mixer/reverb-map.js?v=e18144a')).reverbEngineParams;
+    const host = suiteHost();
+    const createEngine = loadEngine || (host && context === host.context ? (ctx, options) => host.engineFor('harmony', options) : (await import('../shared/engine-web/client.js?v=980d7b2')).createEngine);
+    reverbParams = (await import('../shared/mixer/reverb-map.js?v=980d7b2')).reverbEngineParams;
     const made = await createEngine(context, { params: engineParams(settings) });
     const out = context.createGain();
     made.node.connect(out); out.connect(destination);

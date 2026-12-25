@@ -1,5 +1,5 @@
-import { TH_PATTERNS, TH_FILLS, validate, applyOp, clampToValid, generateTripHopBar, toVoiceBar } from '../triphop.js?v=e18144a';
-import { createState, applyTripHopPattern, randomize, voiceOf, makeNote, eventsInRange, renderedNoteTime, validateProject, projectJSON, fillLibrary, ensureFillTracks, fillTrack, addTrack } from '../core.js?v=e18144a';
+import { TH_PATTERNS, TH_FILLS, validate, applyOp, clampToValid, generateTripHopBar, toVoiceBar } from '../triphop.js?v=980d7b2';
+import { createState, applyTripHopPattern, randomize, voiceOf, makeNote, eventsInRange, renderedNoteTime, validateProject, projectJSON, fillLibrary, ensureFillTracks, fillTrack, addTrack } from '../core.js?v=980d7b2';
 
 export function runTripHopTests() {
   const results = [];

@@ -1,6 +1,6 @@
-import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=e18144a';
-import { createInstrumentVoice, createMaster } from './voices.js?v=e18144a';
-import { createMixer } from './mixer.js?v=e18144a';
+import { midiBytes, uid, DEFAULT_EFFECTS, validateEffects } from './core.js?v=980d7b2';
+import { createInstrumentVoice, createMaster } from './voices.js?v=980d7b2';
+import { createMixer, suiteHost } from './mixer.js?v=980d7b2';
 
 export class SoundEngine {
   constructor(onStatus) {
@@ -18,7 +18,7 @@ export class SoundEngine {
     if (!this.context) {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) throw new Error('Web Audio is unavailable in this browser.');
-      this.context = new Audio({ latencyHint: 'interactive' });
+      this.context = suiteHost()?.getContext() || new Audio({ latencyHint: 'interactive' });
       this.master = createMaster(this.context);
       this.effects = createMixer(this.context, this.master, this.effectSettings);
     }

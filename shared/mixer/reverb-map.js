@@ -1,6 +1,6 @@
 // Shared mapping from an app's stored reverb settings to engine parameters.
 // Both apps store { reverbType: 'hall' | 'room' | 'plate', reverbDecay (s), reverbPreset (name or '') }.
-import { REVERB_PRESETS, presetValues } from './presets.js?v=e18144a';
+import { REVERB_PRESETS, presetValues } from './presets.js?v=980d7b2';
 
 export const REVERB_TYPES = ['hall', 'room', 'plate'];
 export const reverbModeIndex = (type) => Math.max(0, REVERB_TYPES.indexOf(type));

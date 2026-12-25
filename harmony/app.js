@@ -1,11 +1,12 @@
 import { ROOTS, PRESETS, uid, wrap, clamp, chord, performanceStep, createProject, addTrack, removeTrack,
   putNote, deleteNote, recordNote, loopOccurrences, validateProject, refreshFactorySounds, DEFAULT_CONTROLS, DEFAULT_EFFECTS,
   upgradeMusic, validateChord, followerPitch, guideAt, bankStepAt, bankClipAt, progressionLength, validateProgression,
-  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=e18144a';
-import { SoundEngine } from './audio.js?v=e18144a';
-import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=e18144a';
-import { createAppLink } from '../shared/mixer-ui/link.js?v=e18144a';
-import { parseMidi, exportMidi } from './midi-file.js?v=e18144a';
+  editProgression, harmonyBoundary, patternHits, patternPitches, chordsFromMidi, createTrack } from './core.js?v=980d7b2';
+import { SoundEngine } from './audio.js?v=980d7b2';
+import { suiteHost } from './mixer.js?v=980d7b2';
+import { createMixSheet, applyControl } from '../shared/mixer-ui/mix-ui.js?v=980d7b2';
+import { createAppLink } from '../shared/mixer-ui/link.js?v=980d7b2';
+import { parseMidi, exportMidi } from './midi-file.js?v=980d7b2';
 
 const $ = id => document.getElementById(id);
 const STORAGE = 'bloom-project-v1';
@@ -579,7 +580,7 @@ async function startTransport(countIn = false) {
   await enableAudio();
   if (request !== transportRequest || document.hidden) return false;
   if (playing) return true;
-  origin = engine.now + .12 + (countIn ? 4 * beatSeconds() : 0);
+  origin = (suiteHost()?.takeStart() ?? engine.now + .12) + (countIn ? 4 * beatSeconds() : 0);
   cursor = countIn ? -4 : 0; playing = true;
   autoCursors.clear(); bankCursors.clear(); refreshGuide();
   for (const h of held.values()) if (h.kind === 'follower' && automaticFollower(h)) {
@@ -1270,3 +1271,26 @@ setInterval(scheduler, 25);
 requestAnimationFrame(animation);
 restoreControls(); renderAll(); updateHarmony();
 $('roll-scroll').scrollTop = TOP + (HIGH - 72) * ROW;
+
+// Suite hosting: the suite's transport bar owns Play/Stop and tempo; this app follows it.
+{
+  const host = suiteHost();
+  if (host) {
+    let internal = false;
+    $('play').addEventListener('click', event => { if (!internal) { event.stopImmediatePropagation(); host.toggle(); } }, true);
+    $('tempo').readOnly = true; $('tempo').style.pointerEvents = 'none';
+    const style = document.createElement('style');
+    style.textContent = '#open-mix, .mix-open { display: none !important; }';
+    document.head.append(style);
+    window.__kiinSuite = {
+      id: 'harmony',
+      prepare: () => enableAudio(),
+      get playing() { return playing; },
+      get tempo() { return project.tempo; },
+      setTempo(bpm) { if (project.tempo !== bpm) { $('tempo').value = bpm; $('tempo').onchange(); } },
+      toggle() { internal = true; try { $('play').click(); } finally { internal = false; } },
+      tracks: () => project.tracks.map(t => ({ id: t.uuid || t.id, name: t.name })),
+    };
+    host.register(window.__kiinSuite);
+  }
+}

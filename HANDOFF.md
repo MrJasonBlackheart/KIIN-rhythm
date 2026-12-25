@@ -241,3 +241,6 @@ Zoom now goes below 1 (min 1/longest loop). Below 1 the lanes show a read-only o
 - `#randomize` and `#lock` are `hidden` in index.html (code, MIDI-learn targets and tests intact). To restore Randomize, remove its `hidden` attribute.
 - Bars are always locked: opening a project calls `setLocked(next, true)` (aligns bars to the first track). `window.__keepProjectLock` is a test-only escape hatch.
 - The pattern group is right-aligned to the grid edge by `alignPatterns()` (sets `--pattern-shift`); it stays left on wrapped (mobile) layouts.
+
+## Suite hosting (Phase 5)
+When framed by `KIIN-studio/index.html`, `suiteHost()` (mixer.js) returns the parent's `__kiinHost`: the AudioContext, shared engine (inputs 0-31), start time (`rewind`) and Play/tempo come from the host, `window.__kiinSuite` is registered, the Mix button is hidden and `#tempo` is read-only. Offline export is unaffected. Standalone behaviour is unchanged.

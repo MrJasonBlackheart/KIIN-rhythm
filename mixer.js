@@ -1,7 +1,12 @@
 // Suite mixer for Rhythm: per-track strips feeding the shared KIIN engine (shared reverb and delay returns).
 // The engine is optional. Rhythm served on its own has no ../shared, so loading fails and audio.js keeps its
 // original per-track convolver/delay path. Live playback and offline export both build the graph here.
-import { DEFAULT_EFFECTS, effectAmount } from './core.js?v=e18144a';
+import { DEFAULT_EFFECTS, effectAmount } from './core.js?v=980d7b2';
+
+// The suite page (KIIN-studio) owns one AudioContext and one engine and hosts this app in a frame.
+export function suiteHost() {
+  try { return window.parent !== window ? window.parent.__kiinHost || null : null; } catch { return null; }
+}
 
 // Engine inputs: 0 = reverb send bus, 1 = delay send bus, 2.. = one dry strip per track.
 const REVERB_INPUT = 0, DELAY_INPUT = 1, FIRST_STRIP = 2;
@@ -34,8 +39,9 @@ const SEND_INPUTS = [
 export async function createMixerEffects(context, output, settings = DEFAULT_EFFECTS, { loadEngine } = {}) {
   let createEngine;
   try {
-    createEngine = loadEngine || (await import('./shared/engine-web/client.js?v=e18144a')).createEngine;
-    reverbParams = (await import('./shared/mixer/reverb-map.js?v=e18144a')).reverbEngineParams;
+    const host = suiteHost();
+    createEngine = loadEngine || (host && context === host.context ? (ctx, options) => host.engineFor('rhythm', options) : (await import('./shared/engine-web/client.js?v=980d7b2')).createEngine);
+    reverbParams = (await import('./shared/mixer/reverb-map.js?v=980d7b2')).reverbEngineParams;
   } catch { return null; }
   let engine;
   try {
